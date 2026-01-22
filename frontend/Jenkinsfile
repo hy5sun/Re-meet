@@ -1,0 +1,20 @@
+pipeline {
+    agent any
+    stages {
+        stage('Checkout') { steps { checkout scm } }
+        stage('Deploy') {
+            steps {
+                dir('frontend') {
+                    sh "docker rm -f webcut-frontend || true"
+                    sh "docker build -t webcut-frontend ."
+                    sh """
+                    docker run -d --name webcut-frontend \
+                    --network webcut-network \
+                    -p 80:80 \
+                    webcut-frontend
+                    """
+                }
+            }
+        }
+    }
+}
