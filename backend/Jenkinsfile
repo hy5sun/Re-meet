@@ -2,9 +2,20 @@ pipeline {
     agent any
 
     environment {
-        DB_URL = "jdbc:mysql://localhost:3306/webcut?serverTimezone=Asia/Seoul"
+        // 1. .env 파일에 있던 정보들을 모두 여기에 넣습니다.
+        DB_URL = "jdbc:mysql://localhost:3306/webcut?serverTimezone=Asia/Seoul&characterEncoding=UTF-8"
         DB_USERNAME = "root"
         DB_PASSWORD = "ad7mi0n6"
+        
+        REDIS_HOST = "localhost"
+        REDIS_PORT = "6379"
+        
+        JWT_SECRET = "v3ryS3cr3tK3yF0rY0urPr0j3ctM@k3ItL0ng3n0ugh1234"
+        JWT_EXPIRATION = "3600000"
+        
+        MAIL_HOST = "smtp.gmail.com"
+        MAIL_USERNAME = "your_email@gmail.com"
+        MAIL_PASSWORD = "your_app_password"
     }
 
     stages {
@@ -18,7 +29,6 @@ pipeline {
             steps {
                 dir('backend') {
                     sh 'chmod +x gradlew'
-                    // 핵심: Gradle에게 우리가 설치한 Java 17의 경로를 직접 알려줍니다.
                     sh './gradlew clean build -x test -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-17-openjdk-amd64'
                 }
             }
@@ -27,8 +37,15 @@ pipeline {
         stage('Deploy') {
             steps {
                 dir('backend') {
-                    sh 'fuser -k 8801/tcp || true' 
-                    // 실행할 때도 우리가 설치한 17 버전을 직접 지칭해서 실행합니다.
+                    // 기존 프로세스 종료
+                    sh 'pkill -f "webcut-0.0.1-SNAPSHOT.jar" || true'
+                    
+                    // 빌드 종료 후에도 프로세스가 살아남게 설정 (매우 중요)
+                    script {
+                        env.JENKINS_NODE_COOKIE = 'dontKillMe'
+                    }
+                    
+                    // 위 environment 변수들을 사용하여 실행
                     sh 'nohup /usr/lib/jvm/java-17-openjdk-amd64/bin/java -jar build/libs/webcut-0.0.1-SNAPSHOT.jar --server.port=8801 > ../backend.log 2>&1 &'
                 }
             }
