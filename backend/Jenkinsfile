@@ -36,18 +36,23 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                dir('backend') {
-                    // 기존 프로세스 종료
-                    sh 'pkill -f "webcut-0.0.1-SNAPSHOT.jar" || true'
-                    
-                    // 빌드 종료 후에도 프로세스가 살아남게 설정 (매우 중요)
-                    script {
-                        env.JENKINS_NODE_COOKIE = 'dontKillMe'
-                    }
-                    
-                    // 위 environment 변수들을 사용하여 실행
-                    sh 'nohup /usr/lib/jvm/java-17-openjdk-amd64/bin/java -jar build/libs/webcut-0.0.1-SNAPSHOT.jar --server.port=8801 > ../backend.log 2>&1 &'
-                }
+                // 1. 젠킨스 밖(호스트)에 백엔드 컨테이너가 이미 있다면 지웁니다.
+                sh "docker rm -f webcut-backend || true"
+                
+                // 2. 젠킨스 안의 backend 폴더를 재료로 독립된 이미지를 만듭니다.
+                sh "docker build -t webcut-backend ./backend"
+                
+                // 3. 젠킨스 밖(호스트)에 독립된 컨테이너를 새로 만듭니다! (포트 8801)
+                // DB 연결을 위해 환경변수를 컨테이너로 전달합니다.
+                sh """
+                docker run -d --name webcut-backend \
+                -p 8801:8080 \
+                -e DB_URL='jdbc:mysql://webcut-db:3306/webcut' \
+                -e DB_USERNAME='${DB_USERNAME}' \
+                -e DB_PASSWORD='${DB_PASSWORD}' \
+                -e REDIS_HOST='webcut-redis' \
+                webcut-backend
+                """
             }
         }
     }
