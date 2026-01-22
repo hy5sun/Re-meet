@@ -39,7 +39,7 @@ pipeline {
                 sh "docker rm -f webcut-backend || true"
                 sh "docker build -t webcut-backend ./backend"
                 
-                // [핵심 수정] --network webcut-network 를 반드시 넣어줘야 합니다!
+                // 젠킨스가 들고 있는 변수들을 컨테이너 안으로 통째로 다 던져줍니다.
                 sh """
                 docker run -d --name webcut-backend \
                 --network webcut-network \
@@ -48,6 +48,12 @@ pipeline {
                 -e DB_USERNAME='${DB_USERNAME}' \
                 -e DB_PASSWORD='${DB_PASSWORD}' \
                 -e REDIS_HOST='${REDIS_HOST}' \
+                -e REDIS_PORT='${REDIS_PORT}' \
+                -e JWT_SECRET='${JWT_SECRET}' \
+                -e JWT_EXPIRATION='${JWT_EXPIRATION}' \
+                -e MAIL_HOST='${MAIL_HOST}' \
+                -e MAIL_USERNAME='${MAIL_USERNAME}' \
+                -e MAIL_PASSWORD='${MAIL_PASSWORD}' \
                 webcut-backend
                 """
             }
