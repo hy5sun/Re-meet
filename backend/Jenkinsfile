@@ -18,8 +18,8 @@ pipeline {
             steps {
                 dir('backend') {
                     sh 'chmod +x gradlew'
-                    // -Porg.gradle.java.installations.auto-detect=false 옵션을 추가해서 툴체인 체크를 건너뜁니다.
-                    sh './gradlew clean build -x test -Porg.gradle.java.installations.auto-detect=false' 
+                    // 핵심: Gradle에게 우리가 설치한 Java 17의 경로를 직접 알려줍니다.
+                    sh './gradlew clean build -x test -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-17-openjdk-amd64'
                 }
             }
         }
@@ -28,7 +28,8 @@ pipeline {
             steps {
                 dir('backend') {
                     sh 'fuser -k 8801/tcp || true' 
-                    sh 'nohup java -jar build/libs/*.jar --server.port=8801 > ../backend.log 2>&1 &'
+                    // 실행할 때도 우리가 설치한 17 버전을 직접 지칭해서 실행합니다.
+                    sh 'nohup /usr/lib/jvm/java-17-openjdk-amd64/bin/java -jar build/libs/*.jar --server.port=8801 > ../backend.log 2>&1 &'
                 }
             }
         }
