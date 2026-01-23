@@ -16,5 +16,5 @@ COPY default.conf /etc/nginx/conf.d/default.conf
 
 # 빌드 결과물(dist)만 Nginx로 복사
 COPY --from=build-stage /app/dist /usr/share/nginx/html
-EXPOSE 80
+EXPOSE 80 443
 CMD ["nginx", "-g", "daemon off;"]
