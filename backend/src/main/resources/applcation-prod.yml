@@ -48,6 +48,3 @@ jwt:
 
   secret: ${JWT_SECRET}
   expiration: ${JWT_EXPIRATION}
-
-app:
-  frontend-url: ${FRONTEND_URL}
