@@ -2,48 +2,40 @@ pipeline {
     agent any
 
     environment {
-        // [수정] 이제 백엔드가 컨테이너로 분리되었으므로 localhost는 못 씁니다.
-        // 컨테이너 이름인 webcut-db를 바라보게 합니다.
+        //기존 변수
         DB_URL = "jdbc:mysql://webcut-db:3306/webcut?serverTimezone=Asia/Seoul&characterEncoding=UTF-8"
         DB_USERNAME = "root"
         DB_PASSWORD = "ad7mi0n6"
-        
-        // [수정] 레디스도 컨테이너 이름으로 변경
         REDIS_HOST = "webcut-redis"
         REDIS_PORT = "6379"
-        
         JWT_SECRET = "v3ryS3cr3tK3yF0rY0urPr0j3ctM@k3ItL0ng3n0ugh1234"
         JWT_EXPIRATION = "3600000"
-        
         MAIL_HOST = "smtp.gmail.com"
         MAIL_USERNAME = "your_email@gmail.com"
         MAIL_PASSWORD = "your_app_password"
     }
 
     stages {
-        stage('Checkout') {
-            steps { checkout scm }
-        }
-
+        stage('Checkout') { steps { checkout scm } }
         stage('Backend Build') {
             steps {
                 dir('backend') {
                     sh 'chmod +x gradlew'
-                    sh './gradlew clean build -x test -Porg.gradle.java.installations.paths=/usr/lib/jvm/java-17-openjdk-amd64'
+                    sh './gradlew clean build -x test'
                 }
             }
         }
-
         stage('Deploy') {
             steps {
                 sh "docker rm -f webcut-backend || true"
                 sh "docker build -t webcut-backend ./backend"
                 
-                // 젠킨스가 들고 있는 변수들을 컨테이너 안으로 통째로 다 던져줍니다.
+                // ssl 설정 주입
                 sh """
                 docker run -d --name webcut-backend \
                 --network webcut-network \
                 -p 8801:8080 \
+                -v /etc/letsencrypt:/etc/letsencrypt:ro \
                 -e DB_URL='${DB_URL}' \
                 -e DB_USERNAME='${DB_USERNAME}' \
                 -e DB_PASSWORD='${DB_PASSWORD}' \
@@ -54,7 +46,12 @@ pipeline {
                 -e MAIL_HOST='${MAIL_HOST}' \
                 -e MAIL_USERNAME='${MAIL_USERNAME}' \
                 -e MAIL_PASSWORD='${MAIL_PASSWORD}' \
-                webcut-backend
+                webcut-backend \
+                --server.ssl.enabled=true \
+                --server.ssl.key-store=/etc/letsencrypt/archive/i14a706.p.ssafy.io/keystore.p12 \
+                --server.ssl.key-store-password=ad7mi0n6 \
+                --server.ssl.key-store-type=PKCS12 \
+                --server.ssl.key-alias=tomcat
                 """
             }
         }
