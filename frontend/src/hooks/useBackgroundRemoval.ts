@@ -20,6 +20,9 @@ export function useBackgroundRemoval() {
     enableSinglePerson: false,
     smoothingAlpha: SEGMENTATION_CONFIG.SMOOTHING_ALPHA,
     threshold: SEGMENTATION_CONFIG.THRESHOLD,
+    enableEdgeBlending: SEGMENTATION_CONFIG.ENABLE_EDGE_BLENDING,
+    edgeSampleRadius: SEGMENTATION_CONFIG.EDGE_SAMPLE_RADIUS,
+    edgeBlendDepth: SEGMENTATION_CONFIG.EDGE_BLEND_DEPTH,
   });
 
   /**
