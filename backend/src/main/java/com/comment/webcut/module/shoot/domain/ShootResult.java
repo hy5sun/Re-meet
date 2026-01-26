@@ -1,11 +1,15 @@
 package com.comment.webcut.module.shoot.domain;
 
-import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import jakarta.persistence.*;
 import java.util.UUID;
-import lombok.*;
+
+import jakarta.persistence.*;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+
+import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
+
+import lombok.*;
 
 @Entity
 @Table(name = "shoot_results")
@@ -15,18 +19,18 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ShootResult extends BaseCreatedTimeEntity {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  @JdbcTypeCode(SqlTypes.BINARY)
-  @Column(columnDefinition = "BINARY(16)")
-  private UUID id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@JdbcTypeCode(SqlTypes.BINARY)
+	@Column(columnDefinition = "BINARY(16)")
+	private UUID id;
 
-  @Column(nullable = false, columnDefinition = "BINARY(16)")
-  private UUID roomId;
+	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	private UUID roomId;
 
-  @Column(nullable = false)
-  private String finalImageUrl;
+	@Column(nullable = false)
+	private String finalImageUrl;
 
-  @Column(nullable = false)
-  private String timelapseUrl;
+	@Column(nullable = false)
+	private String timelapseUrl;
 }

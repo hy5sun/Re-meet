@@ -1,13 +1,17 @@
 package com.comment.webcut.module.member.domain;
 
-import com.comment.webcut.common.domain.BaseTimeEntity;
-import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import lombok.*;
+
+import jakarta.persistence.*;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.type.SqlTypes;
+
+import com.comment.webcut.common.domain.BaseTimeEntity;
+
+import lombok.*;
 
 @Entity
 @Table(name = "members")
@@ -18,24 +22,24 @@ import org.hibernate.type.SqlTypes;
 @SQLRestriction("deleted_at IS NULL")
 public class Member extends BaseTimeEntity {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  @JdbcTypeCode(SqlTypes.BINARY)
-  @Column(columnDefinition = "BINARY(16)")
-  private UUID id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@JdbcTypeCode(SqlTypes.BINARY)
+	@Column(columnDefinition = "BINARY(16)")
+	private UUID id;
 
-  @Column(nullable = false, unique = true)
-  private String email;
+	@Column(nullable = false, unique = true)
+	private String email;
 
-  @Column(nullable = false)
-  private String nickname;
+	@Column(nullable = false)
+	private String nickname;
 
-  @Column(nullable = false)
-  private String password;
+	@Column(nullable = false)
+	private String password;
 
-  private LocalDateTime deletedAt;
+	private LocalDateTime deletedAt;
 
-  public void withdraw() {
-    this.deletedAt = LocalDateTime.now();
-  }
+	public void withdraw() {
+		this.deletedAt = LocalDateTime.now();
+	}
 }

@@ -1,12 +1,16 @@
 package com.comment.webcut.module.background.domain;
 
-import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import com.comment.webcut.module.background.domain.value.BackgroundType;
-import jakarta.persistence.*;
 import java.util.UUID;
-import lombok.*;
+
+import jakarta.persistence.*;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+
+import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
+import com.comment.webcut.module.background.domain.value.BackgroundType;
+
+import lombok.*;
 
 @Entity
 @Table(name = "background_previews")
@@ -16,19 +20,19 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BackgroundPreview extends BaseCreatedTimeEntity {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  @JdbcTypeCode(SqlTypes.BINARY)
-  @Column(columnDefinition = "BINARY(16)")
-  private UUID id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@JdbcTypeCode(SqlTypes.BINARY)
+	@Column(columnDefinition = "BINARY(16)")
+	private UUID id;
 
-  @Column(nullable = false, columnDefinition = "BINARY(16)")
-  private UUID roomId;
+	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	private UUID roomId;
 
-  @Enumerated(EnumType.STRING)
-  @Column(nullable = false)
-  private BackgroundType backgroundType;
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private BackgroundType backgroundType;
 
-  @Column(columnDefinition = "TEXT")
-  private String previewUrl;
+	@Column(columnDefinition = "TEXT")
+	private String previewUrl;
 }
