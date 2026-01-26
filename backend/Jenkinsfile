@@ -34,15 +34,7 @@ pipeline {
             } 
         }
         
-        // Stage 2: 백엔드 빌드
-        stage('Backend Build') {
-            steps {
-                dir('backend') {  // backend 디렉토리로 이동
-                    sh 'chmod +x gradlew'  // Gradle wrapper 실행 권한 부여
-                    sh './gradlew clean build -x test'  // 빌드 (테스트 제외)
-                }
-            }
-        }
+ 
         
         // Stage 3: Docker 컨테이너로 배포
         stage('Deploy') {
