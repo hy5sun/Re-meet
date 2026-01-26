@@ -3,7 +3,7 @@ pipeline {
 
     // 트리거 설정 
     triggers {
-        pollSCM('H/5 * * * *') 
+        pollSCM('* * * * *') 
     }
 
     environment {
