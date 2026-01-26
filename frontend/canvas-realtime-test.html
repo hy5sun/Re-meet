@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvas 실시간 영상 합성 실험</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #1a1a1a;
+      font-family: monospace;
+      color: #fff;
+    }
+    
+    #container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    
+    #canvas {
+      display: block;
+      width: 100%;
+      background: #000;
+      border: 2px solid #333;
+    }
+    
+    #controls {
+      margin-top: 20px;
+      padding: 15px;
+      background: #2a2a2a;
+      border-radius: 5px;
+    }
+    
+    button {
+      padding: 10px 20px;
+      margin-right: 10px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      font-family: monospace;
+    }
+    
+    button:hover {
+      background: #45a049;
+    }
+    
+    button:disabled {
+      background: #666;
+      cursor: not-allowed;
+    }
+    
+    #info {
+      margin-top: 15px;
+      padding: 10px;
+      background: #1a1a1a;
+      border-radius: 3px;
+      font-size: 14px;
+    }
+    
+    .stat {
+      margin: 5px 0;
+    }
+    
+    /* 실제 video 요소는 화면에 보이지 않게 숨김 */
+    video {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <canvas id="canvas" width="1280" height="720"></canvas>
+    
+    <div id="controls">
+      <button id="startBtn">시작</button>
+      <button id="stopBtn" disabled>중지</button>
+      <input type="file" id="videoFile" accept="video/mp4" style="margin-left: 10px;">
+      
+      <div id="info">
+        <div class="stat">상태: <span id="status">대기 중</span></div>
+        <div class="stat">현재 FPS: <span id="fps">0</span></div>
+        <div class="stat">평균 FPS (30초): <span id="avgFps">0</span></div>
+        <div class="stat">프레임 동기화 차이: <span id="syncDiff">0</span> ms</div>
+        <div class="stat">경과 시간: <span id="elapsed">0</span> 초</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 배경용 MP4 비디오 (화면에 보이지 않음) -->
+  <video id="videoBg" loop muted playsinline></video>
+  
+  <!-- 내 카메라 스트림용 비디오 (화면에 보이지 않음) -->
+  <video id="myVideo" autoplay muted playsinline></video>
+
+  <script>
+    // ===== DOM 요소 참조 =====
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { alpha: false }); // 알파 채널 불필요, 성능 향상
+    const videoBg = document.getElementById('videoBg');
+    const myVideo = document.getElementById('myVideo');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const videoFile = document.getElementById('videoFile');
+    
+    // ===== 상태 표시 요소 =====
+    const statusEl = document.getElementById('status');
+    const fpsEl = document.getElementById('fps');
+    const avgFpsEl = document.getElementById('avgFps');
+    const syncDiffEl = document.getElementById('syncDiff');
+    const elapsedEl = document.getElementById('elapsed');
+
+    // ===== 고정 좌표 및 크기 정의 =====
+    const CANVAS_WIDTH = 1280;
+    const CANVAS_HEIGHT = 720;
+    const MY_VIDEO_WIDTH = 320;
+    const MY_VIDEO_HEIGHT = 240;
+    const MARGIN = 20;
+    
+    // 우측 하단 고정 좌표 계산
+    const MY_VIDEO_X = CANVAS_WIDTH - MY_VIDEO_WIDTH - MARGIN;  // 940
+    const MY_VIDEO_Y = CANVAS_HEIGHT - MY_VIDEO_HEIGHT - MARGIN; // 460
+
+    // ===== 성능 측정 변수 =====
+    let animationId = null;
+    let isRunning = false;
+    let frameCount = 0;
+    let lastTime = performance.now();
+    let fpsHistory = [];
+    let startTime = 0;
+    let last30sLog = 0;
+    
+    // ===== 프레임 동기화 측정 변수 =====
+    let lastBgFrameCount = 0;
+    let lastMyFrameCount = 0;
+    let bgFrameDrops = 0;
+    let myFrameDrops = 0;
+    let bgFrameTimestamp = 0;
+    let myFrameTimestamp = 0;
+
+    // ===== 파일 선택 이벤트 =====
+    videoFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const url = URL.createObjectURL(file);
+        videoBg.src = url;
+        statusEl.textContent = 'MP4 로드 완료';
+      }
+    });
+
+    // ===== 카메라 스트림 획득 =====
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 }
+          },
+          audio: false
+        });
+        myVideo.srcObject = stream;
+        statusEl.textContent = '카메라 연결 완료';
+        return true;
+      } catch (err) {
+        console.error('카메라 접근 실패:', err);
+        statusEl.textContent = '카메라 접근 실패';
+        alert('카메라에 접근할 수 없습니다: ' + err.message);
+        return false;
+      }
+    }
+
+    // ===== 메인 렌더링 루프 =====
+    function render() {
+      if (!isRunning) return;
+
+      const now = performance.now();
+      const delta = now - lastTime;
+
+      // FPS 계산 (매 프레임)
+      if (delta > 0) {
+        const currentFps = Math.round(1000 / delta);
+        fpsEl.textContent = currentFps;
+        fpsHistory.push(currentFps);
+        
+        // FPS 히스토리는 최근 60개 프레임만 유지 (메모리 절약)
+        if (fpsHistory.length > 60) {
+          fpsHistory.shift();
+        }
+      }
+
+      lastTime = now;
+      frameCount++;
+
+      // 경과 시간 계산
+      const elapsed = Math.floor((now - startTime) / 1000);
+      elapsedEl.textContent = elapsed;
+
+      // ===== readyState 확인: 비디오가 준비되지 않으면 그리지 않음 =====
+      // HAVE_CURRENT_DATA(2) 이상이어야 drawImage 가능
+      const bgReady = videoBg.readyState >= 2;
+      const myVideoReady = myVideo.readyState >= 2;
+
+      if (!bgReady || !myVideoReady) {
+        // 준비 안 된 경우 검은 화면으로 유지
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        animationId = requestAnimationFrame(render);
+        return;
+      }
+
+      // ===== 1. 배경 영상 그리기 (전체 화면) =====
+      // object-fit: cover 효과로 비율 유지하며 꽉 채움
+      ctx.drawImage(videoBg, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // ===== 2. 내 카메라 스트림 그리기 (우측 하단) =====
+      ctx.drawImage(myVideo, MY_VIDEO_X, MY_VIDEO_Y, MY_VIDEO_WIDTH, MY_VIDEO_HEIGHT);
+
+      // ===== 프레임 드롭 측정 (getVideoPlaybackQuality 사용) =====
+      try {
+        const bgQuality = videoBg.getVideoPlaybackQuality();
+        const myQuality = myVideo.getVideoPlaybackQuality();
+        
+        // 배경 비디오 프레임 드롭 체크
+        if (lastBgFrameCount > 0 && bgQuality.totalVideoFrames > lastBgFrameCount + 1) {
+          const dropped = bgQuality.totalVideoFrames - lastBgFrameCount - 1;
+          bgFrameDrops += dropped;
+        }
+        lastBgFrameCount = bgQuality.totalVideoFrames;
+        
+        // 내 비디오 프레임 드롭 체크
+        if (lastMyFrameCount > 0 && myQuality.totalVideoFrames > lastMyFrameCount + 1) {
+          const dropped = myQuality.totalVideoFrames - lastMyFrameCount - 1;
+          myFrameDrops += dropped;
+        }
+        lastMyFrameCount = myQuality.totalVideoFrames;
+        
+        // 프레임 타임스탬프 차이 계산 (두 비디오가 Canvas에 그려진 시간 차이)
+        const frameSyncDiff = Math.abs(bgFrameTimestamp - myFrameTimestamp);
+        syncDiffEl.textContent = frameSyncDiff.toFixed(2);
+        
+      } catch (err) {
+        // getVideoPlaybackQuality 미지원 브라우저
+        syncDiffEl.textContent = 'N/A';
+      }
+
+      // ===== 30초마다 평균 FPS 및 프레임 드롭 로그 출력 =====
+      if (elapsed > 0 && elapsed % 30 === 0 && elapsed !== last30sLog) {
+        last30sLog = elapsed;
+        
+        const avgFps = fpsHistory.length > 0
+          ? Math.round(fpsHistory.reduce((a, b) => a + b, 0) / fpsHistory.length)
+          : 0;
+        
+        avgFpsEl.textContent = avgFps;
+        
+        console.log(`[30s Log] Avg FPS: ${avgFps}, BG Frame Drops: ${bgFrameDrops}, My Frame Drops: ${myFrameDrops}, Sync Diff: ${syncDiffEl.textContent}ms`);
+      }
+
+      // 다음 프레임 요청
+      animationId = requestAnimationFrame(render);
+    }
+
+    // ===== requestVideoFrameCallback으로 정확한 프레임 타이밍 추적 =====
+    function trackBgFrame(now, metadata) {
+      bgFrameTimestamp = now;
+      if (isRunning) {
+        videoBg.requestVideoFrameCallback(trackBgFrame);
+      }
+    }
+    
+    function trackMyFrame(now, metadata) {
+      myFrameTimestamp = now;
+      if (isRunning) {
+        myVideo.requestVideoFrameCallback(trackMyFrame);
+      }
+    }
+
+    // ===== 시작 버튼 =====
+    startBtn.addEventListener('click', async () => {
+      // MP4 파일 확인
+      if (!videoBg.src) {
+        alert('먼저 MP4 파일을 선택해주세요.');
+        return;
+      }
+
+      // 카메라 초기화
+      const cameraOk = await initCamera();
+      if (!cameraOk) return;
+
+      // 비디오 재생 대기
+      statusEl.textContent = '비디오 준비 중...';
+      
+      try {
+        await videoBg.play();
+        await myVideo.play();
+      } catch (err) {
+        console.error('비디오 재생 실패:', err);
+        statusEl.textContent = '비디오 재생 실패';
+        alert('비디오 재생에 실패했습니다: ' + err.message);
+        return;
+      }
+
+      // 렌더링 시작
+      isRunning = true;
+      startTime = performance.now();
+      lastTime = startTime;
+      frameCount = 0;
+      fpsHistory = [];
+      last30sLog = 0;
+      
+      // 프레임 드롭 카운터 초기화
+      lastBgFrameCount = 0;
+      lastMyFrameCount = 0;
+      bgFrameDrops = 0;
+      myFrameDrops = 0;
+      bgFrameTimestamp = 0;
+      myFrameTimestamp = 0;
+      
+      // requestVideoFrameCallback 등록 (지원하는 경우)
+      if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+        videoBg.requestVideoFrameCallback(trackBgFrame);
+        myVideo.requestVideoFrameCallback(trackMyFrame);
+      }
+      
+      statusEl.textContent = '실행 중';
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      
+      render();
+    });
+
+    // ===== 중지 버튼 =====
+    stopBtn.addEventListener('click', () => {
+      isRunning = false;
+      
+      if (animationId) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+      }
+
+      videoBg.pause();
+      myVideo.pause();
+
+      // 카메라 스트림 해제
+      if (myVideo.srcObject) {
+        myVideo.srcObject.getTracks().forEach(track => track.stop());
+        myVideo.srcObject = null;
+      }
+
+      statusEl.textContent = '중지됨';
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+
+      // 캔버스 초기화
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    });
+
+    // ===== 초기 캔버스 상태 =====
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  </script>
+</body>
+</html>
