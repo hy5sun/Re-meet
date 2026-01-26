@@ -1,11 +1,15 @@
 package com.comment.webcut.module.background.domain;
 
-import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import jakarta.persistence.*;
 import java.util.UUID;
-import lombok.*;
+
+import jakarta.persistence.*;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+
+import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
+
+import lombok.*;
 
 @Entity
 @Table(name = "background_colors")
@@ -15,15 +19,15 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BackgroundColor extends BaseCreatedTimeEntity {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  @JdbcTypeCode(SqlTypes.BINARY)
-  @Column(columnDefinition = "BINARY(16)")
-  private UUID id;
+	@Id
+	@GeneratedValue(strategy = GenerationType.UUID)
+	@JdbcTypeCode(SqlTypes.BINARY)
+	@Column(columnDefinition = "BINARY(16)")
+	private UUID id;
 
-  @Column(nullable = false, columnDefinition = "BINARY(16)")
-  private UUID backgroundPreviewId;
+	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	private UUID backgroundPreviewId;
 
-  @Column(nullable = false)
-  private String colorCode;
+	@Column(nullable = false)
+	private String colorCode;
 }

@@ -2,7 +2,7 @@ package com.comment.webcut.common.auth.config;
 
 import java.util.Collections;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,61 +17,62 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import lombok.RequiredArgsConstructor;
+
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-  @Value("${app.cors.allowed-origins}")
-  private String allowedOrigins;
+	@Value("${app.cors.allowed-origins}")
+	private String allowedOrigins;
 
-  @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    http
-            .csrf(AbstractHttpConfigurer::disable)
-            .formLogin(AbstractHttpConfigurer::disable)
-            .httpBasic(AbstractHttpConfigurer::disable)
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+		http
+			.csrf(AbstractHttpConfigurer::disable)
+			.formLogin(AbstractHttpConfigurer::disable)
+			.httpBasic(AbstractHttpConfigurer::disable)
 
-            .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
+			.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
 
-            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .authorizeHttpRequests(auth -> auth
-                    .requestMatchers(
-                            "/swagger-ui/**", // Swagger UI
-                            "/v3/api-docs/**", // Swagger API Docs
-                            "/api/v1/auth/email/**", // 이메일 인증
-                            "/api/v1/auth/join", // 회원가입
-                            "/api/v1/auth/login", // 로그인
-                            "/api/v1/auth/token/refresh", // 토큰 재발급
-                            "/h2-console/**", // H2 Console 접속 허용 추가
-                            "/error"
-                    ).permitAll()
-                    .anyRequest().authenticated()
-            );
+			.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(
+					"/swagger-ui/**", // Swagger UI
+					"/v3/api-docs/**", // Swagger API Docs
+					"/api/v1/auth/email/**", // 이메일 인증
+					"/api/v1/auth/join", // 회원가입
+					"/api/v1/auth/login", // 로그인
+					"/api/v1/auth/token/refresh", // 토큰 재발급
+					"/h2-console/**", // H2 Console 접속 허용 추가
+					"/error")
+				.permitAll()
+				.anyRequest().authenticated());
 
-    return http.build();
-  }
+		return http.build();
+	}
 
-  @Bean
-  public CorsConfigurationSource corsConfigurationSource() {
-    CorsConfiguration configuration = new CorsConfiguration();
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
+		CorsConfiguration configuration = new CorsConfiguration();
 
-    configuration.setAllowedOrigins(List.of(allowedOrigins));
+		configuration.setAllowedOrigins(List.of(allowedOrigins));
 
-    configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
-    configuration.setAllowedHeaders(Collections.singletonList("*"));
+		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
+		configuration.setAllowedHeaders(Collections.singletonList("*"));
 
-    configuration.setExposedHeaders(List.of("Authorization"));
+		configuration.setExposedHeaders(List.of("Authorization"));
 
-    configuration.setAllowCredentials(true);
+		configuration.setAllowCredentials(true);
 
-    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-    source.registerCorsConfiguration("/**", configuration);
-    return source;
-  }
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", configuration);
+		return source;
+	}
 
-  @Bean
-  public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-  }
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
 }
