@@ -1,6 +1,6 @@
 pipeline {
     agent any 
-
+    // 테스트로 되는지 볼라고
     // 트리거 설정 
     triggers {
         pollSCM('* * * * *') 
