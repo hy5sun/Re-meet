@@ -9,6 +9,10 @@ pipeline {
 
     agent any
 
+    triggers {
+        pollSCM('* * * * *')
+    }
+
     stages {
         // 1단계: Git에서 소스 코드 가져오기
         stage('Checkout') { 
