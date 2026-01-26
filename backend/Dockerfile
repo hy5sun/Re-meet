@@ -2,7 +2,7 @@
 FROM bellsoft/liberica-openjdk-alpine:17 AS build
 WORKDIR /app
 COPY . .
-RUN chmod +x gradlew && ./gradlew clean build -x test
+RUN chmod +x gradlew && ./gradlew clean build
 
 # 2단계: 실행
 FROM bellsoft/liberica-openjdk-alpine:17
