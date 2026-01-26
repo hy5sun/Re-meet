@@ -1,8 +1,13 @@
 pipeline {
     agent any 
 
+    // 트리거 설정 
+    triggers {
+        pollSCM('H/5 * * * *') 
+    }
+
     environment {
-        // 빌드 및 배포에 필요한 환경 변수
+        
         DB_URL = "jdbc:mysql://webcut-db:3306/webcut?serverTimezone=Asia/Seoul&characterEncoding=UTF-8"
         DB_USERNAME = "root"
         DB_PASSWORD = "ad7mi0n6"
@@ -10,42 +15,36 @@ pipeline {
         REDIS_PORT = "6379"
         JWT_SECRET = "v3ryS3cr3tK3yF0rY0urPr0j3ctM@k3ItL0ng3n0ugh1234"
         JWT_EXPIRATION = "3600000"
-        MAIL_HOST = "smtp.gmail.com"
-        MAIL_USERNAME = "your_email@gmail.com"
-        MAIL_PASSWORD = "your_app_password"
     }
 
     stages {
-        // 1단계: 코드 가져오기
+        // 1 깃랩에서 코드 가져오기
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        // 2단계: 백엔드 폴더로 이동하여 도커 빌드
+        // 2 도커 이미지 만들기
         stage('Docker Build') {
             steps {
-                dir('backend') { // 레포 루트에서 backend 폴더로 진입
+                dir('backend') { // backend 폴더 안에서 실행
                     script {
-                        echo "Starting Docker Build in backend directory..."
-                        // 현재 폴더(.)에 있는 Dockerfile을 사용해 이미지 생성
-                        sh "docker build -t webcut-backend ."
+                        // 기존 이미지를 지우고 새로 만들어 충돌 방지
+                        sh "docker build -t webcut-backend:latest ."
                     }
                 }
             }
         }
 
-        // 3단계: 기존 컨테이너 제거 및 새 컨테이너 실행
+        // 3 기존 컨테이너 끄고 새 컨테이너 켜기
         stage('Deploy') {
             steps {
                 script {
-                    echo "Deploying webcut-backend container..."
-                    
-                    // 기존에 실행 중인 동일 이름의 컨테이너가 있다면 삭제
+                    // 1. 돌고 있는게 있으면 강제 종료 (에러 나도 무시하고 다음 진행)
                     sh "docker rm -f webcut-backend || true"
-
-                    // 도커 실행 (Nginx가 8080을 바라보므로 호스트 포트 8080 사용)
+                    
+                    // 2. 새 이미지로 실행
                     sh """
                     docker run -d --name webcut-backend \
                     --network webcut-network \
@@ -57,10 +56,7 @@ pipeline {
                     -e REDIS_PORT='${REDIS_PORT}' \
                     -e JWT_SECRET='${JWT_SECRET}' \
                     -e JWT_EXPIRATION='${JWT_EXPIRATION}' \
-                    -e MAIL_HOST='${MAIL_HOST}' \
-                    -e MAIL_USERNAME='${MAIL_USERNAME}' \
-                    -e MAIL_PASSWORD='${MAIL_PASSWORD}' \
-                    webcut-backend
+                    webcut-backend:latest
                     """
                 }
             }
@@ -69,10 +65,7 @@ pipeline {
 
     post {
         success {
-            echo "Successfully deployed webcut-backend!"
-        }
-        failure {
-            echo "Deployment failed. Check the logs."
+            echo "🔥 배포 자동화 성공! 서버가 업데이트되었습니다."
         }
     }
 }
