@@ -5,8 +5,7 @@ export function useTemporalSmoothing(alpha: number = SEGMENTATION_CONFIG.SMOOTHI
   const prevMaskRef = useRef<ImageData | null>(null);
 
   const smoothMask = (
-    currentMaskData: ImageData,
-    ctx: CanvasRenderingContext2D
+    currentMaskData: ImageData
   ): ImageData => {
     if (alpha === 0) return currentMaskData;
   

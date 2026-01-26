@@ -15,12 +15,7 @@ export interface SegmentationResult {
     enableSinglePerson: boolean;
     smoothingAlpha: number;
     threshold: number;
-  }
-  
-  export interface BackgroundRemovalConfig {
-    inputWidth: number;
-    inputHeight: number;
-    outputWidth: number;
-    outputHeight: number;
-    maskOptions: MaskProcessingOptions;
+    enableEdgeBlending: boolean;
+    edgeSampleRadius: number;
+  edgeBlendDepth: number;
   }

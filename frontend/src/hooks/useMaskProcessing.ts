@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { MaskProcessingOptions } from '@/types/segmentation';
-import { applyBlur, filterLargestComponent, applyThreshold} from '@/utils/canvas/maskFilters';
+import { applyBlur, filterLargestComponent, applyThreshold, applyEdgeBlending} from '@/utils/canvas/maskFilters';
 import { useTemporalSmoothing } from './useTemporalSmoothing';
 
 export function useMaskProcessing(options: MaskProcessingOptions) {
@@ -15,7 +15,7 @@ export function useMaskProcessing(options: MaskProcessingOptions) {
     ) => {
 
       const imageData = ctx.getImageData(0, 0, width, height);
-      const smoothed = smoothMask(imageData, ctx);
+      const smoothed = smoothMask(imageData);
       ctx.putImageData(smoothed, 0, 0);
 
       // blur만(GPU 필터)
