@@ -2,6 +2,9 @@ pipeline {
     agent any  // 어떤 Jenkins 에이전트에서든 실행 가능
     
     environment {
+        GRADLE_OPTS = "-Dorg.gradle.java.installations.auto-download=true"
+
+
         // 데이터베이스 연결 정보
         // webcut-db는 Docker 네트워크 내의 MySQL 컨테이너 이름
         DB_URL = "jdbc:mysql://webcut-db:3306/webcut?serverTimezone=Asia/Seoul&characterEncoding=UTF-8"
