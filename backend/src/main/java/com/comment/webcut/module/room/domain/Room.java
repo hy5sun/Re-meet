@@ -29,10 +29,10 @@ public class Room extends BaseCreatedTimeEntity {
 	@Column(nullable = false, columnDefinition = "BINARY(16)")
 	private UUID hostId;
 
-	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	@Column(nullable = true, columnDefinition = "BINARY(16)")
 	private UUID backgroundPreviewId;
 
-	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	@Column(nullable = true, columnDefinition = "BINARY(16)")
 	private UUID avatarVideoId;
 
 	@Column(nullable = false, unique = true)

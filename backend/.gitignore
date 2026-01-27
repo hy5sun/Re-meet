@@ -36,3 +36,6 @@ out/
 ### VS Code ###
 .vscode/
 .env
+
+### Onboarding ###
+00_ONBOARDING_v2/

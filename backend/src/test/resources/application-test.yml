@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: webcut-test
+
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:mem:testdb;MODE=MySQL
+    username: sa
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        format_sql: false
+        show_sql: false
+
+jwt:
+  cookie:
+    refresh:
+      name: test-refresh-token
+      max-age: 3600
+
+  secret: test-secret-key-for-jwt-token-must-be-at-least-256-bits-long
+  expiration: 3600000
+
+app:
+  cors:
+    allowed-origins: http://localhost:5173
+  frontend-url: http://localhost:5173
+
+# Socket.IO 비활성화
+socketio:
+  enabled: false
+  host: localhost
+  port: 19092

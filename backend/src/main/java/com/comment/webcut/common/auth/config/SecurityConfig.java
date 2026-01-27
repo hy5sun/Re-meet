@@ -45,7 +45,9 @@ public class SecurityConfig {
 					"/api/v1/auth/join", // 회원가입
 					"/api/v1/auth/login", // 로그인
 					"/api/v1/auth/token/refresh", // 토큰 재발급
+					"/api/v1/rooms/**", // Room API (TODO: 인증 구현 후 수정)
 					"/h2-console/**", // H2 Console 접속 허용 추가
+					"/test-client.html", // WebRTC 테스트 클라이언트
 					"/error")
 				.permitAll()
 				.anyRequest().authenticated());
