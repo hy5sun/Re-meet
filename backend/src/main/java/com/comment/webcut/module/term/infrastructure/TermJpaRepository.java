@@ -1,7 +1,9 @@
 package com.comment.webcut.module.term.infrastructure;
 
-import com.comment.webcut.module.term.domain.Term;
 import java.util.UUID;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.comment.webcut.module.term.domain.Term;
 
 public interface TermJpaRepository extends JpaRepository<Term, UUID> {}

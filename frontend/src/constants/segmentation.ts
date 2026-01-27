@@ -1,8 +1,8 @@
 export const SEGMENTATION_CONFIG = {
     // 입력 해상도 (MediaPipe 처리용)
-    // 입력 해상도 증가 (640x360 → 960x540)
-    INPUT_WIDTH: 960, 
-    INPUT_HEIGHT: 540,
+    // 최대 품질: 1280x720 (다운스케일 없음)
+    INPUT_WIDTH: 1280, 
+    INPUT_HEIGHT: 720,
     
     // 출력 해상도 (최종 렌더링)
     OUTPUT_WIDTH: 1280,
@@ -16,6 +16,11 @@ export const SEGMENTATION_CONFIG = {
     BRIGHTNESS: 200,
     CONTRAST: 200, 
     THRESHOLD: 128, // 0-255
+    
+    // Edge Blending (경계선 부드럽게)
+    ENABLE_EDGE_BLENDING: true,
+    EDGE_SAMPLE_RADIUS: 5, // 주변 배경색 샘플링 반경
+    EDGE_BLEND_DEPTH: 2, // 경계 안쪽으로 블렌딩할 레이어 수 (1-3)
     
     // MediaPipe 옵션
     MODEL_SELECTION: 1,// 0 = 근거리, 1 = 전신

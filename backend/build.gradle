@@ -92,7 +92,8 @@ clean {
 spotless {
 	java {
 		target 'src/**/*.java'
-		googleJavaFormat()
+		eclipse().configFile('style/naver-eclipse-formatter.xml')
+		importOrder('\\#', 'java', 'jakarta', 'org', 'net', 'com', '')
 		removeUnusedImports()
 		trimTrailingWhitespace()
 		endWithNewline()
