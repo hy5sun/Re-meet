@@ -95,6 +95,8 @@ CREATE TABLE members (
 <rule id="3" category="jpa" severity="high">
 ## 3. JPA/QueryDSL 규칙
 
+참고문서: QUERYDSL_GUIDE.md
+
 **RULE**: Repository는 `JpaRepository`를 확장한 인터페이스로 정의하고, QueryDSL QClass는 자동 생성본만 사용합니다.
 
 ```java

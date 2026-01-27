@@ -1,6 +1,4 @@
 # 필수 준수 사항
-## 모든 코드는 Java 17을 사용한다
-dto에 class보단 record 사용
 
 ## 커밋 메시지는 한글로 작성
 GUIDE_COMMIT.md 참조
