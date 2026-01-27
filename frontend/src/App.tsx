@@ -8,6 +8,9 @@ import ResultPage from "@/pages/ResultPage";
 function App() {
   return (
     <Routes>
+      {/* 메인 페이지 - 포토부스 */}
+      <Route path="/" element={<PhotoBoothPage />} />
+      
       {/* 포토부스 페이지 */}
       <Route path="/booth" element={<PhotoBoothPage />} />
 

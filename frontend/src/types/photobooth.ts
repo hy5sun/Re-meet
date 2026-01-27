@@ -4,6 +4,15 @@
  */
 
 /**
+ * 레이어 정의
+ */
+export interface Layer {
+  id: string;
+  name: string;
+  zIndex: number;
+}
+
+/**
  * 촬영된 미디어 아이템
  */
 export interface CapturedMedia {
@@ -79,7 +88,11 @@ export interface PhotoBoothState {
   // 합성 설정
   compositionConfig: CompositionConfig;
   
+  // 레이어 설정
+  layers: Layer[];
+  
   // Actions
+  setLayers: (layers: Layer[]) => void;
   setMode: (mode: CaptureMode) => void;
   startCountdown: (onComplete: () => void) => void;
   stopCountdown: () => void;

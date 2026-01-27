@@ -11,7 +11,6 @@ export function useBackgroundRemoval() {
   const outputCanvasRef = useRef<HTMLCanvasElement>(null);
 
   const segmenterRef = useRef<SelfieSegmentation | null>(null);
-  const initializedRef = useRef(false);
   const isProcessingRef = useRef(false);
 
   const { processMask, resetSmoothing } = useMaskProcessing({
@@ -28,7 +27,14 @@ export function useBackgroundRemoval() {
   /**
    * MediaPipe 결과 처리
    */
+  const processMaskRef = useRef(processMask);
+  
+  useEffect(() => {
+    processMaskRef.current = processMask;
+  }, [processMask]);
+
   const handleSegmentationResults = useCallback((results: any) => {
+
     if (!results.segmentationMask || !results.image) {
       isProcessingRef.current = false;
       return;
@@ -72,7 +78,7 @@ export function useBackgroundRemoval() {
     maskCtx.filter = 'none';
 
     // 3. Temporal smoothing + Blur
-    processMask(maskCtx, maskCanvas, WIDTH, HEIGHT);
+    processMaskRef.current(maskCtx, maskCanvas, WIDTH, HEIGHT);
 
     // ===== 최종 합성 =====
     
@@ -89,14 +95,13 @@ export function useBackgroundRemoval() {
     outCtx.globalCompositeOperation = 'source-over';
 
     isProcessingRef.current = false;
-  }, [processMask]);
+  }, []);
 
   /**
    * MediaPipe 초기화
    */
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
+    console.log('[useBackgroundRemoval] Starting initialization...');
 
     const segmenter = new SelfieSegmentation({
       locateFile: (file) => `${MEDIAPIPE_CDN}/${file}`,
@@ -109,15 +114,24 @@ export function useBackgroundRemoval() {
 
     segmenter.onResults(handleSegmentationResults);
 
-    segmenter.initialize().then(() => {
-      segmenterRef.current = segmenter;
-      setIsReady(true);
-    });
+    // 즉시 준비 상태로 전환 (initialize 사용하지 않음)
+    segmenterRef.current = segmenter;
+    setIsReady(true);
+    console.log('[useBackgroundRemoval] ✅ Ready!');
 
     return () => {
-      segmenterRef.current?.close();
+      console.log('[useBackgroundRemoval] Cleanup started');
+      setIsReady(false);
+      try {
+        segmenter.close();
+        console.log('[useBackgroundRemoval] MediaPipe closed');
+      } catch (e) {
+        console.warn('[useBackgroundRemoval] Close error (ignored):', e);
+      }
+      segmenterRef.current = null;
+      console.log('[useBackgroundRemoval] Cleanup completed');
     };
-  }, [handleSegmentationResults]);
+  }, []); // 의존성 배열 비움 - 한 번만 실행
 
   /**
    * 프레임 처리
@@ -152,7 +166,9 @@ export function useBackgroundRemoval() {
     ctx.drawImage(video, 0, 0, WIDTH, HEIGHT);
 
     try {
-      await segmenterRef.current.send({ image: inputCanvas });
+      if (segmenterRef.current) {
+        await segmenterRef.current.send({ image: inputCanvas });
+      }
     } catch (e) {
       console.error('[MediaPipe send error]', e);
       isProcessingRef.current = false;

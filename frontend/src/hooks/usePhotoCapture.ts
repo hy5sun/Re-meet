@@ -26,32 +26,33 @@ export const usePhotoCapture = (canvasRef: React.RefObject<HTMLCanvasElement>) =
       }
 
       try {
-        // Canvas를 Blob으로 변환
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) {
-              console.error('[PhotoCapture] Failed to create blob');
-              return;
-            }
+        // JPEG로 빠르게 인코딩 (PNG보다 5-10배 빠름)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+        
+        // DataURL을 Blob으로 변환 (비동기)
+        requestAnimationFrame(() => {
+          fetch(dataUrl)
+            .then(res => res.blob())
+            .then(blob => {
+              const id = `photo-${Date.now()}`;
+              const url = URL.createObjectURL(blob);
 
-            const id = `photo-${Date.now()}`;
-            const url = URL.createObjectURL(blob);
+              const media: CapturedMedia = {
+                id,
+                type: 'photo',
+                timestamp: Date.now(),
+                blob,
+                thumbnailUrl: url,
+                downloadUrl: url,
+              };
 
-            const media: CapturedMedia = {
-              id,
-              type: 'photo',
-              timestamp: Date.now(),
-              blob,
-              thumbnailUrl: url,
-              downloadUrl: url,
-            };
-
-            addCapturedMedia(media);
-            console.log('[PhotoCapture] Photo captured:', id);
-          },
-          'image/png',
-          options.quality || 0.95
-        );
+              addCapturedMedia(media);
+              console.log('[PhotoCapture] Photo captured:', id);
+            })
+            .catch(err => {
+              console.error('[PhotoCapture] Blob conversion error:', err);
+            });
+        });
       } catch (err) {
         console.error('[PhotoCapture] Capture error:', err);
       }
@@ -177,38 +178,26 @@ export const usePhotoCapture = (canvasRef: React.RefObject<HTMLCanvasElement>) =
 
   /**
    * 카운트다운 후 촬영 (사진 모드 전용)
-   * 녹화 시작 → 카운트다운 3-2-1 → 사진 캡처 → 녹화 중지
+   * 카운트다운 3-2-1 → 사진 캡처 (녹화 없이 사진만)
    */
   const capturePhotoWithCountdown = useCallback(() => {
     const { startCountdown, stopCountdown } = usePhotoBoothStore.getState();
 
-    console.log('[PhotoCapture] 카운트다운과 동시에 녹화 시작');
+    console.log('[PhotoCapture] 카운트다운 시작 (녹화 없이 사진만)');
     
-    // 1. 먼저 녹화 시작 (카운트다운 과정을 녹화)
-    startRecording({ videoDuration: undefined });
-    
-    // 2. 카운트다운 시작
+    // 카운트다운 시작
     startCountdown(() => {
       console.log('[PhotoCapture] Countdown complete, capturing photo');
       
-      // 3. 카운트다운 완료 → 사진 캡처
+      // 카운트다운 완료 → 사진 캡처
       setTimeout(() => {
         console.log('[PhotoCapture] Capturing photo');
         capturePhoto();
-        
-        // 4. 1초 후 녹화 중지 (사진 촬영 순간 포함)
-        setTimeout(() => {
-          console.log('[PhotoCapture] Stopping recording');
-          if (mediaRecorderRef.current) {
-            console.log('[PhotoCapture] MediaRecorder state before stop:', mediaRecorderRef.current.state);
-          }
-          stopRecording();
-        }, 1000);
       }, 100);
       
       stopCountdown();
     });
-  }, [capturePhoto, startRecording, stopRecording]);
+  }, [capturePhoto]);
 
   /**
    * 카운트다운 후 영상 녹화 시작 (영상 모드 전용)

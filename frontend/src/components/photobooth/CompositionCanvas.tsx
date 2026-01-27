@@ -14,12 +14,14 @@ import { SEGMENTATION_CONFIG } from '@/constants/segmentation';
 interface CompositionCanvasProps {
   backgroundVideoUrl: string;
   onCanvasReady?: (canvas: HTMLCanvasElement) => void;
+  onBgRemovalReady?: (ready: boolean) => void;
   className?: string;
 }
 
 export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   backgroundVideoUrl,
   onCanvasReady,
+  onBgRemovalReady,
   className = '',
 }) => {
   const { compositionConfig, countdown } = usePhotoBoothStore();
@@ -28,11 +30,6 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const [countdownValue, setCountdownValue] = useState(3);
   const onCompleteRef = useRef<(() => void) | undefined>(undefined);
   const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  
-  // countdown.onComplete를 ref에 저장
-  useEffect(() => {
-    onCompleteRef.current = countdown.onComplete;
-  }, [countdown.onComplete]);
 
   // Refs
   const bgVideoRef = useRef<HTMLVideoElement>(null);
@@ -60,6 +57,18 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     reset: resetBgRemoval,
     isReady: isBgRemovalReady,
   } = useBackgroundRemoval();
+  
+  // countdown.onComplete를 ref에 저장
+  useEffect(() => {
+    onCompleteRef.current = countdown.onComplete;
+  }, [countdown.onComplete]);
+
+  // isBgRemovalReady 변경 시 콜백 호출
+  useEffect(() => {
+    if (onBgRemovalReady) {
+      onBgRemovalReady(isBgRemovalReady);
+    }
+  }, [isBgRemovalReady, onBgRemovalReady]);
 
   // 카메라 시작
   const startCamera = async () => {
@@ -374,11 +383,17 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       bgVideo.src = backgroundVideoUrl;
       bgVideo.loop = true;
       bgVideo.muted = true;
+      bgVideo.preload = 'auto';
+      bgVideo.playsInline = true;
 
       await new Promise<void>((resolve, reject) => {
         if (!isMounted) return resolve();
         bgVideo.onloadeddata = () => resolve();
-        bgVideo.onerror = reject;
+        bgVideo.onerror = (err) => {
+          console.warn('[CompositionCanvas] 배경 영상 로드 경고:', err);
+          // 캐시 에러는 무시하고 계속 진행
+          resolve();
+        };
       });
 
       if (!isMounted) return;
@@ -453,7 +468,7 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
       {/* 숨겨진 요소들 */}
       <div className="hidden">
-        <video ref={bgVideoRef} playsInline muted loop />
+        <video ref={bgVideoRef} playsInline muted loop preload="auto" />
         <video ref={userVideoRef} playsInline muted autoPlay />
         <canvas ref={inputCanvasRef} />
         <canvas ref={maskCanvasRef} />
