@@ -23,7 +23,7 @@
 ## 커밋 메시지 규칙
 
 ### 구조
-    [BE] 타입: 제목 (50자 이내)
+     타입: 제목 (50자 이내)
 
     본문 (선택사항, 72자 단위로 줄바꿈)
     - 무엇을, 왜 변경했는지 설명합니다.
@@ -44,16 +44,16 @@
 **올바른 예시**
 ```bash
 # Good
-[BE] chore: Spotless 설정에 Naver Eclipse Formatter 적용
-[BE] test: 테스트 클라이언트 userId 생성 방식 변경 (UUID)
+ chore: Spotless 설정에 Naver Eclipse Formatter 적용
+ test: 테스트 클라이언트 userId 생성 방식 변경 (UUID)
 ```
 
 **잘못된 예시**
 ```bash
 # Bad
-[BE] 회원 가입 기능 추가  # ← type 누락
-[BE] feat: Add signup API  # ← 영어 사용
-fix: 버그 수정  # ← [BE] 누락
+ 회원 가입 기능 추가  # ← type 누락
+ feat: Add signup API  # ← 영어 사용
+fix: 버그 수정  # ←  누락
 ```
 
 ---
@@ -74,13 +74,13 @@ fix: 버그 수정  # ← [BE] 누락
 * 엔티티, 저장소, 서비스, 컨트롤러, JWT 필터, 보안 설정, 테스트, 문서화 모두 포함
 
 ### After (좋은 예시: 단계별 커밋)
-1. `[BE] feat: User 엔티티 및 Repository 구현`
-2. `[BE] feat: 회원가입 서비스 로직 구현`
-3. `[BE] test: 회원가입 기능 단위 테스트 추가`
-4. `[BE] feat: 로그인 기능 및 JWT 발급 로직 구현`
-5. `[BE] feat: 인증 API 엔드포인트(Controller) 추가`
-6. `[BE] feat: Security 설정 및 JWT 인증 필터 적용`
-7. `[BE] docs: 인증 API Swagger 문서 작성`
+1. ` feat: User 엔티티 및 Repository 구현`
+2. ` feat: 회원가입 서비스 로직 구현`
+3. ` test: 회원가입 기능 단위 테스트 추가`
+4. ` feat: 로그인 기능 및 JWT 발급 로직 구현`
+5. ` feat: 인증 API 엔드포인트(Controller) 추가`
+6. ` feat: Security 설정 및 JWT 인증 필터 적용`
+7. ` docs: 인증 API Swagger 문서 작성`
 
 ---
 
