@@ -1,0 +1,330 @@
+# Remeet 백엔드 코딩 표준 (Backend Coding Standard)
+
+<role_definition>
+이 문서는 Remeet 백엔드 개발자를 위한 필수 코딩 표준입니다. 모든 백엔드 개발자는 이 규칙을 준수해야 하며, 코드 리뷰 시 이 표준을 기준으로 평가됩니다.
+
+**적용 대상:**
+- Java 17 + Spring Boot 3.5.9 백엔드 개발
+- Spring Data JPA + QueryDSL 기반 Repository 구현
+- JUnit5 기반 테스트 코드 작성
+- MySQL/H2 데이터베이스 스키마 설계
+</role_definition>
+
+---
+
+## ⚠️ 구현 현황 안내
+
+| 섹션 | 상태 | 비고 |
+|------|------|------|
+| 1. 엔티티 설계 규칙 | ✅ 적용 가능 | `BaseTimeEntity`, `BaseCreatedTimeEntity` 구현됨 |
+| 2. DB 스키마 설계 규칙 | ✅ 적용 가능 | - |
+| 3. JPA/QueryDSL 규칙 | ✅ 적용 가능 | Repository 구현됨 |
+| 4. Service 계층 규칙 | ✅ 적용 가능 | `avatar/application/AvatarService` 참조 |
+| 5. DTO 규칙 | ✅ 적용 가능 | **record 형식**, `module/{domain}/dto/request\|response` |
+| 6. Response 및 예외 처리 | ✅ 적용 가능 | Response ✅, BusinessException/ErrorCode ✅ |
+| 7. 테스트 코드 컨벤션 | ✅ 적용 가능 | - |
+| 8. 코드 포맷터 및 스타일 | ✅ 적용 가능 | - |
+
+---
+
+## 목차
+1. [엔티티 설계 규칙](#1-엔티티-설계-규칙)
+2. [DB 스키마 설계 규칙](#2-db-스키마-설계-규칙)
+3. [JPA/QueryDSL 규칙](#3-jpaquerydsl-규칙)
+4. [Service 계층 규칙](#4-service-계층-규칙)
+5. [DTO 규칙](#5-dto-규칙)
+6. [Response 및 예외 처리](#6-response-및-예외-처리)
+7. [테스트 코드 컨벤션](#7-테스트-코드-컨벤션)
+8. [코드 포맷터 및 스타일](#8-코드-포맷터-및-스타일)
+
+---
+
+<critical_rules priority="highest">
+## Critical Rules - 반드시 준수해야 하는 핵심 규칙
+
+<rule id="1" category="entity" severity="critical">
+## 1. 엔티티 설계 규칙: Builder + JPA 기본 생성자
+
+**RULE**: 엔티티는 `@Builder`와 JPA 기본 생성자 규칙을 준수합니다. 상세 내용은 [엔티티 생성 스타일 가이드](../30_MODULES/BE_Remeet/entity-construction-style.md)를 참조하세요.
+
+```java
+@Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Entity
+@Table(name = "members")
+public class Member extends BaseTimeEntity {
+  @Id
+  @GeneratedValue(strategy = GenerationType.UUID)
+  @JdbcTypeCode(SqlTypes.BINARY)
+  @Column(columnDefinition = "BINARY(16)")
+  private UUID id;
+}
+```
+
+**추가 규칙**:
+- PK는 `UUID`를 사용하고 `GenerationType.UUID`로 생성합니다.
+- `created_at`/`updated_at` 필요에 따라 `BaseCreatedTimeEntity`, `BaseTimeEntity`를 선택합니다.
+- 소프트 삭제가 필요하면 `deletedAt` 필드와 `@SQLRestriction("deleted_at IS NULL")`을 적용합니다.
+- 정적 팩토리 메서드(`of`, `from`)는 사용하지 않고, 외부에서 `builder()`를 직접 호출합니다.
+</rule>
+
+---
+
+<rule id="2" category="database" severity="critical">
+## 2. DB 스키마 설계 규칙
+
+**RULE**: UUID는 `BINARY(16)`으로 저장하며, 테이블/컬럼 네이밍은 snake_case를 사용합니다.
+
+```sql
+CREATE TABLE members (
+  id BINARY(16) PRIMARY KEY,
+  email VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  updated_at DATETIME,
+  deleted_at DATETIME
+);
+```
+
+**네이밍**:
+- 테이블: 복수형 (`members`, `rooms`)
+- 컬럼: snake_case (`created_at`, `deleted_at`)
+</rule>
+
+---
+
+<rule id="3" category="jpa" severity="high">
+## 3. JPA/QueryDSL 규칙
+
+**RULE**: Repository는 `JpaRepository`를 확장한 인터페이스로 정의하고, QueryDSL QClass는 자동 생성본만 사용합니다.
+
+```java
+public interface MemberRepository extends JpaRepository<Member, UUID> {}
+```
+
+**QueryDSL**:
+- 생성 위치: `build/generated/querydsl`
+- 수동 작성 금지, 커밋 금지
+
+### 사용 기준 (JPA vs QueryDSL)
+
+| 상황 | 사용 기술 |
+|---|---|
+| 단순 CRUD (save, findById, delete) | Spring Data JPA |
+| 메서드명으로 해결 (findByEmail, existsByNickname) | Spring Data JPA |
+| 동적 조건 (null 체크 필요) | QueryDSL |
+| 복잡한 조인 (3개 이상 테이블) | QueryDSL |
+| DTO 프로젝션 (엔티티 전체가 아닌 일부 필드) | QueryDSL |
+| 집계/통계 (GROUP BY, HAVING) | QueryDSL |
+| 서브쿼리 | QueryDSL |
+</rule>
+
+---
+
+<rule id="4" category="service" severity="high">
+## 4. Service 계층 규칙
+
+**RULE**: Service는 단일 클래스로 작성하며, 인터페이스/구현체 분리를 하지 않습니다.
+
+**참조**: `module/avatar/application/AvatarService.java` 참조
+
+```java
+import static com.comment.webcut.common.exception.value.ErrorCode.*;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MemberService {
+
+  private final MemberRepository memberRepository;
+
+  public MemberDto findById(UUID memberId) {
+    Member member = memberRepository.findById(memberId)
+        .orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
+    return MemberDto.from(member);
+  }
+
+  @Transactional
+  public MemberDto updateMemberInfo(UUID memberId, UpdateMemberInfoRequest request) {
+    Member member = memberRepository.findById(memberId)
+        .orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
+    member.updateInfo(request.nickname(), request.email());
+    return MemberDto.from(member);
+  }
+}
+```
+
+**규칙**:
+- 클래스 레벨 `@Transactional(readOnly = true)` 기본 적용
+- 변경 작업 메서드에만 `@Transactional` 추가
+- 여러 Repository 조합 시 같은 Service에서 처리
+</rule>
+
+---
+
+<rule id="5" category="dto" severity="high">
+## 5. DTO 규칙
+
+**RULE**: DTO는 `module/{domain}/dto/` 하위에 `request/`, `response/` 폴더로 분리하며, **Java record 형식**으로 작성합니다. 구조에 대한 상세 내용은 [프로젝트 구조 가이드](../20_ARCHITECTURE/PROJECT_STRUCTURE.md)를 참조하세요.
+
+```text
+module/member/
+├── domain/
+│   └── Member.java              # Entity
+├── dto/
+│   ├── request/
+│   │   └── UpdateMemberInfoRequest.java
+│   └── response/
+│       └── MemberDto.java
+├── application/
+│   └── MemberService.java
+└── infrastructure/
+    └── MemberRepository.java
+```
+
+**Request DTO**:
+```java
+public record UpdateMemberInfoRequest(
+    @NotBlank String nickname,
+    @Email String email
+) {}
+```
+
+**Response DTO**:
+```java
+public record MemberDto(
+    UUID id,
+    String nickname,
+    String email
+) {
+  public static MemberDto from(Member member) {
+    return new MemberDto(
+        member.getId(),
+        member.getNickname(),
+        member.getEmail()
+    );
+  }
+}
+```
+
+**규칙**:
+- **형식**: Java 17+ record 형식 필수 사용
+- **Request DTO**: 검증 어노테이션 포함, 변환 로직 없음
+- **Response DTO**: `from()` 정적 팩토리로 Entity → DTO 변환
+- **위치**: `module/{domain}/dto/request` 또는 `module/{domain}/dto/response`
+- **네이밍**: Request는 `*Request`, Response는 `*Response` 또는 `*Dto` 접미사 사용
+
+**record 사용 이유**:
+- 불변성 자동 보장 (final fields)
+- equals/hashCode/toString 자동 생성
+- 간결한 코드 (보일러플레이트 제거)
+</rule>
+
+---
+
+<rule id="6" category="response" severity="critical">
+## 6. Response 및 예외 처리
+
+### 6.1. Response Wrapper ✅ 구현됨
+
+**RULE**: 모든 API 응답은 `common/web/response/Response`를 사용합니다.
+
+```java
+// 조회 성공 (200)
+return Response.ok("내 프로필을 조회했습니다.", memberDto);
+
+// 데이터 없는 성공 (200)
+return Response.ok("사용 가능한 이메일입니다.");
+
+// 생성 성공 (201)
+return Response.create("회원가입이 완료되었습니다.", memberDto);
+```
+
+**Controller 예시**:
+```java
+@GetMapping("/me")
+public Response<MemberDto> getMyProfile(@Login UUID memberId) {
+  MemberDto memberDto = memberService.findById(memberId);
+  return Response.ok("내 프로필을 조회했습니다.", memberDto);
+}
+```
+
+### 6.2. 예외 처리 ✅ 구현됨
+
+**RULE**: 비즈니스 예외는 `BusinessException` + `ErrorCode` enum으로 처리하며, **static import**로 간결하게 사용합니다.
+
+**참조**: `common/exception/BusinessException`, `common/exception/value/ErrorCode`
+
+```java
+import static com.comment.webcut.common.exception.value.ErrorCode.*;
+
+// 예외 발생 (static import 사용)
+throw new BusinessException(MEMBER_NOT_FOUND);
+throw new BusinessException(EMAIL_ALREADY_EXISTS);
+
+// ErrorCode enum (의미 있는 이름 사용)
+public enum ErrorCode {
+  // MEMBER
+  MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "MEMBER_NOT_FOUND", "존재하지 않는 회원입니다."),
+  EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), "EMAIL_ALREADY_EXISTS", "이미 등록된 이메일입니다."),
+
+  // AUTH
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED.value(), "UNAUTHORIZED", "인증에 실패했습니다."),
+  TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED.value(), "TOKEN_EXPIRED", "토큰이 만료되었습니다.");
+
+  private final int status;
+  private final String code;
+  private final String message;
+}
+```
+
+**ErrorCode 네이밍 규칙**:
+- **enum 이름**: 의미 있는 영어 이름 (예: `MEMBER_NOT_FOUND`, `TOKEN_EXPIRED`)
+- **code 필드**: 클라이언트가 식별하기 쉬운 영문 문자열 (Enum 이름과 동일하게 사용)
+- 400대: 클라이언트 오류, 500대: 서버 오류
+
+**사용 규칙**:
+- 반드시 `static import`로 사용하여 코드 간결성 유지
+- `ErrorCode.MEMBER_NOT_FOUND` ❌ → `MEMBER_NOT_FOUND` ✅
+</rule>
+
+---
+
+<rule id="7" category="testing" severity="high">
+## 7. 테스트 코드 컨벤션
+
+**RULE**: JUnit5 기준으로 테스트를 작성하고, 필요 시 Given/When/Then 주석을 사용합니다.
+
+```java
+import static com.comment.webcut.common.exception.value.ErrorCode.*;
+
+@Test
+void 회원_조회_시_존재하지_않으면_예외가_발생한다() {
+  // given
+  UUID nonExistentId = UUID.randomUUID();
+
+  // when & then
+  assertThatThrownBy(() -> memberService.findById(nonExistentId))
+      .isInstanceOf(BusinessException.class)
+      .hasFieldOrPropertyWithValue("errorCode", MEMBER_NOT_FOUND);
+}
+```
+</rule>
+
+---
+
+<rule id="8" category="style" severity="high">
+## 8. 코드 포맷터 및 스타일
+
+**RULE**: 세부적인 스타일은 spotless가 책임을 지므로 에이전트들은 구현에 집중합니다.
+
+</critical_rules>
+
+---
+
+**문서 버전**: 2.1
+**최종 업데이트**: 2026-01-26
+**변경 이력**:
+- v2.1 (2026-01-26): 참조 문서 섹션 삭제
+- v2.0 (2026-01-26): DTO record 형식 명시, dto 폴더 위치 변경 (`domain/` → `dto/`), 구현 현황 업데이트
