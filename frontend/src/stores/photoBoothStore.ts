@@ -4,33 +4,42 @@
  */
 
 import { create } from 'zustand';
-import type { PhotoBoothState, CaptureMode, CapturedMedia, CompositionConfig } from '@/types/photobooth';
+import type { PhotoBoothState, CaptureMode, CapturedMedia, CompositionConfig, Layer } from '@/types/photobooth';
 
 /**
  * 기본 합성 설정
- * - Canvas 전체: 1280x720 (16:9)
- * - 사용자 영상: 왼쪽에 640x720 배치
- * - AI 동반자: 오른쪽에 640x720 배치
+ * - Canvas 전체: 854x480 (16:9) - 성능 최적화를 위해 크기 축소
+ * - 사용자 영상: 왼쪽에 427x480 배치
+ * - AI 동반자: 오른쪽에 427x480 배치
  * - 두 사람이 나란히 서있는 구도
  */
 const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
-  canvasWidth: 1280,
-  canvasHeight: 720,
+  canvasWidth: 854,
+  canvasHeight: 480,
   
   // 사용자 (왼쪽)
-  userWidth: 640,
-  userHeight: 720,
+  userWidth: 427,
+  userHeight: 480,
   userX: 0,
   userY: 0,
   
   // AI 동반자 (오른쪽)
-  companionWidth: 640,
-  companionHeight: 720,
-  companionX: 640,
+  companionWidth: 427,
+  companionHeight: 480,
+  companionX: 427,
   companionY: 0,
   
   targetFps: 30,
 };
+
+/**
+ * 기본 레이어 설정
+ */
+const DEFAULT_LAYERS: Layer[] = [
+  { id: 'user', name: '박희영', zIndex: 1 },
+  { id: 'companion1', name: '우수연', zIndex: 2 },
+  { id: 'companion2', name: '전은진', zIndex: 3 },
+];
 
 export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
   // 초기 상태
@@ -44,6 +53,7 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
   capturedMedia: [],
   selectedMediaId: null,
   compositionConfig: DEFAULT_COMPOSITION_CONFIG,
+  layers: DEFAULT_LAYERS,
 
   // Actions
   setMode: (mode: CaptureMode) => set({ mode }),
@@ -122,6 +132,15 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
         capturedMedia: [],
         selectedMediaId: null,
       };
+    });
+  },
+
+  setLayers: (layers: Layer[]) => {
+    set({
+      layers: layers.map((layer, index) => ({
+        ...layer,
+        zIndex: index + 1,
+      })),
     });
   },
 }));
