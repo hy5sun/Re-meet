@@ -135,7 +135,11 @@ com.comment.webcut.common
 ├── dto                         # Request/Response DTO (record)
 │   ├── request                 # Request DTO
 │   └── response                # Response DTO
-└── infrastructure              # JPA Repository
+└── infrastructure              # Repository Implementation
+    ├── {Entity}Repository.java     # (Interface) Service가 의존하는 포트
+    ├── {Entity}RepositoryImpl.java # (Class) 포트 구현체
+    ├── {Entity}DslRepository.java  # (Class) QueryDSL 구현
+    └── {Entity}JpaRepository.java  # (Interface) Spring Data JPA
 ```
 
 <example type="correct">
@@ -158,7 +162,10 @@ src/main/java/com/comment/webcut/module/member
 │       ├── MemberDto.java
 │       └── MemberDetailResponse.java
 └── infrastructure/
-    └── MemberRepository.java
+    ├── MemberRepository.java       # Interface
+    ├── MemberRepositoryImpl.java   # Class
+    ├── MemberDslRepository.java    # Class
+    └── MemberJpaRepository.java    # Interface
 ```
 </example>
 

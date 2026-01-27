@@ -95,29 +95,45 @@ CREATE TABLE members (
 <rule id="3" category="jpa" severity="high">
 ## 3. JPA/QueryDSL 규칙
 
-참고문서: QUERYDSL_GUIDE.md
+**RULE**: Repository는 인터페이스와 구현을 분리하는 **DIP 패턴**을 적용하여, Service 계층이 특정 기술(JPA/QueryDSL)에 종속되지 않도록 합니다.
 
-**RULE**: Repository는 `JpaRepository`를 확장한 인터페이스로 정의하고, QueryDSL QClass는 자동 생성본만 사용합니다.
+**구조 (4-File Pattern)**:
+1. **`{Entity}Repository.java`** (Interface): Service가 의존하는 유일한 인터페이스 (Domain Layer에 가까움)
+2. **`{Entity}RepositoryImpl.java`** (Class): 위 인터페이스의 구현체. JpaRepository와 DslRepository를 조합하여 구현
+3. **`{Entity}JpaRepository.java`** (Interface): Spring Data JPA 인터페이스 (내부용)
+4. **`{Entity}DslRepository.java`** (Class): QueryDSL을 사용하는 전용 리포지토리 (내부용)
 
+**구현 예시**:
+
+**1. Interface (Service가 의존)**
 ```java
-public interface MemberRepository extends JpaRepository<Member, UUID> {}
+public interface MemberRepository {
+    Member save(Member member);
+    Optional<Member> findById(UUID id);
+    List<Member> findByComplexCondition(String cond);
+}
 ```
 
-**QueryDSL**:
-- 생성 위치: `build/generated/querydsl`
-- 수동 작성 금지, 커밋 금지
+**2. Implementation (구현체)**
+```java
+@Repository
+@RequiredArgsConstructor
+public class MemberRepositoryImpl implements MemberRepository {
+    private final MemberJpaRepository jpaRepository; // Spring Data JPA
+    private final MemberDslRepository dslRepository; // QueryDSL
 
-### 사용 기준 (JPA vs QueryDSL)
-
-| 상황 | 사용 기술 |
-|---|---|
-| 단순 CRUD (save, findById, delete) | Spring Data JPA |
-| 메서드명으로 해결 (findByEmail, existsByNickname) | Spring Data JPA |
-| 동적 조건 (null 체크 필요) | QueryDSL |
-| 복잡한 조인 (3개 이상 테이블) | QueryDSL |
-| DTO 프로젝션 (엔티티 전체가 아닌 일부 필드) | QueryDSL |
-| 집계/통계 (GROUP BY, HAVING) | QueryDSL |
-| 서브쿼리 | QueryDSL |
+    @Override
+    public Member save(Member member) {
+        return jpaRepository.save(member);
+    }
+    
+    @Override
+    public List<Member> findByComplexCondition(String cond) {
+        return dslRepository.search(cond);
+    }
+    // ... 위임 구현
+}
+```
 </rule>
 
 ---
@@ -125,7 +141,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {}
 <rule id="4" category="service" severity="high">
 ## 4. Service 계층 규칙
 
-**RULE**: Service는 단일 클래스로 작성하며, 인터페이스/구현체 분리를 하지 않습니다.
+**RULE**: Service는 단일 클래스로 작성하며, 인터페이스/구현체 분리를 하지 않습니다. Repository는 반드시 **추상화된 인터페이스(`{Entity}Repository`)** 만을 주입받아 사용합니다.
 
 **참조**: `module/avatar/application/AvatarService.java` 참조
 
@@ -137,7 +153,9 @@ import static com.comment.webcut.common.exception.value.ErrorCode.*;
 @Transactional(readOnly = true)
 public class MemberService {
 
-  private final MemberRepository memberRepository;
+  // ❌ MemberJpaRepository, MemberDslRepository 직접 사용 금지
+  // ✅ 추상화된 인터페이스 사용
+  private final MemberRepository memberRepository; 
 
   public MemberDto findById(UUID memberId) {
     Member member = memberRepository.findById(memberId)
