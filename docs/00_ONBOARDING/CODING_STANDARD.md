@@ -15,7 +15,7 @@
 <rule id="1" category="entity" severity="critical">
 ## 1. 엔티티 설계 규칙: Builder + JPA 기본 생성자
 
-**RULE**: 엔티티는 `@Builder`와 JPA 기본 생성자 규칙을 준수합니다. 상세 내용은 [엔티티 생성 스타일 가이드](../30_MODULES/BE_Remeet/entity-construction-style.md)를 참조하세요.
+**RULE**: 엔티티는 `@Builder`와 JPA 기본 생성자 규칙을 준수합니다. 정적 팩토리 메서드(`of`, `from`) 대신 Builder를 직접 사용합니다.
 
 ```java
 @Getter
