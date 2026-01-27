@@ -10,34 +10,6 @@
 
 ---
 
-## ⚠️ 구현 현황 안내
-
-| 섹션 | 상태 | 비고 |
-|------|------|------|
-| 1. 엔티티 설계 규칙 | ✅ 적용 가능 | `BaseTimeEntity`, `BaseCreatedTimeEntity` 구현됨 |
-| 2. DB 스키마 설계 규칙 | ✅ 적용 가능 | - |
-| 3. JPA/QueryDSL 규칙 | ✅ 적용 가능 | Repository 구현됨 |
-| 4. Service 계층 규칙 | ✅ 적용 가능 | `avatar/application/AvatarService` 참조 |
-| 5. DTO 규칙 | ✅ 적용 가능 | **record 형식**, `module/{domain}/dto/request\|response` |
-| 6. Response 및 예외 처리 | ✅ 적용 가능 | Response ✅, BusinessException/ErrorCode ✅ |
-| 7. 테스트 코드 컨벤션 | ✅ 적용 가능 | - |
-| 8. 코드 포맷터 및 스타일 | ✅ 적용 가능 | - |
-
----
-
-## 목차
-1. [엔티티 설계 규칙](#1-엔티티-설계-규칙)
-2. [DB 스키마 설계 규칙](#2-db-스키마-설계-규칙)
-3. [JPA/QueryDSL 규칙](#3-jpaquerydsl-규칙)
-4. [Service 계층 규칙](#4-service-계층-규칙)
-5. [DTO 규칙](#5-dto-규칙)
-6. [Response 및 예외 처리](#6-response-및-예외-처리)
-7. [테스트 코드 컨벤션](#7-테스트-코드-컨벤션)
-8. [코드 포맷터 및 스타일](#8-코드-포맷터-및-스타일)
-
----
-
-<critical_rules priority="highest">
 ## Critical Rules - 반드시 준수해야 하는 핵심 규칙
 
 <rule id="1" category="entity" severity="critical">
@@ -364,12 +336,57 @@ void 회원_조회_시_존재하지_않으면_예외가_발생한다() {
 
 **RULE**: 세부적인 스타일은 spotless가 책임을 지므로 에이전트들은 구현에 집중합니다.
 
-</critical_rules>
 
 ---
 
-**문서 버전**: 2.1
-**최종 업데이트**: 2026-01-26
-**변경 이력**:
-- v2.1 (2026-01-26): 참조 문서 섹션 삭제
-- v2.0 (2026-01-26): DTO record 형식 명시, dto 폴더 위치 변경 (`domain/` → `dto/`), 구현 현황 업데이트
+<rule id="9" category="documentation" severity="high">
+## 9. API 문서화 (Swagger)
+
+**RULE**: Controller 클래스의 가독성을 위해 **Swagger 어노테이션을 별도 인터페이스(`*Docs`)로 분리**합니다.
+
+**구조**:
+- `ItemControllerDocs.java`: Swagger 어노테이션 (`@Tag`, `@Operation`, `@ApiResponses` 등) 정의
+- `ItemController.java`: 비즈니스 로직에만 집중 (`@RestController`, `@GetMapping` 등)
+
+**구현 예시**:
+
+**1. Docs Interface**
+```java
+@Tag(name = "아바타 API", description = "아바타 관련 기능입니다.")
+public interface AvatarControllerDocs {
+
+  @Operation(summary = "아바타 생성", description = "이미지 파일과 아바타 설정 정보(JSON)를 받아 새로운 아바타를 생성합니다.")
+  @ApiResponses(
+      value = {
+        @ApiResponse(responseCode = "201", description = "아바타 생성 성공"),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 (파일 누락, 유효성 검증 실패 등)"),
+        @ApiResponse(responseCode = "415", description = "지원하지 않는 미디어 타입 (Content-Type 확인 필요)")
+      })
+  ResponseEntity<Response<AvatarDetailResponse>> createAvatar(
+      @Parameter(hidden = true) UUID memberId,
+      @Parameter(description = "업로드할 이미지 파일 (jpg, png 등)", required = true) @RequestPart("image")
+          MultipartFile image,
+      @Parameter(description = "아바타 생성 정보 (JSON)", required = true) @RequestPart("persona") @Valid
+          CreateAvatarRequest request);
+
+  @Operation(summary = "아바타 목록 조회", description = "사용자의 아바타 목록을 페이징하여 조회합니다.")
+  @ApiResponses(value = {@ApiResponse(responseCode = "200", description = "목록 조회 성공")})
+  ResponseEntity<Response<AvatarListResponse>> getAllAvatars(
+      @Parameter(hidden = true) UUID memberId,
+      @Parameter(description = "페이지 번호 (1부터 시작)", example = "1")
+          @RequestParam(value = "page", defaultValue = "1")
+          @Min(1)
+          Integer page,
+      @Parameter(description = "페이지 당 항목 수", example = "5")
+          @RequestParam(value = "size", defaultValue = "5")
+          @Min(1)
+          Integer size);
+}
+```
+
+**2. Controller Implementation**
+- `AvatarController`는 `implements AvatarControllerDocs`를 선언하여 인터페이스를 구현합니다.
+- Controller 클래스에는 `@RestController`, `@RequestMapping`, 메서드별 매핑 어노테이션(`@PostMapping` 등)과 비즈니스 로직만 작성합니다.
+
+</rule>
+
