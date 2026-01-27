@@ -1,0 +1,178 @@
+package com.comment.webcut.module.signaling.handler;
+
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
+import com.comment.webcut.module.signaling.dto.request.SignalMessage;
+import com.corundumstudio.socketio.AckRequest;
+import com.corundumstudio.socketio.BroadcastOperations;
+import com.corundumstudio.socketio.SocketIOClient;
+import com.corundumstudio.socketio.SocketIOServer;
+import com.corundumstudio.socketio.namespace.Namespace;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class SignalingEventHandlerTest {
+
+	@Mock
+	private SocketIOServer socketIOServer;
+
+	@Mock
+	private SignalingService signalingService;
+
+	@Mock
+	private SocketIOClient client;
+
+	@Mock
+	private AckRequest ackRequest;
+
+	@Mock
+	private Namespace namespace;
+
+	@Mock
+	private BroadcastOperations broadcastOperations;
+
+	@InjectMocks
+	private SignalingEventHandler handler;
+
+	private static final String ROOM_CODE = "123456";
+	private static final String USER_ID = UUID.randomUUID().toString();
+	private static final String SESSION_ID = UUID.randomUUID().toString();
+
+	@BeforeEach
+	void setUp() {
+		when(client.getSessionId()).thenReturn(java.util.UUID.fromString(SESSION_ID));
+	}
+
+	@Nested
+	class Join_이벤트 {
+
+		@Test
+		void 참가자가_방에_입장하면_서비스를_통해_처리된다() {
+			// given
+			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+
+			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(1);
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+
+			// when
+			handler.onJoin(client, request, ackRequest);
+
+			// then
+			verify(signalingService).joinRoom(eq(request), eq(SESSION_ID), eq(client));
+		}
+
+		@Test
+		void 입장_시_같은_방의_다른_참가자들에게_알림을_보낸다() {
+			// given
+			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+
+			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(2);
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+
+			// when
+			handler.onJoin(client, request, ackRequest);
+
+			// then
+			verify(broadcastOperations).sendEvent("user-joined", request);
+		}
+
+		@Test
+		void ACK_요청이_있으면_ACK를_보낸다() {
+			// given
+			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+
+			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(1);
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+			when(ackRequest.isAckRequested()).thenReturn(true);
+
+			// when
+			handler.onJoin(client, request, ackRequest);
+
+			// then
+			verify(ackRequest).sendAckData(true);
+		}
+	}
+
+	@Nested
+	class Offer_이벤트 {
+
+		@Test
+		void Offer를_서비스를_통해_대상에게_전달한다() {
+			// given
+			String targetId = UUID.randomUUID().toString();
+			SignalMessage message = new SignalMessage(ROOM_CODE, USER_ID, targetId, "sdp-offer-data");
+
+			// when
+			handler.onOffer(client, message, ackRequest);
+
+			// then
+			verify(signalingService).forwardSignal(message, "offer");
+		}
+	}
+
+	@Nested
+	class Answer_이벤트 {
+
+		@Test
+		void Answer를_서비스를_통해_대상에게_전달한다() {
+			// given
+			String targetId = UUID.randomUUID().toString();
+			SignalMessage message = new SignalMessage(ROOM_CODE, USER_ID, targetId, "sdp-answer-data");
+
+			// when
+			handler.onAnswer(client, message, ackRequest);
+
+			// then
+			verify(signalingService).forwardSignal(message, "answer");
+		}
+	}
+
+	@Nested
+	class ICE_Candidate_이벤트 {
+
+		@Test
+		void ICE_Candidate를_서비스를_통해_대상에게_전달한다() {
+			// given
+			String targetId = UUID.randomUUID().toString();
+			SignalMessage message = new SignalMessage(ROOM_CODE, USER_ID, targetId, "ice-candidate-data");
+
+			// when
+			handler.onIceCandidate(client, message, ackRequest);
+
+			// then
+			verify(signalingService).forwardSignal(message, "ice-candidate");
+		}
+	}
+
+	@Nested
+	class Disconnect_이벤트 {
+
+		@Test
+		void 연결_해제_시_세션이_제거된다() {
+			// when
+			handler.onDisconnect(client);
+
+			// then
+			verify(signalingService).removeSession(SESSION_ID);
+		}
+	}
+}

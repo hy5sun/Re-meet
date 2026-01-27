@@ -34,6 +34,9 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
+	// netty-socketio for WebRTC signaling
+	implementation 'com.corundumstudio.socketio:netty-socketio:2.0.11'
+
 	// email
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
 
@@ -55,6 +58,7 @@ dependencies {
 	runtimeOnly 'com.mysql:mysql-connector-j'
 
 	// in-memory
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 	implementation 'org.springframework.session:spring-session-data-redis'
 
 	// lombok

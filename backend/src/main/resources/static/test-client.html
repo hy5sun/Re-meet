@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebCut WebRTC Test Client</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+            background-color: #f0f2f5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #1a73e8;
+            border-bottom: 3px solid #1a73e8;
+            padding-bottom: 10px;
+        }
+
+        h3 {
+            color: #333;
+            margin-top: 25px;
+            margin-bottom: 10px;
+        }
+
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .status {
+            margin-bottom: 15px;
+            padding: 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .status.connected {
+            background-color: #d1fae5;
+            color: #065f46;
+        }
+
+        .status.disconnected {
+            background-color: #fee2e2;
+            color: #991b1b;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        input,
+        button {
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #1a73e8;
+        }
+
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            width: 100%;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #1557b0;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        button.danger {
+            background-color: #dc3545;
+        }
+
+        button.danger:hover:not(:disabled) {
+            background-color: #c82333;
+        }
+
+        button.success {
+            background-color: #28a745;
+        }
+
+        button.success:hover:not(:disabled) {
+            background-color: #218838;
+        }
+
+        /* Video Grid */
+        .video-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .video-wrapper video {
+            width: 100%;
+            height: 240px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .video-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .video-label.local {
+            background: rgba(26, 115, 232, 0.8);
+        }
+
+        #logs {
+            height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 12px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Consolas', 'Monaco', monospace;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .log-item {
+            margin-bottom: 6px;
+            padding: 4px;
+            border-left: 3px solid #444;
+            background: #252526;
+        }
+
+        .log-time {
+            color: #858585;
+            margin-right: 8px;
+            font-size: 0.85em;
+        }
+
+        .log-type {
+            font-weight: bold;
+            margin-right: 8px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 0.85em;
+        }
+
+        .log-type.sent {
+            background-color: #28a745;
+            color: white;
+        }
+
+        .log-type.received {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .log-type.info {
+            background-color: #ffc107;
+            color: black;
+        }
+
+        .log-type.error {
+            background-color: #dc3545;
+            color: white;
+        }
+
+        .log-type.webrtc {
+            background-color: #6f42c1;
+            color: white;
+        }
+
+        .room-info {
+            background: #e7f3ff;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎬 WebCut WebRTC Test Client</h1>
+
+        <div id="status" class="status disconnected">🔴 Disconnected</div>
+
+        <!-- Room Setup -->
+        <div class="section">
+            <h3>📡 Room Setup</h3>
+            <div class="control-panel">
+                <div>
+                    <label>Total Cuts:</label>
+                    <input type="number" id="totalCuts" value="4">
+                </div>
+                <div>
+                    <button id="btnCreateRoom">Create New Room</button>
+                </div>
+            </div>
+            <div class="room-info" id="roomInfo" style="display: none;">
+                Room Code: <strong id="createdRoomCode">-</strong>
+            </div>
+        </div>
+
+        <!-- Join Room -->
+        <div class="section">
+            <h3>🔌 Join Room</h3>
+            <div class="control-panel">
+                <div>
+                    <label>User ID:</label>
+                    <input type="text" id="userId" placeholder="user_xxx">
+                </div>
+                <div>
+                    <label>Nickname:</label>
+                    <input type="text" id="nickname" placeholder="Your nickname">
+                </div>
+                <div>
+                    <label>Room Code:</label>
+                    <input type="text" id="roomCode" placeholder="Enter 6-digit code">
+                </div>
+                <div class="btn-group" style="grid-column: span 1;">
+                    <button id="btnStartWebcam" class="success">Start Webcam</button>
+                    <button id="btnStartFakeVideo" class="success" style="background-color: #6f42c1;">Fake Video
+                        (Test)</button>
+                    <button id="btnJoin" disabled>Join Room</button>
+                </div>
+                <div style="grid-column: span 2;">
+                    <button id="btnLeave" class="danger" disabled>Leave</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Video Grid -->
+        <div class="section">
+            <h3>📹 Video Streams</h3>
+            <div class="video-container" id="videoContainer">
+                <!-- Videos will be added dynamically -->
+            </div>
+        </div>
+
+        <h3>📋 Debug Logs <button onclick="clearLogs()"
+                style="float: right; width: auto; padding: 5px 15px; font-size: 12px;">Clear</button></h3>
+        <div id="logs"></div>
+    </div>
+
+    <script>
+        // Global variables
+        let socket;
+        let localStream = null;
+        let peerConnections = {}; // Map of userId -> RTCPeerConnection
+        let currentUserId = '';
+        let currentRoomCode = '';
+
+        // STUN server configuration
+        const iceServers = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // DOM elements
+        const statusEl = document.getElementById('status');
+        const logsEl = document.getElementById('logs');
+        const videoContainer = document.getElementById('videoContainer');
+        const userIdInput = document.getElementById('userId');
+        const nicknameInput = document.getElementById('nickname');
+        const roomInput = document.getElementById('roomCode');
+        const totalCutsInput = document.getElementById('totalCuts');
+
+        // Buttons
+        const btnCreateRoom = document.getElementById('btnCreateRoom');
+        const btnStartWebcam = document.getElementById('btnStartWebcam');
+        const btnStartFakeVideo = document.getElementById('btnStartFakeVideo');
+        const btnJoin = document.getElementById('btnJoin');
+        const btnLeave = document.getElementById('btnLeave');
+
+        // Generate random user ID on load
+        window.onload = () => {
+            currentUserId = crypto.randomUUID();
+            userIdInput.value = currentUserId;
+            nicknameInput.value = 'Tester' + Math.floor(Math.random() * 100);
+        };
+
+        function addLog(type, message, data = null) {
+            const time = new Date().toLocaleTimeString('ko-KR', { hour12: false });
+            const div = document.createElement('div');
+            div.className = 'log-item';
+            let content = `<span class="log-time">[${time}]</span><span class="log-type ${type}">${type.toUpperCase()}</span> ${message}`;
+            if (data) {
+                const dataStr = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+                content += `<pre style="margin: 5px 0 0 0; padding: 8px; background: #2d2d2d; border-radius: 3px; overflow-x: auto; font-size: 11px;">${dataStr}</pre>`;
+            }
+            div.innerHTML = content;
+            logsEl.insertBefore(div, logsEl.firstChild);
+        }
+
+        function clearLogs() {
+            logsEl.innerHTML = '';
+        }
+
+        // Create Room via REST API
+        btnCreateRoom.onclick = async () => {
+            const requestBody = {
+                totalCuts: parseInt(totalCutsInput.value) || 4
+            };
+
+            addLog('info', 'Creating room...', requestBody);
+
+            try {
+                const response = await fetch('http://localhost:8080/api/v1/rooms', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                const result = await response.json();
+                addLog('info', 'Room created successfully', result);
+
+                if (result.data && result.data.roomCode) {
+                    document.getElementById('roomInfo').style.display = 'block';
+                    document.getElementById('createdRoomCode').textContent = result.data.roomCode;
+                    roomInput.value = result.data.roomCode;
+                }
+            } catch (error) {
+                addLog('error', 'Failed to create room', error.message);
+            }
+        };
+
+        // Start Webcam
+        btnStartWebcam.onclick = async () => {
+            try {
+                addLog('info', 'Requesting webcam access...');
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480 },
+                    audio: true
+                });
+
+                addLog('info', 'Webcam access granted');
+
+                // Display local video
+                displayLocalVideo();
+
+                btnStartWebcam.disabled = true;
+                btnStartFakeVideo.disabled = true;
+                btnJoin.disabled = false;
+            } catch (error) {
+                addLog('error', 'Failed to access webcam', error.message);
+            }
+        };
+
+        // Start Fake Video (Canvas-based)
+        btnStartFakeVideo.onclick = async () => {
+            try {
+                addLog('info', 'Creating fake video stream...');
+
+                // Create canvas
+                const canvas = document.createElement('canvas');
+                canvas.width = 640;
+                canvas.height = 480;
+                const ctx = canvas.getContext('2d');
+
+                // Generate random color for this user
+                const userColor = `hsl(${Math.random() * 360}, 70%, 50%)`;
+                let x = canvas.width / 2;
+                let y = canvas.height / 2;
+                let dx = 2;
+                let dy = 2;
+                let frame = 0;
+
+                // Animation loop
+                function draw() {
+                    // Background
+                    ctx.fillStyle = '#1a1a1a';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    // Moving circle
+                    ctx.fillStyle = userColor;
+                    ctx.beginPath();
+                    ctx.arc(x, y, 30, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // User info text
+                    ctx.fillStyle = 'white';
+                    ctx.font = 'bold 24px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(nicknameInput.value, canvas.width / 2, 40);
+                    ctx.font = '16px Arial';
+                    ctx.fillText(`Frame: ${frame}`, canvas.width / 2, 70);
+
+                    // Update position
+                    x += dx;
+                    y += dy;
+                    if (x < 30 || x > canvas.width - 30) dx = -dx;
+                    if (y < 80 || y > canvas.height - 30) dy = -dy;
+                    frame++;
+
+                    requestAnimationFrame(draw);
+                }
+                draw();
+
+                // Capture canvas stream
+                const canvasStream = canvas.captureStream(30); // 30 FPS
+
+                // Create audio context for fake audio
+                const audioCtx = new AudioContext();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                gainNode.gain.value = 0.01; // Very low volume
+                oscillator.frequency.value = 440; // A4 note
+                oscillator.start();
+
+                const audioDestination = audioCtx.createMediaStreamDestination();
+                gainNode.connect(audioDestination);
+
+                // Combine video and audio streams
+                localStream = new MediaStream([
+                    ...canvasStream.getVideoTracks(),
+                    ...audioDestination.stream.getAudioTracks()
+                ]);
+
+                addLog('info', `Fake video stream created with color: ${userColor}`);
+
+                // Display local video
+                displayLocalVideo();
+
+                btnStartWebcam.disabled = true;
+                btnStartFakeVideo.disabled = true;
+                btnJoin.disabled = false;
+            } catch (error) {
+                addLog('error', 'Failed to create fake video', error.message);
+            }
+        };
+
+        function displayLocalVideo() {
+            // Remove existing local video if any
+            const existing = document.getElementById('local-video-wrapper');
+            if (existing) existing.remove();
+
+            const wrapper = document.createElement('div');
+            wrapper.id = 'local-video-wrapper';
+            wrapper.className = 'video-wrapper';
+
+            const video = document.createElement('video');
+            video.id = 'local-video';
+            video.autoplay = true;
+            video.muted = true;
+            video.playsInline = true;
+            video.srcObject = localStream;
+
+            const label = document.createElement('div');
+            label.className = 'video-label local';
+            label.textContent = `👤 ${nicknameInput.value} (You)`;
+
+            wrapper.appendChild(video);
+            wrapper.appendChild(label);
+            videoContainer.appendChild(wrapper);
+        }
+
+        // Join Room and Connect Socket.IO
+        btnJoin.onclick = () => {
+            if (!localStream) {
+                addLog('error', 'Please start webcam first');
+                return;
+            }
+
+            currentUserId = userIdInput.value;
+            currentRoomCode = roomInput.value;
+
+            if (!currentRoomCode) {
+                addLog('error', 'Please enter a room code');
+                return;
+            }
+
+            const url = 'http://localhost:8092/ws-signaling';
+            addLog('info', `Connecting to signaling server: ${url}`);
+
+            socket = io(url, {
+                transports: ['websocket', 'polling']
+            });
+
+            socket.on('connect', () => {
+                statusEl.className = 'status connected';
+                statusEl.textContent = `🟢 Connected (Session: ${socket.id})`;
+                addLog('info', 'Socket.IO connected', { sessionId: socket.id });
+
+                // Join the room
+                const payload = {
+                    roomCode: currentRoomCode,
+                    userId: currentUserId,
+                    nickname: nicknameInput.value
+                };
+                socket.emit('join', payload);
+                addLog('sent', 'Joining room', payload);
+
+                btnJoin.disabled = true;
+                btnLeave.disabled = false;
+            });
+
+            socket.on('disconnect', (reason) => {
+                statusEl.className = 'status disconnected';
+                statusEl.textContent = `🔴 Disconnected (${reason})`;
+                addLog('info', `Disconnected: ${reason}`);
+                cleanupConnections();
+            });
+
+            socket.on('connect_error', (error) => {
+                addLog('error', `Connection error: ${error.message}`);
+            });
+
+            // Handle user joined
+            socket.on('user-joined', async (data) => {
+                addLog('received', 'user-joined', data);
+
+                if (data.userId !== currentUserId) {
+                    addLog('webrtc', `New peer: ${data.userId}, creating offer...`);
+                    await createPeerConnection(data.userId, true);
+                }
+            });
+
+            // Handle WebRTC signaling
+            socket.on('offer', async (data) => {
+                addLog('received', 'offer', { from: data.senderId });
+
+                if (data.targetId === currentUserId) {
+                    await createPeerConnection(data.senderId, false);
+                    const pc = peerConnections[data.senderId];
+
+                    await pc.setRemoteDescription(new RTCSessionDescription(data.payload));
+                    addLog('webrtc', 'Remote description set (offer)');
+
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    addLog('webrtc', 'Answer created and set as local description');
+
+                    socket.emit('answer', {
+                        roomCode: currentRoomCode,
+                        senderId: currentUserId,
+                        targetId: data.senderId,
+                        payload: answer
+                    });
+                    addLog('sent', 'answer', { to: data.senderId });
+                }
+            });
+
+            socket.on('answer', async (data) => {
+                addLog('received', 'answer', { from: data.senderId });
+
+                if (data.targetId === currentUserId) {
+                    const pc = peerConnections[data.senderId];
+                    if (pc) {
+                        await pc.setRemoteDescription(new RTCSessionDescription(data.payload));
+                        addLog('webrtc', 'Remote description set (answer)');
+                    }
+                }
+            });
+
+            socket.on('ice-candidate', async (data) => {
+                addLog('received', 'ice-candidate', { from: data.senderId });
+
+                if (data.targetId === currentUserId) {
+                    const pc = peerConnections[data.senderId];
+                    if (pc && data.payload.candidate) {
+                        await pc.addIceCandidate(new RTCIceCandidate(data.payload));
+                        addLog('webrtc', 'ICE candidate added');
+                    }
+                }
+            });
+        };
+
+        // Create Peer Connection
+        async function createPeerConnection(remoteUserId, isInitiator) {
+            addLog('webrtc', `Creating peer connection with ${remoteUserId}`, { isInitiator });
+
+            const pc = new RTCPeerConnection(iceServers);
+            peerConnections[remoteUserId] = pc;
+
+            // Add local stream tracks
+            localStream.getTracks().forEach(track => {
+                pc.addTrack(track, localStream);
+                addLog('webrtc', `Added ${track.kind} track to peer connection`);
+            });
+
+            // Handle ICE candidates
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        roomCode: currentRoomCode,
+                        senderId: currentUserId,
+                        targetId: remoteUserId,
+                        payload: {
+                            candidate: event.candidate.candidate,
+                            sdpMLineIndex: event.candidate.sdpMLineIndex,
+                            sdpMid: event.candidate.sdpMid
+                        }
+                    });
+                    addLog('sent', 'ice-candidate', { to: remoteUserId });
+                }
+            };
+
+            // Handle remote stream
+            pc.ontrack = (event) => {
+                addLog('webrtc', `Received remote ${event.track.kind} track from ${remoteUserId}`);
+                displayRemoteVideo(remoteUserId, event.streams[0]);
+            };
+
+            // Handle connection state
+            pc.onconnectionstatechange = () => {
+                addLog('webrtc', `Connection state with ${remoteUserId}: ${pc.connectionState}`);
+
+                if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                    removeRemoteVideo(remoteUserId);
+                    delete peerConnections[remoteUserId];
+                }
+            };
+
+            // If initiator, create offer
+            if (isInitiator) {
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                addLog('webrtc', 'Offer created and set as local description');
+
+                socket.emit('offer', {
+                    roomCode: currentRoomCode,
+                    senderId: currentUserId,
+                    targetId: remoteUserId,
+                    payload: offer
+                });
+                addLog('sent', 'offer', { to: remoteUserId });
+            }
+        }
+
+        function displayRemoteVideo(userId, stream) {
+            // Remove existing video for this user if any
+            removeRemoteVideo(userId);
+
+            const wrapper = document.createElement('div');
+            wrapper.id = `remote-video-${userId}`;
+            wrapper.className = 'video-wrapper';
+
+            const video = document.createElement('video');
+            video.autoplay = true;
+            video.playsInline = true;
+            video.srcObject = stream;
+
+            const label = document.createElement('div');
+            label.className = 'video-label';
+            label.textContent = `👤 ${userId}`;
+
+            wrapper.appendChild(video);
+            wrapper.appendChild(label);
+            videoContainer.appendChild(wrapper);
+
+            addLog('info', `Displaying video for ${userId}`);
+        }
+
+        function removeRemoteVideo(userId) {
+            const existing = document.getElementById(`remote-video-${userId}`);
+            if (existing) {
+                existing.remove();
+                addLog('info', `Removed video for ${userId}`);
+            }
+        }
+
+        // Leave Room
+        btnLeave.onclick = () => {
+            if (socket) {
+                socket.disconnect();
+            }
+            cleanupConnections();
+
+            btnJoin.disabled = false;
+            btnLeave.disabled = true;
+            statusEl.className = 'status disconnected';
+            statusEl.textContent = '🔴 Disconnected';
+        };
+
+        function cleanupConnections() {
+            // Close all peer connections
+            Object.keys(peerConnections).forEach(userId => {
+                peerConnections[userId].close();
+                removeRemoteVideo(userId);
+            });
+            peerConnections = {};
+
+            addLog('info', 'Cleaned up all peer connections');
+        }
+
+        // Cleanup on page unload
+        window.onbeforeunload = () => {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+            cleanupConnections();
+            if (socket) socket.disconnect();
+        };
+    </script>
+</body>
+
+</html>

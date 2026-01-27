@@ -1,1 +1,6 @@
+# IDE 설정
+.vscode/
 .idea/
+
+# Claude Code
+.claude/

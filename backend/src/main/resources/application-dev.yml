@@ -2,7 +2,14 @@ spring:
   application:
     name: webcut
 
-  # Database 설정
+  # 개발 환경에서 Redis 비활성화 (RedisConfig의 @ConditionalOnProperty와 연동)
+  session:
+    store-type: none
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+
+  # Database 설정 (H2 인메모리, MySQL 호환 모드)
   datasource:
     driver-class-name: org.h2.Driver
     url: jdbc:h2:mem:testdb;MODE=MySQL
@@ -37,3 +44,9 @@ jwt:
 app:
   cors:
     allowed-origins: http://localhost:5173
+  frontend-url: ${FRONTEND_URL}
+
+# Socket.IO 설정
+socketio:
+  host: localhost
+  port: 8092
