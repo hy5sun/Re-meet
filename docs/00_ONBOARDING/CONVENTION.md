@@ -179,14 +179,6 @@ hotfix/#7-token-expire
 
 **Deploy**: AWS EC2
 
-### 7.1. JPA vs QueryDSL 사용 기준
-**JPA 기본 메서드**
-- 단순 CRUD, 고정 조건 1~2개 조회 (예: `findByEmail`, `existsByNickname`)
-- 빠른 구현이 필요할 때
-
-**QueryDSL**
-- 동적 조건, 복잡한 조인/집계, DTO 직접 조회
-- 성능 최적화 및 타입 안정성 확보가 필요한 경우
 </rule>
 
 ---
@@ -194,38 +186,7 @@ hotfix/#7-token-expire
 <rule id="8" category="api-response" severity="high">
 ## 8. 응답 및 예외 처리
 
-**RULE**: 모든 API는 일관된 응답 포맷을 사용하며, 에러 코드는 **enum**으로 관리합니다.
-
-<example type="correct">
-```json
-// ✅ 에러 응답
-{
-  "status": 400,
-  "errorCode": "INVALID_INPUT_VALUE",
-  "message": "올바르지 않은 입력값입니다.",
-  "errors": [
-    {
-      "field": "password",
-      "value": "",
-      "reason": "비밀번호를 입력해주세요."
-    }
-  ]
-}
-
-// ✅ 정상 응답
-{
-  "status": 201,
-  "message": "정상적으로 회원가입 되었습니다.",
-  "data": {
-    "nickname": "string",
-    "createdAt": "2026-01-24T10:00:00Z",
-    "updatedAt": "2026-01-24T10:00:00Z"
-  }
-}
-```
-</example>
-
-**에러 리스트**: 400 계열 외에는 빈 배열(`[]`) 유지
+- 참고: CODING_STANDARD.md
 </rule>
 
 ---
@@ -240,5 +201,4 @@ hotfix/#7-token-expire
 
 
 </critical_rules>
-
 

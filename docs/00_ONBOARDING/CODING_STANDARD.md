@@ -4,10 +4,8 @@
 이 문서는 Remeet 백엔드 개발자를 위한 필수 코딩 표준입니다. 모든 백엔드 개발자는 이 규칙을 준수해야 하며, 코드 리뷰 시 이 표준을 기준으로 평가됩니다.
 
 **적용 대상:**
-- Java 17 + Spring Boot 3.5.9 백엔드 개발
-- Spring Data JPA + QueryDSL 기반 Repository 구현
-- JUnit5 기반 테스트 코드 작성
-- MySQL/H2 데이터베이스 스키마 설계
+- Remeet 백엔드 코드 전반 (Controller/Service/Repository/Domain/Test 등)
+- 기준 기술 스택 및 버전: [협업 컨벤션 - 기술 스택](./CONVENTION.md#7-기술-스택)
 </role_definition>
 
 ---
@@ -230,6 +228,17 @@ public record MemberDto(
 
 **RULE**: 모든 API 응답은 `common/web/response/Response`를 사용합니다.
 
+**정상 응답 예시(JSON)**:
+```json
+{
+  "status": 200,
+  "message": "내 프로필을 조회했습니다.",
+  "data": {
+    "nickname": "string"
+  }
+}
+```
+
 ```java
 // 조회 성공 (200)
 return Response.ok("내 프로필을 조회했습니다.", memberDto);
@@ -254,7 +263,23 @@ public Response<MemberDto> getMyProfile(@Login UUID memberId) {
 
 **RULE**: 비즈니스 예외는 `BusinessException` + `ErrorCode` enum으로 처리하며, **static import**로 간결하게 사용합니다.
 
-**참조**: `common/exception/BusinessException`, `common/exception/value/ErrorCode`
+**참조**: `common/exception/BusinessException`, `common/exception/ErrorResponse`, `common/exception/value/ErrorCode`
+
+**에러 응답 예시(JSON)**:
+```json
+{
+  "status": 400,
+  "code": "INVALID_INPUT_VALUE",
+  "message": "올바르지 않은 입력값입니다.",
+  "errors": [
+    {
+      "field": "password",
+      "value": "",
+      "reason": "비밀번호를 입력해주세요."
+    }
+  ]
+}
+```
 
 ```java
 import static com.comment.webcut.common.exception.value.ErrorCode.*;
