@@ -1,7 +1,6 @@
 pipeline {
     agent any 
-    // 테스트로 되는지 볼라고
-    // 트리거 설정 
+    // 트리거 기간 설정 
     triggers {
         pollSCM('* * * * *') 
     }
@@ -15,6 +14,8 @@ pipeline {
         REDIS_PORT = "6379"
         JWT_SECRET = "v3ryS3cr3tK3yF0rY0urPr0j3ctM@k3ItL0ng3n0ugh1234"
         JWT_EXPIRATION = "3600000"
+        MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/nhbz1cbaf3b1fg31ubibjmpngr"
+        JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/BE/"
     }
 
     stages {
@@ -64,10 +65,36 @@ pipeline {
             }
         }
     }
-
-    post {
+    
+ 
+ post {
         success {
-            echo "🔥 BE 업데이트"
+            script {
+                echo "🔥 BE 업데이트 성공"
+                // 주소+빌드 번호.
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/"
+                def message = "✅ **BE 배포 성공**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 확인 링크: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
+        }
+        failure {
+            script {
+                echo "❌ BE 업데이트 실패"
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/console"
+                def message = "🚨 **BE 배포 실패**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 에러 확인: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
         }
     }
+
 }
