@@ -1,27 +1,28 @@
 import { Routes, Route } from "react-router-dom";
-import { PhotoBoothPage } from '@/pages/PhotoBoothPage';
+import { PhotoBoothPage } from "@/pages/PhotoBoothPage";
 import PhotoUploadPage from "@/pages/PhotoUploadPage";
 import AudioUploadPage from "@/pages/AudioUploadPage";
 import SurveyPage from "@/pages/SurveyPage";
 import ResultPage from "@/pages/ResultPage";
+import { WebRTCTestPage } from "@/pages/WebRTCTestPage";
 
-import PrePhotoSelectAIpartner from '@/pages/prePhoto_1_SelectAIpartner';
-import PrePhotoWaitingRoom from '@/pages/prePhoto_2_WaitingRoom';
-import PrePhotoSelectBg from '@/pages/prePhoto_3_SelectBg';
-import PrePhotoWaitingPage from '@/pages/prePhoto_4_WaitingPage';
+import PrePhotoSelectAIpartner from "@/pages/prePhoto_1_SelectAIpartner";
+import PrePhotoWaitingRoom from "@/pages/prePhoto_2_WaitingRoom";
+import PrePhotoSelectBg from "@/pages/prePhoto_3_SelectBg";
+import PrePhotoWaitingPage from "@/pages/prePhoto_4_WaitingPage";
 
 function App() {
   return (
     <Routes>
       {/* 메인 페이지 - 포토부스 */}
       <Route path="/" element={<PhotoBoothPage />} />
-      
+
       {/* 포토부스 페이지 */}
       <Route path="/booth" element={<PhotoBoothPage />} />
 
       {/* /upload/image는 사진 업로드 페이지 */}
       <Route path="/upload/image" element={<PhotoUploadPage />} />
-      
+
       {/* /upload/audio 주소는 음성 업로드 페이지 */}
       <Route path="/upload/audio" element={<AudioUploadPage />} />
 
@@ -31,14 +32,17 @@ function App() {
       {/* /result 주소는 결과 확인 페이지 */}
       <Route path="/result" element={<ResultPage />} />
 
+      {/* WebRTC 테스트 페이지 */}
+      <Route path="/webrtc-test" element={<WebRTCTestPage />} />
 
       {/* Prephoto 경로 */}
-      <Route path="/pre-photo/select-ai" element={<PrePhotoSelectAIpartner />} />
+      <Route
+        path="/pre-photo/select-ai"
+        element={<PrePhotoSelectAIpartner />}
+      />
       <Route path="/pre-photo/waiting-room" element={<PrePhotoWaitingRoom />} />
       <Route path="/pre-photo/select-bg" element={<PrePhotoSelectBg />} />
       <Route path="/pre-photo/waiting" element={<PrePhotoWaitingPage />} />
-
-
     </Routes>
   );
 }
