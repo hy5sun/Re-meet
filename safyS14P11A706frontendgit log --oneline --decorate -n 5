@@ -1,5 +1,0 @@
-[33m947a732[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mfeature/front-#23-prePhoto_waitingRoomFlow[m[33m, [m[1;31morigin/feature/front-#23-prePhoto_waitingRoomFlow[m[33m)[m feat: prephoto waiting room flow
-[33me0f3624[m[33m ([m[1;32mdevelop[m[33m)[m Merge branch 'develop' of https://lab.ssafy.com/s14-webmobile1-sub1/S14P11A706 into develop
-[33m9f58f3f[m [FE]prephoto_v1
-[33mf338b40[m[33m ([m[1;31morigin/develop[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge branch 'feature/back-#3-webrtc-signaling' into 'develop'
-[33m18f79f0[m [BE] WebRTC Signaling 추가
