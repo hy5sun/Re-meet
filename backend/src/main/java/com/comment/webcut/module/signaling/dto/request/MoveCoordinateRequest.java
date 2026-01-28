@@ -12,5 +12,4 @@ public class MoveCoordinateRequest {
 	private String userId;
 	private Double x;
 	private Double y;
-	private Double z;
 }

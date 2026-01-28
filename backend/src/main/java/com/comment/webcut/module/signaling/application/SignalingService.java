@@ -10,6 +10,7 @@ import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
+import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
 import com.corundumstudio.socketio.SocketIOClient;
 
 import lombok.RequiredArgsConstructor;
@@ -67,12 +68,15 @@ public class SignalingService {
 			request.getRoomCode(),
 			request.getUserId(),
 			request.getX(),
-			request.getY(),
-			request.getZ());
+			request.getY());
 	}
 
 	public void removeSession(String sessionId) {
 		roomSessionManager.removeSession(sessionId);
+	}
+
+	public void updateLayerOrder(ZIndexUpdateRequest request) {
+		roomSessionManager.updateLayerOrder(request.getRoomCode(), request.getLayers());
 	}
 
 	public int getRoomParticipantCount(String roomCode) {

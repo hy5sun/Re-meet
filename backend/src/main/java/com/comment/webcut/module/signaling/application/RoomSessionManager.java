@@ -1,11 +1,13 @@
 package com.comment.webcut.module.signaling.application;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Service;
 
 import com.comment.webcut.module.signaling.domain.SessionInfo;
+import com.comment.webcut.module.signaling.dto.LayerInfo;
 import com.corundumstudio.socketio.SocketIOClient;
 
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +21,9 @@ public class RoomSessionManager {
 
 	// sessionId -> roomCode 매핑 (disconnect 시 빠른 조회용)
 	private final Map<String, String> sessionToRoom = new ConcurrentHashMap<>();
+
+	// roomCode -> 레이어 순서
+	private final Map<String, List<LayerInfo>> roomLayerOrders = new ConcurrentHashMap<>();
 
 	public void addSession(String roomCode, String userId, String sessionId, SocketIOClient client) {
 		roomSessions.putIfAbsent(roomCode, new ConcurrentHashMap<>());
@@ -71,14 +76,13 @@ public class RoomSessionManager {
 		}
 	}
 
-	public void updateCoordinates(String roomCode, String userId, Double x, Double y, Double z) {
+	public void updateCoordinates(String roomCode, String userId, Double x, Double y) {
 		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
 		if (sessions != null) {
 			SessionInfo sessionInfo = sessions.get(userId);
 			if (sessionInfo != null) {
 				sessionInfo.setX(x);
 				sessionInfo.setY(y);
-				sessionInfo.setZ(z);
 			}
 		}
 	}
@@ -86,5 +90,10 @@ public class RoomSessionManager {
 	public int getRoomParticipantCount(String roomCode) {
 		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
 		return sessions != null ? sessions.size() : 0;
+	}
+
+	public void updateLayerOrder(String roomCode, List<LayerInfo> layers) {
+		roomLayerOrders.put(roomCode, layers);
+		log.info("Layer order updated: roomCode={}, layerCount={}", roomCode, layers.size());
 	}
 }
