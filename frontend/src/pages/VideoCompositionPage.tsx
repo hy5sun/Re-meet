@@ -1,104 +1,50 @@
-import React from 'react';
-import { VideoComposition } from '@/components/media/VideoComposition.tsx';
+import React, { useEffect, useRef } from 'react';
+import { useBackgroundRemoval } from '@/hooks/useBackgroundRemoval';
 
-export const VideoCompositionPage: React.FC = () => {
-  const [recordingStream, setRecordingStream] = React.useState<MediaStream | null>(null);
-  const [isRecording, setIsRecording] = React.useState(false);
-  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = React.useRef<Blob[]>([]);
+interface Props {
+  videoRef: React.RefObject<HTMLVideoElement>;
+  isRunning: boolean;
+}
 
-  const handleRecordingReady = (stream: MediaStream) => {
-    setRecordingStream(stream);
-    console.log('[Page] Recording stream ready');
+/**
+ * [주의] 이 컴포넌트는 useBackgroundRemoval 훅을 사용하여 
+ * 디버그 정보(원본 캠, 텍스트) 없이 오직 '인물'만 렌더링합니다.
+ */
+export const BackgroundRemovalCanvas: React.FC<Props> = ({ videoRef, isRunning }) => {
+  // 사용자가 보여준 useBackgroundRemoval.ts 훅을 사용합니다.
+  const { outputCanvasRef, processFrame } = useBackgroundRemoval();
+  const requestRef = useRef<number>();
+
+  const animate = async () => {
+    if (isRunning && videoRef.current) {
+      // 프레임을 분석하여 인물 추출 (useBackgroundRemoval 내부 로직 실행)
+      await processFrame(videoRef.current);
+    }
+    requestRef.current = requestAnimationFrame(animate);
   };
 
-  const startRecording = () => {
-    if (!recordingStream) {
-      alert('먼저 합성을 시작해주세요');
-      return;
-    }
-
-    try {
-      const recorder = new MediaRecorder(recordingStream, {
-        mimeType: 'video/webm;codecs=vp9',
-        videoBitsPerSecond: 5000000, // 5Mbps
-      });
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          recordedChunksRef.current.push(e.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `composition_${Date.now()}.webm`;
-        a.click();
-        URL.revokeObjectURL(url);
-        recordedChunksRef.current = [];
-      };
-
-      recorder.start(100); // 100ms마다 데이터 수집
-      mediaRecorderRef.current = recorder;
-      setIsRecording(true);
-      console.log('[Page] Recording started');
-    } catch (err) {
-      console.error('[Page] Recording failed:', err);
-      alert('녹화 시작 실패: ' + (err instanceof Error ? err.message : '알 수 없는 오류'));
-    }
-  };
-
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && isRecording) {
-      mediaRecorderRef.current.stop();
-      setIsRecording(false);
-      console.log('[Page] Recording stopped');
-    }
-  };
+  useEffect(() => {
+    requestRef.current = requestAnimationFrame(animate);
+    return () => {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    };
+  }, [isRunning, processFrame]);
 
   return (
-    <div className="min-h-screen bg-gray-900 p-8">
-      <div className="max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold text-white mb-8">
-          실시간 영상 합성
-        </h1>
-
-        {/* 합성 컴포넌트 */}
-        <VideoComposition
-          backgroundVideoUrl="/final_video.webm"
-          onRecordingReady={handleRecordingReady}
-        />
-
-        {/* 녹화 컨트롤 */}
-        <div className="mt-8 p-4 bg-gray-800 rounded-lg">
-          <h2 className="text-xl font-semibold text-white mb-4">녹화</h2>
-          <div className="flex gap-2">
-            <button
-              onClick={startRecording}
-              disabled={!recordingStream || isRecording}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded transition"
-            >
-              녹화 시작
-            </button>
-            <button
-              onClick={stopRecording}
-              disabled={!isRecording}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded transition"
-            >
-              녹화 중지
-            </button>
-          </div>
-          {isRecording && (
-            <div className="mt-3 text-red-400 flex items-center gap-2">
-              <span className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></span>
-              녹화 중...
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="relative w-full h-full flex items-center justify-center bg-transparent">
+      {/* [핵심 수정] 
+        여기에 원본 비디오를 그리던 보조 캔버스나 디버그용 div가 있었다면 싹 지웠습니다.
+        오직 인물만 추출된 결과물(outputCanvasRef)만 화면에 보여줍니다. 
+      */}
+      <canvas
+        ref={outputCanvasRef}
+        className="w-full h-full object-contain"
+        style={{ 
+          // 훅에서 이미 인물 외 영역을 clearRect로 지웠으므로 
+          // 아래에 깔린 CSS 배경색이 그대로 투과되어 보입니다.
+          backgroundColor: 'transparent' 
+        }}
+      />
     </div>
   );
 };

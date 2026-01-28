@@ -5,6 +5,11 @@ import AudioUploadPage from "@/pages/AudioUploadPage";
 import SurveyPage from "@/pages/SurveyPage";
 import ResultPage from "@/pages/ResultPage";
 
+import PrePhotoSelectAIpartner from '@/pages/prePhoto_1_SelectAIpartner';
+import PrePhotoWaitingRoom from '@/pages/prePhoto_2_WaitingRoom';
+import PrePhotoSelectBg from '@/pages/prePhoto_3_SelectBg';
+import PrePhotoWaitingPage from '@/pages/prePhoto_4_WaitingPage';
+
 function App() {
   return (
     <Routes>
@@ -25,6 +30,14 @@ function App() {
 
       {/* /result 주소는 결과 확인 페이지 */}
       <Route path="/result" element={<ResultPage />} />
+
+
+      {/* Prephoto 경로 */}
+      <Route path="/pre-photo/select-ai" element={<PrePhotoSelectAIpartner />} />
+      <Route path="/pre-photo/waiting-room" element={<PrePhotoWaitingRoom />} />
+      <Route path="/pre-photo/select-bg" element={<PrePhotoSelectBg />} />
+      <Route path="/pre-photo/waiting" element={<PrePhotoWaitingPage />} />
+
 
     </Routes>
   );
