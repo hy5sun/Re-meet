@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { Home, Music, Upload, XCircle, Mic, CheckCircle, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
@@ -11,15 +11,16 @@ import { cropAudio } from "@/utils/audio";
 const AudioUploadPage = () => {
   const { audioUrl, audioFile, audioName, setAudio, setStepCompleted } = useUIStore();
   const [isDragging, setIsDragging] = useState(false);
-  const [trimRange, setTrimRange] = useState<{ start: number; end: number } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const trimRangeRef = useRef<{ start: number; end: number } | null>(null);
   const navigate = useNavigate();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file && file.type.startsWith("audio/")) {
       setAudio(file);
+      trimRangeRef.current = null;
       setStepCompleted(1, true);
     }
   };
@@ -30,23 +31,43 @@ const AudioUploadPage = () => {
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("audio/")) {
       setAudio(file);
+      trimRangeRef.current = null;
       setStepCompleted(1, true);
     }
   };
 
   const handleRemove = () => {
     setAudio(null);
+    trimRangeRef.current = null;
     setStepCompleted(1, false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleNext = async () => {
-    if (audioFile && trimRange) {
-      try {
-        setIsProcessing(true);
+  const handleRegionChange = useCallback((start: number, end: number) => {
+    // 유효한 범위인지 확인 (end > start)
+    if (end > start) {
+      trimRangeRef.current = { start, end };
+    }
+  }, []);
 
+  const handleNext = useCallback(async () => {
+    if (!audioFile) {
+      console.warn("No audio file selected");
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // ref에서 최신 값을 가져옴
+      const currentTrimRange = trimRangeRef.current;
+
+      // 유효한 트림 범위가 있고, 맨 처음을 포함하지 않는 경우에만 크롭
+      if (currentTrimRange && currentTrimRange.end > currentTrimRange.start) {
+        console.log(`Cropping audio: ${currentTrimRange.start}s ~ ${currentTrimRange.end}s`);
+        
         // 파일 자르기
-        const croppedBlob = await cropAudio(audioFile, trimRange.start, trimRange.end);
+        const croppedBlob = await cropAudio(audioFile, currentTrimRange.start, currentTrimRange.end);
         
         // Blob을 File 객체로 변환
         const croppedFile = new File([croppedBlob], `trimmed_${audioFile.name}`, {
@@ -56,21 +77,25 @@ const AudioUploadPage = () => {
 
         // 잘린 파일로 교체
         setAudio(croppedFile);
-        setStepCompleted(1, true);
-        
-        navigate("/survey");
-      } catch (error) {
-        console.error("Audio crop failed:", error);
-        alert("오디오 편집 중 오류가 발생했습니다.");
-      } finally {
-        setIsProcessing(false); 
+      } else {
+        // 구간 선택이 없거나 맨 처음을 포함하면 원본 사용
+        console.log("Using original audio file");
       }
-    } else if (audioFile) {
-      // 구간 선택을 안 건드렸으면 그냥 원본 사용
+      
       setStepCompleted(1, true);
+      
+      // 상태 업데이트를 완료하기 위한 짧은 딜레이
+      await new Promise(resolve => setTimeout(resolve, 150));
+      
       navigate("/survey");
+    } catch (error) {
+      console.error("Audio processing failed:", error);
+      alert("오디오 편집 중 오류가 발생했습니다.");
+    } finally {
+      // 항상 처리 상태를 false로 설정
+      setIsProcessing(false);
     }
-  };
+  }, [audioFile, navigate, setAudio, setStepCompleted]);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
@@ -106,7 +131,7 @@ const AudioUploadPage = () => {
                     <Music className="w-10 h-10 text-white" />
                   </div>
                   <p className="font-bold text-lg text-zinc-800 break-all text-center px-4">{audioName}</p>
-                  <button onClick={() => handleRemove} className="text-zinc-400 hover:text-red-500 flex items-center gap-2">
+                  <button onClick={handleRemove} className="text-zinc-400 hover:text-red-500 flex items-center gap-2">
                     <XCircle className="w-5 h-5" /> Remove File
                   </button>
                 </div>
@@ -132,7 +157,7 @@ const AudioUploadPage = () => {
                     <h3 className="text-xl font-bold">Audio Editing</h3>
                 </div>
                 {audioUrl ? (
-                    <AudioWaveform url={audioUrl} onRegionChange={(start, end) => setTrimRange({ start, end })} />
+                    <AudioWaveform url={audioUrl} onRegionChange={handleRegionChange} />
                 ) : (
                     <div className="w-full h-32 bg-zinc-100 rounded-xl flex items-center justify-center text-zinc-400 text-sm">
                         파일을 업로드하면 편집 도구가 나타납니다.

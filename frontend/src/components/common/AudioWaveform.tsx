@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import WaveSurfer from "wavesurfer.js";
 import RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import { Play, Pause } from "lucide-react";
@@ -11,116 +11,144 @@ interface AudioWaveformProps {
 
 const AudioWaveform = ({ url, onRegionChange }: AudioWaveformProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const wavesurfer = useRef<WaveSurfer | null>(null);
-  const activeRegion = useRef<any>(null); 
-  const [isPlaying, setIsPlaying] = useState(false);
+  const wavesurferRef = useRef<WaveSurfer | null>(null);
+  const regionRef = useRef<any>(null);
+
   const [isReady, setIsReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const playingRef = useRef(false);
 
   useEffect(() => {
     if (!containerRef.current) return;
 
     const ws = WaveSurfer.create({
       container: containerRef.current,
-      waveColor: "#cbd5e1",
+      backend: "MediaElement",
+      waveColor: "#9ca3af",
       progressColor: "#3b82f6",
-      cursorColor: "#3b82f6",
+      cursorColor: "#1f2937",
       barWidth: 2,
       barGap: 3,
       barRadius: 3,
       height: 120,
-      url: url,
-      minPxPerSec: 30, 
-      hideScrollbar: false,
+      normalize: false,
+      hideScrollbar: true,
     });
 
-    const wsRegions = ws.registerPlugin(RegionsPlugin.create());
+    const regions = ws.registerPlugin(RegionsPlugin.create());
+
+    ws.on("play", () => {
+      playingRef.current = true;
+      setIsPlaying(true);
+    });
+
+    ws.on("pause", () => {
+      playingRef.current = false;
+      setIsPlaying(false);
+    });
+
+    ws.on("finish", () => {
+      playingRef.current = false;
+      setIsPlaying(false);
+    });
 
     ws.on("ready", () => {
-      try {
-        if (!wavesurfer.current || wavesurfer.current !== ws) return;
-        const duration = ws.getDuration();
-        if (!duration) return;
+      const duration = ws.getDuration();
+      regions.clearRegions();
 
-        wsRegions.clearRegions();
-        const reg = wsRegions.addRegion({
-          start: 0,
-          end: Math.min(duration, 10),
-          color: "rgba(59, 130, 246, 0.2)",
-          drag: true,
-          resize: true,
-        });
-        activeRegion.current = reg;
-        setIsReady(true);
-      } catch (e) {
-        console.warn(e);
-      }
+      const end = Math.min(duration, 10);
+
+      const region = regions.addRegion({
+        start: 0,
+        end,
+        drag: true,
+        resize: true,
+        color: "rgba(59, 130, 246, 0.35)",
+      });
+
+      regionRef.current = region;
+      onRegionChange(0, end);
+      setIsReady(true);
     });
 
-    wsRegions.on("region-out", (region) => {
-      if (region === activeRegion.current) {
-        ws.pause();
-        ws.setTime(region.end);
-      }
-    });
-
-    wsRegions.on("region-updated", (region) => {
-      activeRegion.current = region;
+    regions.on("region-updated", (region) => {
+      regionRef.current = region;
       onRegionChange(region.start, region.end);
     });
 
-    ws.on("play", () => setIsPlaying(true));
-    ws.on("pause", () => setIsPlaying(false));
-    ws.on("finish", () => setIsPlaying(false));
+    regions.on("region-update-end", (region) => {
+      regionRef.current = region;
+      if (!playingRef.current) {
+        ws.setTime(region.start);
+      }
+    });
 
-    wavesurfer.current = ws;
+    ws.on("timeupdate", (time) => {
+      if (!playingRef.current || !regionRef.current) return;
+
+      if (time >= regionRef.current.end - 0.05) {
+        ws.pause();
+        ws.setTime(regionRef.current.start);
+      }
+    });
+
+    wavesurferRef.current = ws;
 
     return () => {
       ws.destroy();
-      if (wavesurfer.current === ws) wavesurfer.current = null;
+      wavesurferRef.current = null;
     };
+  }, [onRegionChange]);
+
+  useEffect(() => {
+    if (!wavesurferRef.current || !url) return;
+    setIsReady(false);
+    wavesurferRef.current.load(url);
   }, [url]);
 
-  const togglePlay = () => {
-    const ws = wavesurfer.current;
-    if (!ws || !activeRegion.current || !isReady) return;
+  // 재생/일시정지 토글
+  const togglePlay = useCallback(() => {
+    const ws = wavesurferRef.current;
+    const region = regionRef.current;
 
-    try {
-      if (isPlaying) {
-        ws.pause();
-      } else {
-        const currentTime = ws.getCurrentTime();
-        // 끝 지점에 도달했거나 범위를 벗어났으면 시작점으로 이동
-        // 0.05초 정도의 여유를 두어 정확한 재시작을 보장함
-        if (currentTime >= activeRegion.current.end - 0.05 || currentTime < activeRegion.current.start) {
-          ws.setTime(activeRegion.current.start);
-        }
-        ws.play();
+    if (!ws || !region || !isReady) return;
+
+    if (playingRef.current) {
+      ws.pause();
+    } else {
+      const current = ws.getCurrentTime();
+      if (current < region.start || current >= region.end) {
+        ws.setTime(region.start);
       }
-    } catch (error) {
-      console.warn("Playback error caught:", error);
+      ws.play();
     }
-  };
+  }, [isReady]);
 
   return (
     <div className="w-full bg-zinc-50 rounded-xl p-6 border border-zinc-200">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex justify-between mb-4">
         <h4 className="text-sm font-bold text-zinc-700">Audio Editing</h4>
-        <span className="text-xs text-zinc-400 font-medium">좌우로 스크롤하여 구간을 선택하세요</span>
+        <span className="text-xs text-zinc-400">
+          드래그하여 사용할 구간을 선택하세요
+        </span>
       </div>
 
-      <div className="overflow-x-auto custom-scrollbar mb-6 bg-white rounded-lg border border-zinc-100">
+      <div className="bg-white rounded-lg border border-zinc-100 mb-6">
         <div ref={containerRef} className="w-full" />
       </div>
 
-      <div className="flex items-center justify-center">
-        <Button 
-          variant="secondary" 
-          onClick={togglePlay} 
-          className="py-2 px-8 h-12 text-sm shadow-sm disabled:opacity-50"
+      <div className="flex justify-center">
+        <Button
+          variant="secondary"
+          onClick={togglePlay}
           disabled={!isReady}
+          className="px-8 py-2 h-12"
         >
-          {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
-          <span className="ml-2">{isPlaying ? "일시정지" : "구간 미리듣기"}</span>
+          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          <span className="ml-2">
+            {isPlaying ? "일시정지" : "구간 미리듣기"}
+          </span>
         </Button>
       </div>
     </div>
