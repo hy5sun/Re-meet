@@ -13,7 +13,7 @@ pipeline {
     }
 
     environment {
-        MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/3ce11kmptpbwmd8uozifqmga8a"
+        MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/es1mqzdarfb6mm5w44yhg4jtxe"
         JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/FE/"
     }
 
@@ -55,7 +55,7 @@ pipeline {
                 echo "🔥 FE 업데이트 성공"
                 // 주소+빌드 번호.
                 def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/"
-                def message = "✅ **FE 배포 성공**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 확인 링크: [Jenkins 바로가기](${buildLink})"
+                def message = "✅ **FE 배포 성공** ✅\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 확인 링크: [Jenkins 바로가기](${buildLink})"
                 
                 sh """
                 curl -i -X POST -H 'Content-Type: application/json' \
