@@ -6,7 +6,7 @@ interface PhotoPreviewProps {
 
 export const PhotoPreview: React.FC<PhotoPreviewProps> = ({ image }) => {
   return (
-    <div className="w-full aspect-3/4 bg-white p-3 overflow-hidden flex items-center justify-center">
+    <div className="w-full aspect-video bg-white p-3 overflow-hidden flex items-center justify-center">
       {image ? (
         <img src={image} alt="Captured" className="max-w-full max-h-full object-contain" />
       ) : (

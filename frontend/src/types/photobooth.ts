@@ -64,6 +64,14 @@ export interface CompositionConfig {
 }
 
 /**
+ * AI 비디오 URL 설정
+ */
+export interface VideoUrls {
+  idleVideoUrl: string;  // 준비 자세 영상
+  poseVideoUrl: string;  // 포즈 짓는 영상
+}
+
+/**
  * PhotoBooth UI 상태
  */
 export interface PhotoBoothState {
@@ -91,6 +99,9 @@ export interface PhotoBoothState {
   // 레이어 설정
   layers: Layer[];
   
+  // AI 비디오 URL 관리
+  videoUrls: VideoUrls;
+  
   // Actions
   setLayers: (layers: Layer[]) => void;
   setMode: (mode: CaptureMode) => void;
@@ -100,8 +111,10 @@ export interface PhotoBoothState {
   removeCapturedMedia: (id: string) => void;
   selectMedia: (id: string | null) => void;
   setIsRecording: (isRecording: boolean) => void;
+  setIsCapturing: (isCapturing: boolean) => void;
   updateCompositionConfig: (config: Partial<CompositionConfig>) => void;
   clearAllMedia: () => void;
+  setVideoUrls: (urls: Partial<VideoUrls>) => void;
 }
 
 /**

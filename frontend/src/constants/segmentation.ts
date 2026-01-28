@@ -20,7 +20,7 @@ export const SEGMENTATION_CONFIG = {
     // Edge Blending (경계선 부드럽게)
     ENABLE_EDGE_BLENDING: true,
     EDGE_SAMPLE_RADIUS: 5, // 주변 배경색 샘플링 반경
-    EDGE_BLEND_DEPTH: 2, // 경계 안쪽으로 블렌딩할 레이어 수 (1-3)
+    EDGE_BLEND_DEPTH: 1, // 경계 안쪽으로 블렌딩할 레이어 수 (1-3)
     
     // MediaPipe 옵션
     MODEL_SELECTION: 1,// 0 = 근거리, 1 = 전신

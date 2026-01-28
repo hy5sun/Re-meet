@@ -6,6 +6,11 @@
 import { create } from 'zustand';
 import type { PhotoBoothState, CaptureMode, CapturedMedia, CompositionConfig, Layer } from '@/types/photobooth';
 
+interface VideoUrls {
+  idleVideoUrl: string;  // 준비 자세 영상
+  poseVideoUrl: string;  // 포즈 짓는 영상
+}
+
 /**
  * 기본 합성 설정
  * - Canvas 전체: 854x480 (16:9) - 성능 최적화를 위해 크기 축소
@@ -36,9 +41,8 @@ const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
  * 기본 레이어 설정
  */
 const DEFAULT_LAYERS: Layer[] = [
-  { id: 'user', name: '박희영', zIndex: 1 },
-  { id: 'companion1', name: '우수연', zIndex: 2 },
-  { id: 'companion2', name: '전은진', zIndex: 3 },
+  { id: 'bg', name: 'AI 영상', zIndex: 1 },
+  { id: 'user', name: '내 스트림', zIndex: 2 },
 ];
 
 export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
@@ -54,6 +58,10 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
   selectedMediaId: null,
   compositionConfig: DEFAULT_COMPOSITION_CONFIG,
   layers: DEFAULT_LAYERS,
+  videoUrls: {
+    idleVideoUrl: '/pre_video.webm',  // 기본값: 준비 자세 영상
+    poseVideoUrl: '/pose_video.webm',  // 기본값: 포즈 영상
+  },
 
   // Actions
   setMode: (mode: CaptureMode) => set({ mode }),
@@ -111,6 +119,8 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
 
   setIsRecording: (isRecording: boolean) => set({ isRecording }),
 
+  setIsCapturing: (isCapturing: boolean) => set({ isCapturing }),
+
   updateCompositionConfig: (config: Partial<CompositionConfig>) => {
     set((state) => ({
       compositionConfig: {
@@ -142,5 +152,14 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
         zIndex: index + 1,
       })),
     });
+  },
+
+  setVideoUrls: (urls: Partial<VideoUrls>) => {
+    set((state) => ({
+      videoUrls: {
+        ...state.videoUrls,
+        ...urls,
+      },
+    }));
   },
 }));

@@ -12,13 +12,13 @@ export const usePhotoCapture = (canvasRef: React.RefObject<HTMLCanvasElement>) =
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordingStartTimeRef = useRef<number>(0);
 
-  const { addCapturedMedia, setIsRecording, mode } = usePhotoBoothStore();
+  const { addCapturedMedia, setIsRecording, setIsCapturing } = usePhotoBoothStore();
 
   /**
    * Canvas에서 사진 캡처
    */
   const capturePhoto = useCallback(
-    (options: Partial<CaptureOptions> = {}) => {
+    () => {
       const canvas = canvasRef.current;
       if (!canvas) {
         console.error('[PhotoCapture] Canvas not found');
@@ -185,19 +185,23 @@ export const usePhotoCapture = (canvasRef: React.RefObject<HTMLCanvasElement>) =
 
     console.log('[PhotoCapture] 카운트다운 시작 (녹화 없이 사진만)');
     
+    // 촬영 시작 상태로 변경 (카운트다운 시작 시)
+    setIsCapturing(true);
+    
     // 카운트다운 시작
     startCountdown(() => {
       console.log('[PhotoCapture] Countdown complete, capturing photo');
       
-      // 카운트다운 완료 → 사진 캡처
-      setTimeout(() => {
-        console.log('[PhotoCapture] Capturing photo');
-        capturePhoto();
-      }, 100);
+      // 카운트다운 완료 → 사진 캡처 (딜레이 제거)
+      console.log('[PhotoCapture] Capturing photo');
+      capturePhoto();
       
       stopCountdown();
+      
+      // 촬영 종료 상태로 변경
+      setIsCapturing(false);
     });
-  }, [capturePhoto]);
+  }, [capturePhoto, setIsCapturing]);
 
   /**
    * 카운트다운 후 영상 녹화 시작 (영상 모드 전용)

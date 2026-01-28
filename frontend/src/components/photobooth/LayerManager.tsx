@@ -7,7 +7,11 @@ import {
 } from '@hello-pangea/dnd';
 import { usePhotoBoothStore } from '@/stores/photoBoothStore';
 
-export const LayerManager: React.FC = () => {
+interface LayerManagerProps {
+  onResetLayer?: (layerId: string) => void;
+}
+
+export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
   const { layers, setLayers } = usePhotoBoothStore();
 
   const onDragEnd = (result: DropResult) => {
@@ -15,7 +19,9 @@ export const LayerManager: React.FC = () => {
       return;
     }
 
-    const newLayers = Array.from(layers);
+    // 항상 최신 상태의 layers를 가져옴
+    const currentLayers = usePhotoBoothStore.getState().layers;
+    const newLayers = Array.from(currentLayers);
     const [reorderedItem] = newLayers.splice(result.source.index, 1);
     newLayers.splice(result.destination.index, 0, reorderedItem);
 
@@ -24,45 +30,60 @@ export const LayerManager: React.FC = () => {
 
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <div className="bg-[#F3F5FB] items-center backdrop-blur-sm rounded-t-lg p-4 pt-6 flex flex-row">
-        <div className="mr-5">
-          <h2 className="text-lg font-bold mb-2 text-black">레이어</h2>
-          <p className="text-sm text-[#6a6a6a] mb-4">누가 더 앞에 있을지 정해주세요</p>
+      <div className="bg-[#F3F5FB] backdrop-blur-sm rounded-t-lg px-4 sm:px-6 lg:px-10 pt-5 pb-3 w-full overflow-hidden">
+        <div className="flex flex-row gap-3 sm:gap-5 items-start">
+          <div className="shrink-0">
+            <h2 className="text-base sm:text-lg font-bold mb-1 sm:mb-2 text-black">레이어</h2>
+            <p className="text-xs sm:text-sm text-[#6a6a6a] mb-2 sm:mb-4 whitespace-nowrap">누가 더 앞에 있을지 정해주세요</p>
+          </div>
+          <Droppable droppableId="layers" direction="horizontal">   
+            {(provided) => (
+              <div className="pl-3 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200">
+                <ul 
+                  {...provided.droppableProps} 
+                  ref={provided.innerRef} 
+                  className="gap-2 sm:gap-3 flex flex-row items-center min-h-12 sm:min-h-16 pb-1"
+                >
+                  {layers.map((layer, index) => (
+                    <Draggable key={layer.id} draggableId={layer.id} index={index}>
+                      {(provided) => (
+                        <li
+                          ref={provided.innerRef}
+                          {...provided.draggableProps}
+                          {...provided.dragHandleProps}
+                          className="flex items-stretch bg-white rounded-lg shadow-sm shrink-0 cursor-move overflow-hidden"
+                          style={{
+                            ...provided.draggableProps.style,
+                          }}
+                        >
+                          <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-2 sm:py-3 flex-1">
+                            <span className="text-lg sm:text-xl font-bold text-black">{index + 1}</span>
+                            <span className="text-sm sm:text-base font-medium text-black whitespace-nowrap">{layer.name}</span>
+                          </div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (onResetLayer) {
+                                onResetLayer(layer.id);
+                              }
+                            }}
+                            className="bg-[#2974FF] hover:bg-[#1c5ed8] flex items-center justify-center px-2 sm:px-3 transition-colors"
+                            title="초기 위치로"
+                          >
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                          </button>
+                        </li>
+                      )}
+                    </Draggable>
+                  ))}
+                  {provided.placeholder}
+                </ul>
+              </div>
+            )}
+          </Droppable>
         </div>
-        <Droppable droppableId="layers">   
-          {(provided) => (
-            <ul {...provided.droppableProps} ref={provided.innerRef} className="space-x-3 flex flex-row">
-              {layers.map((layer, index) => (
-                <Draggable key={layer.id} draggableId={layer.id} index={index}>
-                  {(provided, snapshot) => (
-                    <li
-                      ref={provided.innerRef}
-                      {...provided.draggableProps}
-                      {...provided.dragHandleProps}
-                      className="flex items-center justify-between bg-white rounded-lg shadow-md min-w-40 cursor-move"
-                      style={{
-                        ...provided.draggableProps.style,
-                        zIndex: snapshot.isDragging ? 9999 : 'auto',
-                      }}
-                    >
-                      <div className="flex items-center gap-3 mr-2 p-3">
-                        <span className="text-xl font-bold text-black">{index + 1}</span>
-                        <span className="font-medium text-black">{layer.name}</span>
-                      </div>
-                      <div className="bg-[#2974FF] flex items-center justify-end p-4 rounded-r-lg">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
-                        </svg>
-                      </div>
-                      
-                    </li>
-                  )}
-                </Draggable>
-              ))}
-              {provided.placeholder}
-            </ul>
-          )}
-        </Droppable>
       </div>
     </DragDropContext>
   );
