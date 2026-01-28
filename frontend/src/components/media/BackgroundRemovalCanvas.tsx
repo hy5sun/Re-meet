@@ -119,7 +119,7 @@ export function BackgroundRemovalCanvas({
             height: '100%',
             border: '2px solid #4CAF50',
             transform: 'scaleX(-1)',
-            backgroundColor: '#222', // 검은색 대신 회색 (디버그용)
+            backgroundColor: 'transparent',
           }}
         />
       </Rnd>
