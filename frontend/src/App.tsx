@@ -10,6 +10,8 @@ import PrePhotoWaitingRoom from '@/pages/prePhoto_2_WaitingRoom';
 import PrePhotoSelectBg from '@/pages/prePhoto_3_SelectBg';
 import PrePhotoWaitingPage from '@/pages/prePhoto_4_WaitingPage';
 
+import { WebRTCTestPage } from '@/pages/WebRTCTestPage';
+
 function App() {
   return (
     <Routes>
@@ -38,6 +40,8 @@ function App() {
       <Route path="/pre-photo/select-bg" element={<PrePhotoSelectBg />} />
       <Route path="/pre-photo/waiting" element={<PrePhotoWaitingPage />} />
 
+      {/* WebRTC 테스트 페이지 */}
+      <Route path="/webrtc-test" element={<WebRTCTestPage />} />
 
     </Routes>
   );
