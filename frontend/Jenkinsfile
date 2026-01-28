@@ -1,10 +1,9 @@
 pipeline {
-    //커밋테스트
         /* [참고사항]
-             1. -p 3000:80 : 호스트의 80/443 포트는 외부 Nginx가 쓰고 있으므로, 
-             프론트엔드 컨테이너는 3000번 포트로 연결합니다.
+             1. -p 3000:80 : 호스트의 80/443 포트는 외부 Nginx가 쓰고 있으므로
+             프론트엔드 컨테이너는 3000번 포트로 연결
              2. -p 443:443 및 인증서 볼륨(-v) 제거 : 
-              SSL 인증서 처리는 호스트 Nginx(우분투 설치본)가 전담하므로 도커 내부에서는 설정X
+              SSL 인증서 처리는 호스트 Nginx가 전담하므로 도커 내부에서는 설정X
          */
 
     agent any
@@ -12,6 +11,12 @@ pipeline {
     triggers {
         pollSCM('* * * * *')
     }
+
+    environment {
+        MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/3ce11kmptpbwmd8uozifqmga8a"
+        JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/FE/"
+    }
+
 
     stages {
         // 1단계: Git에서 소스 코드 가져오기
@@ -43,4 +48,37 @@ pipeline {
             }
         }
     }
+
+ post {
+        success {
+            script {
+                echo "🔥 FE 업데이트 성공"
+                // 주소+빌드 번호.
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/"
+                def message = "✅ **FE 배포 성공**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 확인 링크: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
+        }
+        failure {
+            script {
+                echo "❌ FE 업데이트 실패"
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/console"
+                def message = "🚨 **FE 배포 실패**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 에러 확인: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
+        }
+    }
+
+
+
 }
