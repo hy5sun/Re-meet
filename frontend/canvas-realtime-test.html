@@ -115,13 +115,36 @@
     // ===== 고정 좌표 및 크기 정의 =====
     const CANVAS_WIDTH = 1280;
     const CANVAS_HEIGHT = 720;
-    const MY_VIDEO_WIDTH = 320;
-    const MY_VIDEO_HEIGHT = 240;
-    const MARGIN = 20;
     
-    // 우측 하단 고정 좌표 계산
-    const MY_VIDEO_X = CANVAS_WIDTH - MY_VIDEO_WIDTH - MARGIN;  // 940
-    const MY_VIDEO_Y = CANVAS_HEIGHT - MY_VIDEO_HEIGHT - MARGIN; // 460
+    // ===== 비디오 레이어 관리 (그리는 순서 = z-index) =====
+    const videoLayers = [
+      {
+        id: 'bg',
+        name: 'AI 영상',
+        video: null, // videoBg로 초기화됨
+        x: 0,
+        y: 0,
+        width: 640,
+        height: 480,
+        draggable: true, // 배경도 드래그 가능
+      },
+      {
+        id: 'user',
+        name: '내 스트림',
+        video: null, // myVideo로 초기화됨
+        x: 640,
+        y: 0,
+        width: 640,
+        height: 480,
+        draggable: true,
+      },
+    ];
+    
+    // ===== 드래그 상태 관리 =====
+    let draggedLayer = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let isDragging = false;
 
     // ===== 성능 측정 변수 =====
     let animationId = null;
@@ -203,20 +226,29 @@
       const bgReady = videoBg.readyState >= 2;
       const myVideoReady = myVideo.readyState >= 2;
 
+      // 매 프레임마다 Canvas 완전히 클리어 (잔상 방지)
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
       if (!bgReady || !myVideoReady) {
-        // 준비 안 된 경우 검은 화면으로 유지
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        // 준비 안 된 경우 검은 화면 유지
         animationId = requestAnimationFrame(render);
         return;
       }
 
-      // ===== 1. 배경 영상 그리기 (전체 화면) =====
-      // object-fit: cover 효과로 비율 유지하며 꽉 채움
-      ctx.drawImage(videoBg, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-      // ===== 2. 내 카메라 스트림 그리기 (우측 하단) =====
-      ctx.drawImage(myVideo, MY_VIDEO_X, MY_VIDEO_Y, MY_VIDEO_WIDTH, MY_VIDEO_HEIGHT);
+      // ===== 레이어 순서대로 그리기 (먼저 그려진 것이 뒤에) =====
+      videoLayers.forEach((layer) => {
+        if (layer.video && layer.video.readyState >= 2) {
+          ctx.drawImage(layer.video, layer.x, layer.y, layer.width, layer.height);
+          
+          // 드래그 가능한 레이어는 테두리 표시
+          if (layer.draggable) {
+            ctx.strokeStyle = isDragging && draggedLayer === layer ? '#4CAF50' : '#666';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(layer.x, layer.y, layer.width, layer.height);
+          }
+        }
+      });
 
       // ===== 프레임 드롭 측정 (getVideoPlaybackQuality 사용) =====
       try {
@@ -303,6 +335,10 @@
         return;
       }
 
+      // 비디오 레퍼런스를 레이어에 할당
+      videoLayers[0].video = videoBg;
+      videoLayers[1].video = myVideo;
+      
       // 렌더링 시작
       isRunning = true;
       startTime = performance.now();
@@ -359,9 +395,92 @@
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     });
 
+    // ===== 마우스 이벤트: 드래그 앤 드롭 =====
+    function getCanvasMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = CANVAS_WIDTH / rect.width;
+      const scaleY = CANVAS_HEIGHT / rect.height;
+      return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY,
+      };
+    }
+    
+    function getLayerAtPos(x, y) {
+      // 역순으로 검사 (위에 그려진 것부터)
+      for (let i = videoLayers.length - 1; i >= 0; i--) {
+        const layer = videoLayers[i];
+        if (!layer.draggable) continue;
+        
+        if (x >= layer.x && x <= layer.x + layer.width &&
+            y >= layer.y && y <= layer.y + layer.height) {
+          return layer;
+        }
+      }
+      return null;
+    }
+    
+    canvas.addEventListener('mousedown', (e) => {
+      if (!isRunning) return;
+      
+      const pos = getCanvasMousePos(e);
+      const layer = getLayerAtPos(pos.x, pos.y);
+      
+      if (layer) {
+        isDragging = true;
+        draggedLayer = layer;
+        dragOffsetX = pos.x - layer.x;
+        dragOffsetY = pos.y - layer.y;
+        
+        // 클릭한 레이어를 맨 위로 (배열 끝으로 이동)
+        const index = videoLayers.indexOf(layer);
+        videoLayers.splice(index, 1);
+        videoLayers.push(layer);
+        
+        canvas.style.cursor = 'grabbing';
+      }
+    });
+    
+    canvas.addEventListener('mousemove', (e) => {
+      if (!isRunning) return;
+      
+      const pos = getCanvasMousePos(e);
+      
+      if (isDragging && draggedLayer) {
+        // 드래그 중: 위치 업데이트
+        draggedLayer.x = pos.x - dragOffsetX;
+        draggedLayer.y = pos.y - dragOffsetY;
+        
+        // 캔버스 경계 제한
+        draggedLayer.x = Math.max(0, Math.min(draggedLayer.x, CANVAS_WIDTH - draggedLayer.width));
+        draggedLayer.y = Math.max(0, Math.min(draggedLayer.y, CANVAS_HEIGHT - draggedLayer.height));
+      } else {
+        // 호버 감지
+        const layer = getLayerAtPos(pos.x, pos.y);
+        canvas.style.cursor = layer ? 'grab' : 'default';
+      }
+    });
+    
+    canvas.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        draggedLayer = null;
+        canvas.style.cursor = 'default';
+      }
+    });
+    
+    canvas.addEventListener('mouseleave', () => {
+      if (isDragging) {
+        isDragging = false;
+        draggedLayer = null;
+        canvas.style.cursor = 'default';
+      }
+    });
+
     // ===== 초기 캔버스 상태 =====
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    canvas.style.cursor = 'default';
   </script>
 </body>
 </html>

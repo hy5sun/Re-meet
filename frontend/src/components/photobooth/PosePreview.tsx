@@ -20,9 +20,9 @@ export const PosePreview: React.FC<PosePreviewProps> = ({ videoUrl }) => {
   };
 
   return (
-    <div className="w-full relative">
-      <div className="relative group">
-        <h3 
+    <div className="w-full relative max-w-60">
+      <div className="relative group w-full aspect-3/4 rounded-lg overflow-hidden">
+        <h3
           className="absolute top-0 left-0 z-10 bg-white text-black text-lg font-semibold py-1 px-2 rounded-br-lg shadow-lg">
           포즈 영상
         </h3>
@@ -32,11 +32,11 @@ export const PosePreview: React.FC<PosePreviewProps> = ({ videoUrl }) => {
           autoPlay
           loop
           muted
-          className="w-full rounded-lg"
+          className="w-full h-full object-cover"
         />
         <button
           onClick={togglePlayPause}
-          className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg"
+          className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity"
         >
           {isPlaying ? (
             <svg className="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24">
