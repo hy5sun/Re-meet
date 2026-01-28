@@ -15,8 +15,9 @@ function App() {
   return (
     <Routes>
       {/* 메인 페이지 - 포토부스 */}
-      <Route path="/" element={<PhotoBoothPage />} />
 
+      <Route path="/" element={<PrePhotoSelectAIpartner />} />
+      
       {/* 포토부스 페이지 */}
       <Route path="/booth" element={<PhotoBoothPage />} />
 

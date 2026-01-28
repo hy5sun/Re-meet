@@ -82,7 +82,9 @@ export default function PrePhotoSelectAIpartner() {
           ))}
 
           {/* 아바타 생성 카드 */}
-          <div className="w-64 shrink-0 rounded-[1.5rem] border-2 border-dashed border-zinc-400 flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer">
+          <div className="w-64 shrink-0 rounded-[1.5rem] border-2 border-dashed border-zinc-400 flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+            onClick={() => navigate('/upload/image')}
+          >
              <div className="w-14 h-14 rounded-full border-2 border-white flex items-center justify-center mb-4">
                <Plus className="w-8 h-8 text-white" />
              </div>

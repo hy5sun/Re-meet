@@ -115,10 +115,10 @@ const AudioUploadPage = () => {
           AI 동반자의 음성을 올려주세요
         </h1>
 
-        <div className="w-full h-full bg-white rounded-[1rem] p-2 md:p-10 shadow-3xl flex flex-col md:flex-row gap-5 text-zinc-900">
+        <div className="w-full h-full bg-white rounded-2xl p-2 md:p-10 shadow-3xl flex flex-col md:flex-row gap-5 text-zinc-900">
           <div className="flex-1 flex flex-col">
             <div
-              className={`flex-1 min-h-[500px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition-colors relative overflow-hidden bg-zinc-50 ${
+              className={`flex-1 min-h-125 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition-colors relative overflow-hidden bg-zinc-50 ${
                 isDragging ? "border-blue-500 bg-blue-50" : "border-zinc-200"
               }`}
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
