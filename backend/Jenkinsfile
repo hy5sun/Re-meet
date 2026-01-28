@@ -49,6 +49,7 @@ pipeline {
                     docker run -d --name webcut-backend \
                     --network webcut-network \
                     -p 8080:8080 \
+                    -p 8092:8092
                     -e DB_URL='${DB_URL}' \
                     -e DB_USERNAME='${DB_USERNAME}' \
                     -e DB_PASSWORD='${DB_PASSWORD}' \
