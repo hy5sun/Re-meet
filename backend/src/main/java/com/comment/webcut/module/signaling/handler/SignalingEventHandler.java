@@ -10,6 +10,7 @@ import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
+import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
 import com.corundumstudio.socketio.AckRequest;
 import com.corundumstudio.socketio.SocketIOClient;
 import com.corundumstudio.socketio.SocketIOServer;
@@ -99,10 +100,32 @@ public class SignalingEventHandler {
 		}
 	}
 
+	@OnEvent("z-index")
+	public void onZIndex(SocketIOClient client, ZIndexUpdateRequest request, AckRequest ackRequest) {
+		if (request.getLayers() == null || request.getLayers().isEmpty()) {
+			log.warn("Z-INDEX event: roomCode={}, userId={} - layers is null or empty",
+				request.getRoomCode(), request.getUserId());
+			sendAck(ackRequest, false);
+			return;
+		}
+
+		log.info("Z-INDEX event: roomCode={}, userId={}, layerCount={}",
+			request.getRoomCode(), request.getUserId(), request.getLayers().size());
+
+		try {
+			signalingService.updateLayerOrder(request);
+			broadcastToRoomExcept(request.getRoomCode(), "z-index-updated", request, client);
+			sendAck(ackRequest, true);
+		} catch (Exception e) {
+			log.error("Error in Z-INDEX event: {}", e.getMessage(), e);
+			sendAck(ackRequest, false);
+		}
+	}
+
 	@OnEvent("move")
 	public void onMove(SocketIOClient client, MoveCoordinateRequest request, AckRequest ackRequest) {
-		log.debug("MOVE event: roomCode={}, userId={}, x={}, y={}, z={}",
-			request.getRoomCode(), request.getUserId(), request.getX(), request.getY(), request.getZ());
+		log.debug("MOVE event: roomCode={}, userId={}, x={}, y={}",
+			request.getRoomCode(), request.getUserId(), request.getX(), request.getY());
 
 		try {
 			signalingService.updateCoordinates(request);
@@ -138,7 +161,7 @@ public class SignalingEventHandler {
 		socketIOServer
 			.getNamespace("/ws-signaling")
 			.getRoomOperations(roomCode)
-			.sendEvent(eventName, data, excludeClient.getSessionId());
+			.sendEvent(eventName, excludeClient, data);
 	}
 
 	private void sendAck(AckRequest ackRequest, boolean success) {

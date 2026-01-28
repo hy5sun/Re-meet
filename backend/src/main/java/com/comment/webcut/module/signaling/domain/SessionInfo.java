@@ -21,9 +21,6 @@ public class SessionInfo {
 	@Setter
 	private Double y = 0.0;
 
-	@Setter
-	private Double z = 0.0;
-
 	public SessionInfo(String userId, String sessionId, SocketIOClient client) {
 		this.userId = userId;
 		this.sessionId = sessionId;
