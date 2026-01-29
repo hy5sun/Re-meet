@@ -7,7 +7,7 @@ COPY . .
 
 # 환경 변수 설정 (빌드 시점)
 ARG VITE_USE_MOCK_SIGNALING=false
-ARG VITE_SIGNALING_URL=http://i14a706.p.ssafy.io:8092/ws-signaling
+ARG VITE_SIGNALING_URL=https://i14a706.p.ssafy.io/ws-signaling
 ARG VITE_API_BASE_URL=https://i14a706.p.ssafy.io
 
 # 환경 변수를 런타임에 전달
