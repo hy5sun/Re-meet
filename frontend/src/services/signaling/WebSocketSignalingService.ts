@@ -47,7 +47,7 @@ export class WebSocketSignalingService implements ISignalingService {
       try {
         const signalingUrl =
           import.meta.env.VITE_SIGNALING_URL ||
-          "http://localhost:8092/ws-signaling";
+           `${window.location.origin}/ws-signaling`;
         console.log(`🔌 [Socket.IO] 연결 시도: ${signalingUrl}`);
 
         this.socket = io(signalingUrl, {
