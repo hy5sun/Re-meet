@@ -7,17 +7,24 @@ import ResultPage from "@/pages/ResultPage";
 import { WebRTCTestPage } from "@/pages/WebRTCTestPage";
 
 import PrePhotoSelectAIpartner from "@/pages/prePhoto_1_SelectAIpartner";
+import Landing from "@/pages/Landing";
 import PrePhotoWaitingRoom from "@/pages/prePhoto_2_WaitingRoom";
 import PrePhotoSelectBg from "@/pages/prePhoto_3_SelectBg";
 import PrePhotoWaitingPage from "@/pages/prePhoto_4_WaitingPage";
+import Landing2 from "@/pages/Landing2";
 
 function App() {
   return (
     <Routes>
       {/* 메인 페이지 - 포토부스 */}
 
-      <Route path="/" element={<PrePhotoSelectAIpartner />} />
+      <Route path="/" element={<Landing />} />
       
+      {/* 랜딩 페이지 확인용 경로 */}
+      <Route path="/landing" element={<Landing />} />
+      {/* 랜딩 페이지 확인용 경로 */}
+      <Route path="/landing2" element={<Landing2 />} />
+
       {/* 포토부스 페이지 */}
       <Route path="/booth" element={<PhotoBoothPage />} />
 
