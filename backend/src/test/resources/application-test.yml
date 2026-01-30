@@ -2,6 +2,11 @@ spring:
   application:
     name: webcut-test
 
+  cloud:
+    gcp:
+      storage:
+        enabled: false
+
   datasource:
     driver-class-name: org.h2.Driver
     url: jdbc:h2:mem:testdb;MODE=MySQL
@@ -29,6 +34,10 @@ app:
   cors:
     allowed-origins: http://localhost:5173
   frontend-url: http://localhost:5173
+  storage:
+    upload-dir: ./test-uploads
+    max-file-size: 20971520
+    base-url: http://localhost:8080/api/v1/files
 
 # Socket.IO 비활성화
 socketio:

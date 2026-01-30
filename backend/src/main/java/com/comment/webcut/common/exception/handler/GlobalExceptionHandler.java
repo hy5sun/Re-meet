@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -138,6 +139,16 @@ public class GlobalExceptionHandler {
 		log.info("지원하지 않은 리소스 요청입니다.");
 
 		return ErrorResponse.of(RESOURCE_NOT_FOUND);
+	}
+
+	/** 파일 업로드 크기 초과 예외 처리 */
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	protected ErrorResponse handleMaxUploadSizeExceededException(
+		final MaxUploadSizeExceededException e) {
+		log.info("파일 크기가 제한을 초과했습니다.");
+
+		return ErrorResponse.of(FILE_SIZE_EXCEEDED);
 	}
 
 	/** 비즈니스 요구사항에 따른 예외 처리 */

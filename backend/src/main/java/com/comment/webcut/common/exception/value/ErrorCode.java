@@ -15,6 +15,19 @@ public enum ErrorCode {
 	// room
 	ROOM_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "ROOM_NOT_FOUND", "존재하지 않는 방입니다."),
 
+	// background
+	BACKGROUND_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "BACKGROUND_NOT_FOUND", "존재하지 않는 배경입니다."),
+
+	// file
+	FILE_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "FILE_NOT_FOUND", "존재하지 않는 파일입니다."),
+	FILE_UPLOAD_FAILED(
+		HttpStatus.INTERNAL_SERVER_ERROR.value(), "FILE_UPLOAD_FAILED", "파일 업로드에 실패했습니다."),
+	INVALID_FILE_TYPE(HttpStatus.BAD_REQUEST.value(), "INVALID_FILE_TYPE", "허용되지 않는 파일 형식입니다."),
+	FILE_SIZE_EXCEEDED(
+		HttpStatus.BAD_REQUEST.value(), "FILE_SIZE_EXCEEDED", "파일 크기가 제한을 초과했습니다."),
+
+	FILE_EMPTY(HttpStatus.BAD_REQUEST.value(), "FILE_EMPTY", "빈 파일은 업로드할 수 없습니다."),
+
 	// system
 	INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST.value(), "INVALID_INPUT_VALUE", "잘못된 값의 파라미터입니다."),
 	INVALID_TYPE_VALUE(

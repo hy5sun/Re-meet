@@ -220,6 +220,10 @@ public record MemberDto(
 
 **RULE**: 모든 API 응답은 `common/web/response/Response`를 사용합니다.
 
+**EXCEPTION**:
+- 파일 다운로드/스트리밍 등 **바이너리 응답(`ResponseEntity<Resource>` 등)** 은 JSON Wrapper를 적용할 수 없으므로 예외로 허용합니다.
+- `text/plain` 등 **비 JSON 응답이 필요한 특수 케이스**는 예외로 허용하되, 해당 모듈 문서에 사유/응답 형식을 명시합니다.
+
 **정상 응답 예시(JSON)**:
 ```json
 {

@@ -37,6 +37,13 @@ spring:
         show_sql: true
         default_batch_fetch_size: 100
 
+  cloud:
+    gcp:
+      storage:
+        enabled: true
+      credentials:
+        encoded-key: ${GCP_CREDENTIALS}
+
 # JWT 설정
 jwt:
   cookie:
@@ -51,6 +58,14 @@ app:
   cors:
     allowed-origins: http://localhost:5173
   frontend-url: ${FRONTEND_URL}
+  storage:
+    upload-dir: ./uploads
+    max-file-size: 20971520
+    base-url: http://localhost:8080/api/v1/files
+    bucket: remeet-storage
+    provider: gcp
+    # provider: local
+
 
 # Socket.IO 설정
 socketio:
