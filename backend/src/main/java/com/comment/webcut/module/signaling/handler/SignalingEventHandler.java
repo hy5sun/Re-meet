@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
@@ -133,6 +134,48 @@ public class SignalingEventHandler {
 			sendAck(ackRequest, true);
 		} catch (Exception e) {
 			log.error("Error in MOVE event: {}", e.getMessage(), e);
+			sendAck(ackRequest, false);
+		}
+	}
+
+	@OnEvent("send-to")
+	public void onSendTo(SocketIOClient client, GenericEventRequest request, AckRequest ackRequest) {
+		log.info("SEND-TO event: roomCode={}, sender={}, target={}, eventType={}",
+			request.getRoomCode(), request.getSenderId(), request.getTargetId(), request.getEventType());
+
+		try {
+			signalingService.forwardGenericEvent(request);
+			sendAck(ackRequest, true);
+		} catch (Exception e) {
+			log.error("Error in SEND-TO event: {}", e.getMessage(), e);
+			sendAck(ackRequest, false);
+		}
+	}
+
+	@OnEvent("send-all")
+	public void onSendAll(SocketIOClient client, GenericEventRequest request, AckRequest ackRequest) {
+		log.info("SEND-ALL event: roomCode={}, sender={}, eventType={}",
+			request.getRoomCode(), request.getSenderId(), request.getEventType());
+
+		try {
+			broadcastToRoom(request.getRoomCode(), request.getEventType(), request);
+			sendAck(ackRequest, true);
+		} catch (Exception e) {
+			log.error("Error in SEND-ALL event: {}", e.getMessage(), e);
+			sendAck(ackRequest, false);
+		}
+	}
+
+	@OnEvent("send-others")
+	public void onSendOthers(SocketIOClient client, GenericEventRequest request, AckRequest ackRequest) {
+		log.info("SEND-OTHERS event: roomCode={}, sender={}, eventType={}",
+			request.getRoomCode(), request.getSenderId(), request.getEventType());
+
+		try {
+			broadcastToRoomExcept(request.getRoomCode(), request.getEventType(), request, client);
+			sendAck(ackRequest, true);
+		} catch (Exception e) {
+			log.error("Error in SEND-OTHERS event: {}", e.getMessage(), e);
 			sendAck(ackRequest, false);
 		}
 	}

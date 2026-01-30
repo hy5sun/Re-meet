@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
 import com.corundumstudio.socketio.AckRequest;
@@ -160,6 +161,64 @@ class SignalingEventHandlerTest {
 
 			// then
 			verify(signalingService).forwardSignal(message, "ice-candidate");
+		}
+	}
+
+	@Nested
+	class SendTo_이벤트 {
+
+		@Test
+		void 범용_이벤트를_서비스를_통해_대상에게_전달한다() {
+			// given
+			String targetId = UUID.randomUUID().toString();
+			GenericEventRequest request = new GenericEventRequest(
+				ROOM_CODE, USER_ID, targetId, "custom-event", "test-payload");
+
+			// when
+			handler.onSendTo(client, request, ackRequest);
+
+			// then
+			verify(signalingService).forwardGenericEvent(request);
+		}
+	}
+
+	@Nested
+	class SendAll_이벤트 {
+
+		@Test
+		void 범용_이벤트를_같은_방_전체에게_브로드캐스트한다() {
+			// given
+			GenericEventRequest request = new GenericEventRequest(
+				ROOM_CODE, USER_ID, null, "custom-event", "test-payload");
+
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+
+			// when
+			handler.onSendAll(client, request, ackRequest);
+
+			// then
+			verify(broadcastOperations).sendEvent("custom-event", request);
+		}
+	}
+
+	@Nested
+	class SendOthers_이벤트 {
+
+		@Test
+		void 범용_이벤트를_본인_제외_같은_방에_브로드캐스트한다() {
+			// given
+			GenericEventRequest request = new GenericEventRequest(
+				ROOM_CODE, USER_ID, null, "custom-event", "test-payload");
+
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+
+			// when
+			handler.onSendOthers(client, request, ackRequest);
+
+			// then
+			verify(broadcastOperations).sendEvent("custom-event", client, request);
 		}
 	}
 
