@@ -1,0 +1,87 @@
+pipeline {
+    /* [참고]
+       1. AI 서버는 FastAPI 기반으로 8000번 포트를 사용
+       2. 서버 내부에 위치한 .env_ai 파일을 컨테이너 내부의 .env로 연결
+       3. 생성된 영상 보존을 위해 호스트의 /home/ubuntu/video 폴더를 마운트
+    */
+
+    agent any
+
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+
+    environment {
+        MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/es1mqzdarfb6mm5w44yhg4jtxe"
+        JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/AI/" // AI Job 이름에 맞춰 수정
+        
+        IMAGE_NAME = "webcut-ai"
+        CONTAINER_NAME = "webcut-ai-container"
+        ENV_PATH = "/home/ubuntu/.env_ai"
+        VIDEO_PATH = "/home/ubuntu/video"
+    }
+
+    stages {
+        // 1단계: Git에서 소스 코드 가져오기
+        stage('Checkout') { 
+            steps { 
+                checkout scm 
+            } 
+        }
+
+        // 2단계: AI 서버 빌드 및 배포
+        stage('Deploy') {
+            steps {
+                dir('ai') {
+                    // 기존 컨테이너가 있으면 삭제 (에러 방지)
+                    sh "docker rm -f ${CONTAINER_NAME} || true"
+                    
+                    // 현재 폴더의 Dockerfile을 기반으로 이미지 빌드
+                    sh "docker build -t ${IMAGE_NAME} ."
+                    
+                    // 도커 실행 명령
+                    // --network webcut-network를 추가하여 다른 컨테이너들과 통신 가능하게 설정
+                    sh """
+                    docker run -d --name ${CONTAINER_NAME} \
+                    --network webcut-network \
+                    -p 8000:8000 \
+                    -v ${ENV_PATH}:/app/.env \
+                    -v ${VIDEO_PATH}:/app/video \
+                    ${IMAGE_NAME}
+                    """
+                }
+            }
+        }
+    }
+
+    // 배포완료시 mm
+
+    post {
+        success {
+            script {
+                echo "🔥 AI 서버 업데이트 성공"
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/"
+                def message = "✅ **AI 서버 배포 성공** ✅\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 확인 링크: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
+        }
+        failure {
+            script {
+                echo "❌ AI 서버 업데이트 실패"
+                def buildLink = "${JENKINS_BASE_URL}${env.BUILD_NUMBER}/console"
+                def message = "🚨 **AI 서버 배포 실패**\n- 프로젝트: Webcut\n- 빌드 번호: #${env.BUILD_NUMBER}\n- 에러 확인: [Jenkins 바로가기](${buildLink})"
+                
+                sh """
+                curl -i -X POST -H 'Content-Type: application/json' \
+                -d '{"text": "${message}"}' \
+                ${MATTERMOST_WEBHOOK_URL}
+                """
+            }
+        }
+    }
+}
