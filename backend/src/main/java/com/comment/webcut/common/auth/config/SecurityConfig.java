@@ -19,8 +19,12 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import com.comment.webcut.common.util.JwtAuthenticationFilter;
-import com.comment.webcut.common.util.JwtTokenProvider;
+import com.comment.webcut.common.auth.filter.JwtAuthenticationFilter;
+import com.comment.webcut.common.auth.handler.CustomAccessDeniedHandler;
+import com.comment.webcut.common.auth.handler.CustomAuthenticationEntryPoint;
+import com.comment.webcut.common.auth.util.JwtTokenProvider;
+import com.comment.webcut.common.auth.util.TokenCookieManager;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,19 +34,29 @@ import lombok.RequiredArgsConstructor;
 public class SecurityConfig {
 
 	private final JwtTokenProvider jwtTokenProvider;
+	private final TokenCookieManager tokenCookieManager;
+	private final ObjectMapper objectMapper;
+	private final CustomAuthenticationEntryPoint authenticationEntryPoint;
+	private final CustomAccessDeniedHandler accessDeniedHandler;
 
 	@Value("${app.cors.allowed-origins}")
 	private String allowedOrigins;
 
 	@Bean
+	public JwtAuthenticationFilter jwtAuthenticationFilter() {
+		return new JwtAuthenticationFilter(jwtTokenProvider, tokenCookieManager, objectMapper);
+	}
+
+	@Bean
 	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-		http.csrf(AbstractHttpConfigurer::disable)
+		return http
+			.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+			.csrf(AbstractHttpConfigurer::disable)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
-			.sessionManagement(
-				session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
-			.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+			.securityContext(context -> context.requireExplicitSave(false))
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers(
 					"/swagger-ui/**", // Swagger UI
@@ -58,11 +72,11 @@ public class SecurityConfig {
 					"/error")
 				.permitAll()
 				.anyRequest().authenticated())
-			.addFilterBefore(
-				new JwtAuthenticationFilter(jwtTokenProvider),
-				UsernamePasswordAuthenticationFilter.class);
-
-		return http.build();
+			.addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
+			.exceptionHandling(handler -> handler
+				.authenticationEntryPoint(authenticationEntryPoint)
+				.accessDeniedHandler(accessDeniedHandler))
+			.build();
 	}
 
 	@Bean
@@ -70,12 +84,9 @@ public class SecurityConfig {
 		CorsConfiguration configuration = new CorsConfiguration();
 
 		configuration.setAllowedOrigins(List.of(allowedOrigins));
-
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
 		configuration.setAllowedHeaders(Collections.singletonList("*"));
-
-		configuration.setExposedHeaders(List.of("Authorization"));
-
+		configuration.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
 		configuration.setAllowCredentials(true);
 
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

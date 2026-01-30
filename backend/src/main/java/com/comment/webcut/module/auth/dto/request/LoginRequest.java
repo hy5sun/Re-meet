@@ -1,4 +1,4 @@
-package com.comment.webcut.module.member.dto.request;
+package com.comment.webcut.module.auth.dto.request;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

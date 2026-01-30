@@ -1,4 +1,4 @@
-package com.comment.webcut.common.auth.config;
+package com.comment.webcut.common.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,6 +25,6 @@ public class SwaggerConfig {
 							.bearerFormat("JWT")))
 
 			.addSecurityItem(new SecurityRequirement().addList("Bearer Token"))
-			.info(new Info().title("WEBCUT API").description("WEBCUT API 명세서").version("v1.0.0"));
+			.info(new Info().title("Re:Meet API").description("Re:Meet API 명세서").version("v1.0.0"));
 	}
 }
