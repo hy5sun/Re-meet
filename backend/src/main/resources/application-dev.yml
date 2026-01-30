@@ -4,10 +4,16 @@ spring:
 
   # 개발 환경에서 Redis 비활성화 (RedisConfig의 @ConditionalOnProperty와 연동)
   session:
-    store-type: none
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+    store-type: redis
+#  autoconfigure:
+#    exclude:
+#      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+
+  # redis 로컬 연결 정보
+  data:
+    redis:
+      host: localhost
+      port: 6379
 
   # Database 설정 (H2 인메모리, MySQL 호환 모드)
   datasource:

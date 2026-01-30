@@ -9,6 +9,8 @@ import jakarta.validation.ConstraintViolationException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestCookieException;
@@ -156,5 +158,26 @@ public class GlobalExceptionHandler {
 		log.error("서버 오류가 발생했습니다.", e);
 
 		return ErrorResponse.of(INTERNAL_SERVER_ERROR);
+	}
+
+	/** Spring Security - 로그인 실패 시 예외 처리 */
+	@ExceptionHandler(BadCredentialsException.class)
+	protected ResponseEntity<ErrorResponse> handleBadCredentialsException(BadCredentialsException e) {
+		log.error("로그인 정보 불일치: {}", e.getMessage());
+
+		// ErrorCode에서 정보를 가져와 ResponseEntity를 직접 생성하여 반환합니다.
+		return ResponseEntity
+			.status(ErrorCode.INVALID_CREDENTIALS.getStatus())
+			.body(ErrorResponse.of(ErrorCode.INVALID_CREDENTIALS));
+	}
+
+	/** Spring Security - 기타 인증 예외 처리 */
+	@ExceptionHandler(AuthenticationException.class)
+	protected ResponseEntity<ErrorResponse> handleAuthenticationException(AuthenticationException e) {
+		log.error("인증 실패: {}", e.getMessage());
+
+		return ResponseEntity
+			.status(ErrorCode.AUTHENTICATION_REQUIRED.getStatus())
+			.body(ErrorResponse.of(ErrorCode.AUTHENTICATION_REQUIRED));
 	}
 }
