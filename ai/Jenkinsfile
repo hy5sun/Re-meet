@@ -37,7 +37,7 @@ pipeline {
                     sh "docker rm -f ${CONTAINER_NAME} || true"
                     
                     // 현재 폴더의 Dockerfile을 기반으로 이미지 빌드
-                    sh "docker build -t ${IMAGE_NAME} ."
+                    sh "docker build --network host -t ${IMAGE_NAME} ."
                     
                     // 도커 실행 명령
                     // --network webcut-network를 추가하여 다른 컨테이너들과 통신 가능하게 설정
