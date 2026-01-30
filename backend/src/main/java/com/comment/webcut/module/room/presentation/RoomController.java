@@ -23,13 +23,15 @@ import lombok.extern.slf4j.Slf4j;
 @RestController
 @RequestMapping("/api/v1/rooms")
 @RequiredArgsConstructor
-public class RoomController {
+public class RoomController implements RoomControllerDocs {
 
 	private final RoomService roomService;
 
+	@Override
 	@PostMapping
-	public Response<RoomResponse> createRoom(@Valid @RequestBody
-	CreateRoomRequest request) {
+	public Response<RoomResponse> createRoom(
+		@Valid @RequestBody
+		CreateRoomRequest request) {
 		log.info("POST /api/v1/rooms - Request: {}", request);
 		// TODO: 실제 인증 구현 후 현재 사용자 ID 가져오기
 		UUID hostId = UUID.randomUUID(); // 임시
@@ -42,6 +44,7 @@ public class RoomController {
 		return Response.create("방이 생성되었습니다.", roomResponse);
 	}
 
+	@Override
 	@GetMapping("/{roomCode}")
 	public Response<RoomResponse> getRoomByCode(@PathVariable
 	String roomCode) {
