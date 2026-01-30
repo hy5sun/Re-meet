@@ -1,0 +1,27 @@
+import { useEffect, useRef } from "react";
+
+interface PhotoEditorCanvasProps {
+  onCanvasReady: (canvas: HTMLCanvasElement) => void;
+}
+
+export const PhotoEditorCanvas = ({
+  onCanvasReady,
+}: PhotoEditorCanvasProps) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (canvasRef.current) {
+      onCanvasReady(canvasRef.current);
+    }
+  }, [onCanvasReady]);
+
+  return (
+    <div className="flex items-center justify-center w-full h-fit bg-gray-100 rounded-lg p-4">
+      <canvas
+        ref={canvasRef}
+        id="photo-editor-canvas"
+        style={{ display: "block", maxWidth: "100%", height: "auto" }}
+      />
+    </div>
+  );
+};

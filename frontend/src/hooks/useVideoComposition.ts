@@ -1,9 +1,9 @@
-import { useRef, useCallback, useEffect } from 'react';
-import type { VideoCompositionConfig, CompositionMetrics } from '../types/video';
+import { useRef, useCallback, useEffect } from "react";
+import type { VideoCompositionConfig, CompositionMetrics } from "@/types/video";
 
 /**
  * 기존 배경 제거 Canvas와 webm 영상을 합성하는 Hook
- * 
+ *
  * 사용법:
  * 1. useBackgroundRemoval로 배경 제거된 Canvas 생성
  * 2. 이 Hook으로 배경 제거 Canvas + webm 영상 합성
@@ -47,12 +47,17 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
   });
 
   // 메트릭 콜백
-  const metricsCallbackRef = useRef<((metrics: CompositionMetrics) => void) | null>(null);
+  const metricsCallbackRef = useRef<
+    ((metrics: CompositionMetrics) => void) | null
+  >(null);
 
   // requestVideoFrameCallback 설정
   const setupFrameCallback = useCallback(() => {
     const bgVideo = bgVideoRef.current;
-    if (!bgVideo || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) {
+    if (
+      !bgVideo ||
+      !("requestVideoFrameCallback" in HTMLVideoElement.prototype)
+    ) {
       return;
     }
 
@@ -102,7 +107,7 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
 
     // 배경 영상 준비 확인
     if (bgVideo.readyState < 2) {
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
       state.animationId = requestAnimationFrame(compositionLoop);
       return;
@@ -110,7 +115,7 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
 
     try {
       // ===== 합성 렌더링 =====
-      
+
       // 1. 배경 영상 그리기 (전체 화면)
       ctx.drawImage(bgVideo, 0, 0, canvasWidth, canvasHeight);
 
@@ -121,18 +126,18 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
         foregroundX,
         foregroundY,
         foregroundWidth,
-        foregroundHeight
+        foregroundHeight,
       );
-
     } catch (err) {
-      console.error('[VideoComposition] 렌더링 오류:', err);
+      console.error("[VideoComposition] 렌더링 오류:", err);
     }
 
     // 프레임 드롭 측정
     try {
       const quality = (bgVideo as any).getVideoPlaybackQuality?.();
       if (quality && syncRef.current.bgFrameCount > 0) {
-        const dropped = quality.totalVideoFrames - syncRef.current.bgFrameCount - 1;
+        const dropped =
+          quality.totalVideoFrames - syncRef.current.bgFrameCount - 1;
         if (dropped > 0) syncRef.current.bgDrops += dropped;
         syncRef.current.bgFrameCount = quality.totalVideoFrames;
       }
@@ -145,9 +150,13 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
     if (elapsed > 0 && elapsed % 30 === 0 && elapsed !== state.last30sLog) {
       state.last30sLog = elapsed;
 
-      const avgFps = state.fpsHistory.length > 0
-        ? Math.round(state.fpsHistory.reduce((a, b) => a + b, 0) / state.fpsHistory.length)
-        : 0;
+      const avgFps =
+        state.fpsHistory.length > 0
+          ? Math.round(
+              state.fpsHistory.reduce((a, b) => a + b, 0) /
+                state.fpsHistory.length,
+            )
+          : 0;
 
       const metrics: CompositionMetrics = {
         fps: state.fpsHistory[state.fpsHistory.length - 1] || 0,
@@ -158,7 +167,7 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
         elapsed,
       };
 
-      console.log('[30s Composition Metrics]', metrics);
+      console.log("[30s Composition Metrics]", metrics);
 
       if (metricsCallbackRef.current) {
         metricsCallbackRef.current(metrics);
@@ -166,65 +175,76 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
     }
 
     state.animationId = requestAnimationFrame(compositionLoop);
-  }, [canvasWidth, canvasHeight, foregroundX, foregroundY, foregroundWidth, foregroundHeight, targetFps]);
+  }, [
+    canvasWidth,
+    canvasHeight,
+    foregroundX,
+    foregroundY,
+    foregroundWidth,
+    foregroundHeight,
+    targetFps,
+  ]);
 
   // 합성 시작
-  const startComposition = useCallback(async (
-    backgroundVideo: HTMLVideoElement,
-    foregroundCanvas: HTMLCanvasElement,
-    outputCanvas: HTMLCanvasElement
-  ) => {
-    // 참조 저장
-    bgVideoRef.current = backgroundVideo;
-    fgCanvasRef.current = foregroundCanvas;
-    outputCanvasRef.current = outputCanvas;
+  const startComposition = useCallback(
+    async (
+      backgroundVideo: HTMLVideoElement,
+      foregroundCanvas: HTMLCanvasElement,
+      outputCanvas: HTMLCanvasElement,
+    ) => {
+      // 참조 저장
+      bgVideoRef.current = backgroundVideo;
+      fgCanvasRef.current = foregroundCanvas;
+      outputCanvasRef.current = outputCanvas;
 
-    // Canvas context 초기화
-    const ctx = outputCanvas.getContext('2d', {
-      alpha: false,
-      desynchronized: true,
-    });
+      // Canvas context 초기화
+      const ctx = outputCanvas.getContext("2d", {
+        alpha: false,
+        desynchronized: true,
+      });
 
-    if (!ctx) {
-      throw new Error('Canvas context 초기화 실패');
-    }
+      if (!ctx) {
+        throw new Error("Canvas context 초기화 실패");
+      }
 
-    ctxRef.current = ctx;
+      ctxRef.current = ctx;
 
-    // Canvas 크기 설정
-    outputCanvas.width = canvasWidth;
-    outputCanvas.height = canvasHeight;
+      // Canvas 크기 설정
+      outputCanvas.width = canvasWidth;
+      outputCanvas.height = canvasHeight;
 
-    // 배경 영상 재생
-    try {
-      await backgroundVideo.play();
-    } catch (err) {
-      console.error('배경 영상 재생 실패:', err);
-      throw err;
-    }
+      // 배경 영상 재생
+      try {
+        await backgroundVideo.play();
+      } catch (err) {
+        console.error("배경 영상 재생 실패:", err);
+        throw err;
+      }
 
-    // 상태 초기화
-    const state = stateRef.current;
-    state.isRunning = true;
-    state.startTime = performance.now();
-    state.lastFrameTime = state.startTime;
-    state.frameCount = 0;
-    state.fpsHistory = [];
-    state.last30sLog = 0;
+      // 상태 초기화
+      const state = stateRef.current;
+      state.isRunning = true;
+      state.startTime = performance.now();
+      state.lastFrameTime = state.startTime;
+      state.frameCount = 0;
+      state.fpsHistory = [];
+      state.last30sLog = 0;
 
-    const sync = syncRef.current;
-    sync.bgTimestamp = 0;
-    sync.bgFrameCount = 0;
-    sync.bgDrops = 0;
+      const sync = syncRef.current;
+      sync.bgTimestamp = 0;
+      sync.bgFrameCount = 0;
+      sync.bgDrops = 0;
 
-    // requestVideoFrameCallback 등록
-    setupFrameCallback();
+      // requestVideoFrameCallback 등록
+      setupFrameCallback();
 
-    // 합성 루프 시작
-    compositionLoop();
+      // 합성 루프 시작
+      compositionLoop();
 
-    console.log('[VideoComposition] Started');
-  }, [canvasWidth, canvasHeight, setupFrameCallback, compositionLoop]);
+      console.log("[VideoComposition] Started");
+    },
+    [canvasWidth, canvasHeight, setupFrameCallback, compositionLoop],
+  );
 
   // 합성 중지
   const stopComposition = useCallback(() => {
@@ -240,23 +260,29 @@ export const useVideoComposition = (config: VideoCompositionConfig) => {
 
     const ctx = ctxRef.current;
     if (ctx) {
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = "#000";
       ctx.fillRect(0, 0, canvasWidth, canvasHeight);
     }
 
-    console.log('[VideoComposition] Stopped');
+    console.log("[VideoComposition] Stopped");
   }, [canvasWidth, canvasHeight]);
 
   // 메트릭 콜백 등록
-  const onMetrics = useCallback((callback: (metrics: CompositionMetrics) => void) => {
-    metricsCallbackRef.current = callback;
-  }, []);
+  const onMetrics = useCallback(
+    (callback: (metrics: CompositionMetrics) => void) => {
+      metricsCallbackRef.current = callback;
+    },
+    [],
+  );
 
   // MediaRecorder용 스트림 가져오기
-  const getCaptureStream = useCallback((frameRate?: number): MediaStream | null => {
-    if (!outputCanvasRef.current) return null;
-    return outputCanvasRef.current.captureStream(frameRate || targetFps);
-  }, [targetFps]);
+  const getCaptureStream = useCallback(
+    (frameRate?: number): MediaStream | null => {
+      if (!outputCanvasRef.current) return null;
+      return outputCanvasRef.current.captureStream(frameRate || targetFps);
+    },
+    [targetFps],
+  );
 
   // Cleanup
   useEffect(() => {
