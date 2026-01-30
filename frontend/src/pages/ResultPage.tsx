@@ -1,5 +1,4 @@
-// src/pages/ResultPage.tsx
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Home, CheckCircle, Music, User, Loader2, ListChecks } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
@@ -12,6 +11,7 @@ import { SURVEY_QUESTIONS } from "@/constants/surveyData"; // [1] 공통 데이�
 const ResultPage = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
 
   // Store 데이터 가져오기
   const { 
@@ -22,6 +22,10 @@ const ResultPage = () => {
 
   const profile = surveyData?.fixedResponses;
   const answers = surveyData?.apiResponses || [];
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   // 답변 찾기 헬퍼 함수
   const getAnswerDisplay = (questionId: number) => {
@@ -119,9 +123,13 @@ const ResultPage = () => {
             {/* [왼쪽] 이미지 & 오디오 */}
             <div className="flex flex-col gap-8 h-full">
               {/* 이미지 */}
-              <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative">
+              <div className="flex-1 min-h-[400px] w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
                 {photoUrl ? (
-                  <img src={photoUrl} alt="Profile" className="absolute inset-0 w-full h-full object-cover" />
+                  <img 
+                  src={photoUrl} 
+                  alt="Profile" 
+                  className="max-w-full max-h-full object-contain shadow-sm" 
+                  />
                 ) : (
                   <div className="flex items-center justify-center h-full text-zinc-400">이미지 없음</div>
                 )}
