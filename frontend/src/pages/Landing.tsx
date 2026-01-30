@@ -1,0 +1,162 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
+import { Menu, Camera } from 'lucide-react';
+
+const App: React.FC = () => {
+  const navigate = useNavigate();
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 100,
+    damping: 30,
+    restDelta: 0.001
+  });
+
+  const contentBlur = useTransform(smoothProgress, [0, 0.15], [30, 0]);
+  const contentOpacity = useTransform(smoothProgress, [0, 0.15], [0.4, 1]);
+  const heroOpacity = useTransform(smoothProgress, [0, 0.1], [1, 0]);
+  const heroY = useTransform(smoothProgress, [0, 0.1], [0, -40]);
+
+  return (
+    <div className="relative min-h-[250vh] bg-[#f0f9ff] text-slate-900 overflow-x-hidden">
+      
+      {/* ─── 0. 전체 텍스처 노이즈 레이어 (질감 강화 및 버튼 위로 배치) ─── */}
+      <div 
+        className="fixed inset-0 z-[60] pointer-events-none opacity-[0.018] mix-blend-overlay"
+        style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+        }}
+      />
+
+      {/* ─── 1. 유기적 광원 (기존 유지) ─── */}
+      <motion.div 
+        animate={{
+          filter: [
+            "blur(0px) saturate(1.0) contrast(1.0)",
+            "blur(0px) saturate(1.8) contrast(1.1)",
+            "blur(0px) saturate(1.0) contrast(1.0)"
+          ]
+        }}
+        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+        className="fixed inset-0 z-0 pointer-events-none flex items-center justify-center"
+      >
+        <motion.div 
+          animate={{ x: [-80, 80, -80], y: [-40, 40, -40], scale: [1, 1.2, 1] }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute w-[50vw] h-[50vw] rounded-full blur-[60px]"
+          style={{
+            background: 'radial-gradient(circle at center, #0ea5e9 0%, #7dd3fc 40%, transparent 70%)',
+            opacity: 0.8,
+            mixBlendMode: 'hard-light'
+          }}
+        />
+        <motion.div 
+          animate={{ x: [60, -60, 60], y: [50, -50, 50], scale: [1.1, 0.9, 1.1] }}
+          transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute w-[60vw] h-[60vw] rounded-full blur-[80px]"
+          style={{
+            background: 'radial-gradient(circle, #38bdf8 0%, transparent 65%)',
+            opacity: 0.6,
+            mixBlendMode: 'plus-lighter'
+          }}
+        />
+        <motion.div 
+          animate={{ scale: [0.8, 1.1, 0.8], opacity: [0.4, 0.7, 0.4] }}
+          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute w-[80vw] h-[80vw] rounded-full blur-[50px]"
+          style={{
+            background: 'radial-gradient(circle, #ffffff 0%, transparent 60%)',
+            opacity: 0.5
+          }}
+        />
+      </motion.div>
+
+      {/* ─── 2. NAVIGATION ─── */}
+      <nav className="fixed top-0 w-full px-12 py-10 flex justify-between items-center z-50">
+        <div className="text-xl font-medium tracking-tighter">Re:meet</div>
+        <button className="p-2 hover:bg-white/20 rounded-full transition-colors"><Menu size={22} /></button>
+      </nav>
+
+      {/* ─── 3. 메인 타이틀 ─── */}
+      <section className="fixed inset-0 flex items-center justify-center z-40 pointer-events-none">
+        <motion.div style={{ opacity: heroOpacity, y: heroY }} className="text-center">
+          <span className="text-sky-600 font-bold tracking-[0.5em] text-[12px] mb-2 block uppercase">NO Limit,</span>
+          <h1 className="text-[8vw] md:text-[5vw] font-extralight tracking-tighter leading-none mb-8 text-slate-900">Re:meet</h1>
+          <p className="text-slate-500 text-sm tracking-wide font-medium">어디에 있든지 함께, ai 포토부스</p>
+        </motion.div>
+      </section>
+
+      {/* ─── 4. 설명 카드 ─── */}
+      <div className="relative z-30 pt-[85vh] px-6 pb-40">
+        <motion.div 
+          style={{ 
+            filter: useTransform(contentBlur, (v) => `blur(${v}px)`),
+            opacity: contentOpacity,
+          }}
+          className="max-w-4xl mx-auto bg-white/40 backdrop-blur-3xl border border-white/80 p-16 md:p-24 rounded-[4rem] shadow-2xl shadow-sky-300/10"
+        >
+          <span className="text-sky-500 text-[10px] font-bold tracking-[0.3em] uppercase mb-8 block">Vivid Atmosphere</span>
+          <h2 className="text-4xl md:text-5xl font-extralight mb-6 text-slate-900 leading-tight">
+            귤쌓기 일등해야징 <br /><strong>설명쓸거임</strong>
+          </h2>
+          <p className="text-slate-600 font-normal leading-relaxed text-lg max-w-2xl mb-12">
+            귤을 잘 쌓으려면 어떻게 해야할까요? <br />
+            귤먹고싶다잉
+          </p>
+          
+          <div className="relative h-48 rounded-3xl bg-gradient-to-tr from-sky-400/20 to-white/50 flex items-center justify-center border border-white/60 overflow-hidden">
+             <span className="text-sky-400 text-[9px] tracking-[1.5em] uppercase font-bold pl-[1.5em]">Deep Sky Fluid</span>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* ─── 5. 하단 액션 버튼 (글래스모피즘 + 그림자 애니메이션 강화) ─── */}
+      <div className="fixed bottom-12 left-0 w-full flex justify-center z-50 px-6">
+        <motion.button
+          onClick={() => navigate('/pre-photo/select-ai')}
+          whileHover={{ 
+            scale: 1.05, 
+            y: -8, // 버튼이 위로 뜨면서 그림자와 멀어지는 효과
+            backgroundColor: "rgba(255, 255, 255, 0.25)", 
+            borderColor: "rgba(255, 255, 255, 0.9)",
+            boxShadow: "0 40px 70px -20px rgba(15, 23, 42, 0.3)" // 더 멀리 퍼지는 그림자
+          }}
+          whileTap={{ scale: 0.98 }}
+          transition={{ type: "tween", duration: 0.15 }}
+          className="
+            flex items-center gap-4 
+            bg-white/15 
+            backdrop-blur-[40px] 
+            backdrop-saturate-[1.3]
+            
+            border border-white/40
+            border-t-white/70 
+            
+            px-10 py-4 
+            rounded-full 
+            shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)]
+            group
+          "
+          style={{
+            boxShadow: "0 10px 48px -20px rgba(15, 23, 42, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.5)"
+          }}
+        >
+          <Camera 
+            size={22} 
+            className="text-slate-900/40 group-hover:text-sky-600 transition-colors duration-200" 
+          />
+          
+          <span className="text-sm font-bold tracking-[0.2em] text-slate-900/70 uppercase">
+            사진 찍으러 가기
+          </span>
+        </motion.button>
+      </div>
+
+      <footer className="relative z-30 py-20 text-center text-[9px] tracking-[0.4em] uppercase text-slate-300">
+        © 2026 re:meet studio
+      </footer>
+    </div>
+  );
+};
+
+export default App;
