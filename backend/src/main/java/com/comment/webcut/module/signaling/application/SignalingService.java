@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.comment.webcut.module.room.application.RoomService;
+import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
@@ -81,5 +82,18 @@ public class SignalingService {
 
 	public int getRoomParticipantCount(String roomCode) {
 		return roomSessionManager.getRoomParticipantCount(roomCode);
+	}
+
+	public void forwardGenericEvent(GenericEventRequest request) {
+		SocketIOClient targetClient = roomSessionManager.getClient(request.getRoomCode(), request.getTargetId());
+
+		if (targetClient != null) {
+			targetClient.sendEvent(request.getEventType(), request);
+			log.info("Generic event forwarded: eventType={}, roomCode={}, sender={}, target={}",
+				request.getEventType(), request.getRoomCode(), request.getSenderId(), request.getTargetId());
+		} else {
+			log.warn("Generic event failed - target not found: eventType={}, roomCode={}, target={}",
+				request.getEventType(), request.getRoomCode(), request.getTargetId());
+		}
 	}
 }

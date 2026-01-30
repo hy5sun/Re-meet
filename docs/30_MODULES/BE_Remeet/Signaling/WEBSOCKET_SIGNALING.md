@@ -73,6 +73,9 @@ socket.on("disconnect", (reason) => {
 | `offer` | `offer` (대상에게 전달) | WebRTC offer |
 | `answer` | `answer` (대상에게 전달) | WebRTC answer |
 | `ice-candidate` | `ice-candidate` (대상에게 전달) | ICE candidate |
+| `send-to` | `eventType` 값으로 전달 (1:1) | 범용 이벤트 - 특정 유저에게 전달 |
+| `send-all` | `eventType` 값으로 전달 (브로드캐스트) | 범용 이벤트 - 방 전체 (본인 포함) |
+| `send-others` | `eventType` 값으로 전달 (브로드캐스트) | 범용 이벤트 - 방 전체 (본인 제외) |
 
 ---
 
@@ -547,6 +550,111 @@ socket.emit("z-index", {
 socket.on("z-index-updated", (data) => {
   console.log(`${data.userId}가 레이어 순서를 변경했습니다.`);
   // data.layers로 UI 업데이트
+});
+```
+
+---
+
+## **범용 이벤트 (Generic Events)**
+
+프론트엔드가 자유롭게 `eventType`을 정의하여 사용할 수 있는 범용 이벤트입니다. 서버는 상태를 저장하지 않고 그대로 릴레이합니다. 새로운 실시간 기능 추가 시 백엔드 코드 수정 없이 프론트에서 `eventType`과 `payload`만 정의하면 됩니다.
+
+### **공통 Payload**
+
+```tsx
+interface GenericEventRequest {
+  roomCode: string;      // 방 코드 (6자리)
+  senderId: string;      // 발신자 UUID
+  targetId: string;      // 수신자 UUID (send-to에서만 필수)
+  eventType: string;     // 수신자에게 전달될 이벤트명 (프론트가 자유롭게 정의)
+  payload: any;          // 임의 데이터
+}
+```
+
+| 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `roomCode` | String | O | 방 코드 (6자리) |
+| `senderId` | String | O | 발신자 UUID |
+| `targetId` | String | `send-to`에서만 필수 | 수신자 UUID |
+| `eventType` | String | O | 수신자에게 전달될 Socket.IO 이벤트명 |
+| `payload` | Object | O | 임의 데이터 |
+
+---
+
+### **8. send-to**
+
+특정 유저 1명에게 이벤트를 전달합니다. offer/answer/ice-candidate와 동일한 1:1 전달 패턴입니다.
+
+**Direction**: Client → Server → Client (1:1)
+
+**예시**:
+
+```jsx
+// 발신
+socket.emit("send-to", {
+  roomCode: "615308",
+  senderId: myUserId,
+  targetId: "a8b12e3f-aaaa-bbbb-cccc-123456789012",
+  eventType: "filter-changed",
+  payload: { filter: "sepia", intensity: 0.8 }
+});
+
+// 수신 - eventType 값이 이벤트명으로 사용됨
+socket.on("filter-changed", (data) => {
+  console.log(data.senderId, data.payload.filter);
+});
+```
+
+---
+
+### **9. send-all**
+
+같은 방의 모든 참가자에게 이벤트를 브로드캐스트합니다. (본인 포함)
+
+**Direction**: Client → Server → Client (Broadcast, 본인 포함)
+
+**예시**:
+
+```jsx
+// 발신
+socket.emit("send-all", {
+  roomCode: "615308",
+  senderId: myUserId,
+  eventType: "timer-sync",
+  payload: { remaining: 30 }
+});
+
+// 수신 - 본인 포함 모든 참가자가 받음
+socket.on("timer-sync", (data) => {
+  console.log(data.senderId, data.payload.remaining);
+});
+```
+
+---
+
+### **10. send-others**
+
+같은 방의 다른 참가자에게 이벤트를 브로드캐스트합니다. (본인 제외)
+
+**Direction**: Client → Server → Client (Broadcast, 본인 제외)
+
+**예시**:
+
+```jsx
+// 발신
+socket.emit("send-others", {
+  roomCode: "615308",
+  senderId: myUserId,
+  eventType: "test-event",
+  payload: {
+    "something": "val",
+    "else": [1, 2, 3, 4]
+  }
+});
+
+// 수신 - 발신자를 제외한 같은 방 참가자만 받음
+socket.on("test-event", (data) => {
+  console.log(data.senderId, data.payload);
 });
 ```
 
