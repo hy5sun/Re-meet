@@ -1,5 +1,5 @@
-# 1. Python 3.10 기반 이미지 사용
-FROM python:3.10-slim
+# 1. Python 3.11 기반 이미지 사용
+FROM python:3.11-slim
 
 # 2. 시스템 패키지 설치 (FFmpeg 및 OpenCV 실행 환경 필수)
 RUN apt-get update && apt-get install -y \
