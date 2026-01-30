@@ -1,4 +1,4 @@
-package com.comment.webcut.module.member.application;
+package com.comment.webcut.module.auth.application;
 
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;

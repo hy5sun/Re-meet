@@ -1,11 +1,9 @@
-package com.comment.webcut.module.member.application;
+package com.comment.webcut.module.auth.application;
 
 import static com.comment.webcut.common.exception.value.ErrorCode.*;
 
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.core.Authentication;
@@ -13,12 +11,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.comment.webcut.common.auth.util.JwtTokenProvider;
 import com.comment.webcut.common.exception.BusinessException;
-import com.comment.webcut.common.util.JwtTokenProvider;
+import com.comment.webcut.module.auth.dto.request.JoinRequest;
+import com.comment.webcut.module.auth.dto.request.LoginRequest;
+import com.comment.webcut.module.auth.dto.response.LoginResponse;
+import com.comment.webcut.module.auth.dto.response.TokenResponse;
 import com.comment.webcut.module.member.domain.Member;
-import com.comment.webcut.module.member.dto.request.JoinRequest;
-import com.comment.webcut.module.member.dto.request.LoginRequest;
-import com.comment.webcut.module.member.dto.response.TokenResponse;
 import com.comment.webcut.module.member.infrastructure.MemberRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -33,7 +32,6 @@ public class AuthService {
 	private final MemberRepository memberRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenProvider jwtTokenProvider;
-	private final RedisTemplate<String, Object> redisTemplate;
 	private final AuthenticationManagerBuilder authenticationManagerBuilder;
 
 	@Transactional
@@ -52,48 +50,38 @@ public class AuthService {
 	}
 
 	@Transactional
-	public TokenResponse login(LoginRequest request) {
+	public LoginResponse login(LoginRequest request) {
 		UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(
 			request.email(), request.password());
+
 		Authentication authentication = authenticationManagerBuilder.getObject().authenticate(authenticationToken);
 
-		String accessToken = jwtTokenProvider.createToken(authentication);
+		// authentication.getName()은 memberId (CustomUserDetailsService에서 설정)
+		UUID memberId = UUID.fromString(authentication.getName());
+		Member member = memberRepository.findById(memberId)
+			.orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
+
+		String accessToken = jwtTokenProvider.createAccessToken(authentication);
 		String refreshToken = jwtTokenProvider.createRefreshToken(authentication);
 
-		redisTemplate.opsForValue().set(
-			"RT:" + authentication.getName(),
-			refreshToken,
-			7, TimeUnit.DAYS);
-
-		return new TokenResponse(accessToken, refreshToken, "Bearer");
+		return LoginResponse.of(member, accessToken, refreshToken);
 	}
 
-	// 🔄 메서드명 변경: reissue -> refresh
 	@Transactional
 	public TokenResponse refresh(String refreshToken) {
-		if (!jwtTokenProvider.validateToken(refreshToken)) {
-			throw new BusinessException(INVALID_TOKEN);
-		}
+		// RefreshToken 검증 및 memberId 추출 (Redis 검증 포함)
+		UUID memberId = jwtTokenProvider.getMemberIdFromRefreshToken(refreshToken);
 
-		Authentication authentication = jwtTokenProvider.getAuthentication(refreshToken);
-		String memberKey = "RT:" + authentication.getName();
+		// 새 토큰 발급 (기본 권한: ROLE_USER)
+		String newAccessToken = jwtTokenProvider.createAccessToken(memberId, "ROLE_USER");
+		String newRefreshToken = jwtTokenProvider.createRefreshToken(memberId, "ROLE_USER");
 
-		String savedRefreshToken = (String)redisTemplate.opsForValue().get(memberKey);
-		if (savedRefreshToken == null || !savedRefreshToken.equals(refreshToken)) {
-			throw new BusinessException(TOKEN_MISMATCH);
-		}
-
-		String newAccessToken = jwtTokenProvider.createToken(authentication);
-		String newRefreshToken = jwtTokenProvider.createRefreshToken(authentication);
-
-		redisTemplate.opsForValue().set(memberKey, newRefreshToken, 7, TimeUnit.DAYS);
-
-		return new TokenResponse(newAccessToken, newRefreshToken, "Bearer");
+		return new TokenResponse(newAccessToken, newRefreshToken);
 	}
 
 	@Transactional
-	public void logoutById(UUID memberId) {
-		redisTemplate.delete("RT:" + memberId);
+	public void logout(UUID memberId) {
+		jwtTokenProvider.deleteRefreshToken(memberId);
 	}
 
 	@Transactional
@@ -102,6 +90,6 @@ public class AuthService {
 			.orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
 
 		member.withdraw();
-		redisTemplate.delete("RT:" + memberId);
+		jwtTokenProvider.deleteRefreshToken(memberId);
 	}
 }
