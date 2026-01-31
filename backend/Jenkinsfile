@@ -23,23 +23,41 @@ pipeline {
             }
         }
 
-        // 2 도커 이미지 만들기
+        // 2 테스트 실행 (Jenkins에서 테스트)
+        stage('Test') {
+            steps {
+                dir('backend') {
+                    script {
+                        withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
+                            sh """
+                            cp \$SECRET_ENV .env
+                            chmod +x gradlew
+                            export \$(cat .env | grep -v '^#' | xargs)
+                            ./gradlew clean test
+                            """
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3 도커 이미지 만들기
         stage('Docker Build') {
             steps {
-                dir('backend') { // backend 폴더 안에서 실행
+                dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
                             sh "cp \$SECRET_ENV .env"
                         }
                         
-                        // 도커가 테스트와 빌드를 수행
+                        // 도커 빌드 (테스트는 이미 했으므로 스킵)
                         sh "docker build -t webcut-backend:latest ."
                     }
                 }
             }
         }
 
-        // 3 기존 컨테이너 끄고 새 컨테이너 켜기
+        // 4 기존 컨테이너 끄고 새 컨테이너 켜기
         stage('Deploy') {
             steps {
                 script {
