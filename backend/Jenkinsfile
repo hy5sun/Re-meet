@@ -29,19 +29,18 @@ pipeline {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh """
-                            # .env 파일 생성 (권한 문제 해결)
-                            cat \$SECRET_ENV > .env
-                            
+                            sh '''
                             # gradlew 실행 권한 부여
                             chmod +x gradlew
                             
-                            # .env 파일의 환경변수를 export
-                            export \$(cat .env | grep -v '^#' | xargs)
+                            # .env 파일의 환경변수를 직접 읽어서 export
+                            set -a
+                            . $SECRET_ENV
+                            set +a
                             
                             # 테스트 실행
                             ./gradlew clean test
-                            """
+                            '''
                         }
                     }
                 }
@@ -54,7 +53,7 @@ pipeline {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh "cat \$SECRET_ENV > .env"
+                            sh 'cat $SECRET_ENV > .env'
                         }
                         
                         // 도커 빌드 (테스트는 이미 했으므로 스킵)
