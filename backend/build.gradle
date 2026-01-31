@@ -81,6 +81,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	environment System.getenv()
 }
 
 // Define the directory for generated QueryDSL QClasses
