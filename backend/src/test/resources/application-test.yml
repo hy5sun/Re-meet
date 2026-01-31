@@ -7,11 +7,12 @@ spring:
       storage:
         enabled: false
 
+  # Database 설정 (환경변수 있으면 사용, 없으면 H2)
   datasource:
-    driver-class-name: org.h2.Driver
-    url: jdbc:h2:mem:testdb;MODE=MySQL
-    username: sa
-    password:
+    driver-class-name: ${DB_DRIVER:org.h2.Driver}
+    url: ${DB_URL:jdbc:h2:mem:testdb;MODE=MySQL}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
 
   jpa:
     hibernate:
@@ -21,14 +22,26 @@ spring:
         format_sql: false
         show_sql: false
 
+  # Redis 설정 추가 (환경변수 있으면 사용, 없으면 기본값)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+# JWT 설정 (환경변수 지원 추가)
 jwt:
+  access:
+    secret: ${JWT_ACCESS_SECRET:test-secret-key-for-jwt-token-must-be-at-least-256-bits-long}
+    expiration: ${JWT_ACCESS_EXPIRATION:3600000}
+  refresh:
+    secret: ${JWT_REFRESH_SECRET:test-secret-key-for-jwt-token-must-be-at-least-256-bits-long}
+    expiration: ${JWT_REFRESH_EXPIRATION:3600000}
   cookie:
     refresh:
       name: test-refresh-token
       max-age: 3600
-
-  secret: test-secret-key-for-jwt-token-must-be-at-least-256-bits-long
-  expiration: 3600000
+    secure: false
+    same-site: Strict
 
 app:
   cors:
