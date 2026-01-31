@@ -15,6 +15,8 @@ spring:
     password: ${DB_PASSWORD:}
 
   jpa:
+    database: ${DB_TYPE:h2}
+    database-platform: ${DB_DIALECT:org.hibernate.dialect.H2Dialect}
     hibernate:
       ddl-auto: create-drop
     properties:
