@@ -54,7 +54,7 @@ pipeline {
                             export SPRING_DATA_REDIS_HOST=localhost
                             export SPRING_DATA_REDIS_PORT=6379
                             export SPRING_DATA_REDIS_PASSWORD=""
-                            export SOCKETIO_ENABLED=true
+                            export SOCKETIO_ENABLED=false
                             export SOCKETIO_HOST=localhost
                             export SOCKETIO_PORT=19092
                             
