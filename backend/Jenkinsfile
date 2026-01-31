@@ -59,6 +59,7 @@ pipeline {
                         -e SOCKETIO_HOST=0.0.0.0 \
                         webcut-backend:latest
                         """
+                    }
                 }
             }
         }
