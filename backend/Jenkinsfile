@@ -29,16 +29,10 @@ pipeline {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
+                            // 환경변수를 직접 주입해서 테스트 실행
                             sh '''
-                            # gradlew 실행 권한 부여
                             chmod +x gradlew
-                            
-                            # .env 파일의 환경변수를 직접 읽어서 export
-                            set -a
-                            . $SECRET_ENV
-                            set +a
-                            
-                            # 테스트 실행
+                            export $(grep -v '^#' $SECRET_ENV | xargs)
                             ./gradlew clean test
                             '''
                         }
