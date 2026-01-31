@@ -49,10 +49,21 @@ pipeline {
                             export SPRING_DATASOURCE_USERNAME="sa"
                             export SPRING_DATASOURCE_PASSWORD=""
                             
+                            # 테스트 컨텍스트 로딩에 필요한 빈 생성용 설정
+                            export SPRING_SESSION_STORE_TYPE=redis
+                            export SPRING_DATA_REDIS_HOST=localhost
+                            export SPRING_DATA_REDIS_PORT=6379
+                            export SPRING_DATA_REDIS_PASSWORD=""
+                            export SOCKETIO_ENABLED=true
+                            export SOCKETIO_HOST=localhost
+                            export SOCKETIO_PORT=19092
+                            
                             # 확인: 환경변수가 들어갔는지 출력
                             echo "=== 환경변수 확인 ==="
                             echo "SPRING_PROFILES_ACTIVE: $SPRING_PROFILES_ACTIVE"
                             echo "SPRING_DATASOURCE_URL: $SPRING_DATASOURCE_URL"
+                            echo "SPRING_SESSION_STORE_TYPE: $SPRING_SESSION_STORE_TYPE"
+                            echo "SOCKETIO_ENABLED: $SOCKETIO_ENABLED"
                             echo "===================="
                             
                             ./gradlew clean test -Dspring.profiles.active=test
