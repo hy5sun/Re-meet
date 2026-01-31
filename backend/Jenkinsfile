@@ -35,8 +35,12 @@ pipeline {
             steps {
                 dir('backend') { // backend 폴더 안에서 실행
                     script {
-                        // 중요: 테스트 에러로 인한 빌드 중단을 막기 위해 -x test를 추가합니다.
-                        sh "chmod +x gradlew && ./gradlew clean build -x test"
+                        // 빌드 컨텍스트로 환경 변수 파일 복사
+                        sh "cp ${ENV_FILE_PATH} .env"
+                        
+                        //.env가 복사되었으므로 -x test 제거
+                        sh "chmod +x gradlew && ./gradlew clean build"
+                        
                         // 기존 이미지를 지우고 새로 만들어 충돌 방지
                         sh "docker build -t webcut-backend:latest ."
                     }
