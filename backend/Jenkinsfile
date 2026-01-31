@@ -23,16 +23,23 @@ pipeline {
             }
         }
 
-        // 2 테스트 실행 (Jenkins에서 테스트)
+        // 2 테스트 실행 (Jenkins에서 직접)
         stage('Test') {
             steps {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
                             sh """
-                            cp \$SECRET_ENV .env
+                            # .env 파일 생성 (권한 문제 해결)
+                            cat \$SECRET_ENV > .env
+                            
+                            # gradlew 실행 권한 부여
                             chmod +x gradlew
+                            
+                            # .env 파일의 환경변수를 export
                             export \$(cat .env | grep -v '^#' | xargs)
+                            
+                            # 테스트 실행
                             ./gradlew clean test
                             """
                         }
@@ -47,7 +54,7 @@ pipeline {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh "cp \$SECRET_ENV .env"
+                            sh "cat \$SECRET_ENV > .env"
                         }
                         
                         // 도커 빌드 (테스트는 이미 했으므로 스킵)
