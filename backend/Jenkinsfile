@@ -34,15 +34,22 @@ pipeline {
                             
                             # .env 파일을 한 줄씩 읽어서 export
                             while IFS= read -r line || [ -n "$line" ]; do
-                                # 주석과 빈 줄 무시 (POSIX 호환)
-                                case "$line" in
-                                    \\#*) continue ;;
-                                    "") continue ;;
-                                    *) export "$line" ;;
-                                esac
+                                line=$(echo "$line" | xargs)
+                                if [ -z "$line" ] || [ "${line:0:1}" = "#" ]; then
+                                    continue
+                                fi
+                                export "$line"
                             done < "$SECRET_ENV"
-
+                            
                             export SPRING_PROFILES_ACTIVE=stag
+                            
+                            # 확인: 환경변수가 들어갔는지 출력
+                            echo "=== 환경변수 확인 ==="
+                            echo "DB_URL: $DB_URL"
+                            echo "DB_USERNAME: $DB_USERNAME"
+                            echo "REDIS_HOST: $REDIS_HOST"
+                            echo "SPRING_PROFILES_ACTIVE: $SPRING_PROFILES_ACTIVE"
+                            echo "===================="
                             
                             ./gradlew clean test
                             '''
