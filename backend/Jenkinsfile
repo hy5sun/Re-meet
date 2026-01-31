@@ -41,7 +41,7 @@ pipeline {
                                 export "$line"
                             done < "$SECRET_ENV"
                             
-                            export SPRING_PROFILES_ACTIVE=stag
+                            export SPRING_PROFILES_ACTIVE=test
                             
                             # 확인: 환경변수가 들어갔는지 출력
                             echo "=== 환경변수 확인 ==="
@@ -51,7 +51,7 @@ pipeline {
                             echo "SPRING_PROFILES_ACTIVE: $SPRING_PROFILES_ACTIVE"
                             echo "===================="
                             
-                            ./gradlew clean test
+                            ./gradlew clean test -Dspring.profiles.active=test
                             '''
                         }
                     }
