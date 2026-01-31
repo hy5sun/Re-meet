@@ -1,17 +1,22 @@
 pipeline {
+    
     agent any 
+
+    //jenkins 환경의 java (jenkins 콘솔-tool에서 확인가능)
+    tools {
+        jdk 'jdk17'
+    }
+
     // 트리거 기간 설정 
     triggers {
         pollSCM('* * * * *') 
     }
 
     environment {
-        // 보안상 민감하지 않은 공통 설정만 남깁니다.
         MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/es1mqzdarfb6mm5w44yhg4jtxe"
         JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/BE/"
         // 서버 내 env 파일 경로
         ENV_FILE_PATH = "/home/ubuntu/.BE_env"
-        
         // 배포 환경 설정
         SPRING_PROFILES_ACTIVE = "stag"
         APP_CORS_ALLOWED_ORIGINS = "https://i14a706.p.ssafy.io"
