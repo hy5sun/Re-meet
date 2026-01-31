@@ -41,6 +41,8 @@ pipeline {
                                     *) export "$line" ;;
                                 esac
                             done < "$SECRET_ENV"
+
+                            export SPRING_PROFILES_ACTIVE=stag
                             
                             ./gradlew clean test
                             '''
