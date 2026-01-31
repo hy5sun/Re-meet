@@ -2,11 +2,6 @@ pipeline {
     
     agent any 
 
-    //jenkins 환경의 java (jenkins 콘솔-tool에서 확인가능)
-    tools {
-        jdk 'jdk17'
-    }
-
     // 트리거 기간 설정 
     triggers {
         pollSCM('* * * * *') 
@@ -35,11 +30,8 @@ pipeline {
             steps {
                 dir('backend') { // backend 폴더 안에서 실행
                     script {
-                        // 빌드 컨텍스트로 환경 변수 파일 복사
+                        // 빌드 컨텍스트로 환경 변수 파일 복사 (테스트 통과를 위해 반드시 필요)
                         sh "cp ${ENV_FILE_PATH} .env"
-                        
-                        //.env가 복사되었으므로 -x test 제거
-                        sh "chmod +x gradlew && ./gradlew clean build"
                         
                         // 기존 이미지를 지우고 새로 만들어 충돌 방지
                         sh "docker build -t webcut-backend:latest ."
@@ -72,8 +64,7 @@ pipeline {
         }
     }
     
- 
- post {
+    post {
         success {
             script {
                 echo "🔥 BE 업데이트 성공"
@@ -102,5 +93,4 @@ pipeline {
             }
         }
     }
-
 }
