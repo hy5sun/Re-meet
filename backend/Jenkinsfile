@@ -29,15 +29,17 @@ pipeline {
                 dir('backend') {
                     script {
                         withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh '''
+                            sh '''#!/bin/bash
                             chmod +x gradlew
                             
                             # .env 파일을 한 줄씩 읽어서 export
-                            while IFS= read -r line; do
-                                # 주석과 빈 줄 무시
-                                if [[ ! "$line" =~ ^# && -n "$line" ]]; then
-                                    export "$line"
-                                fi
+                            while IFS= read -r line || [ -n "$line" ]; do
+                                # 주석과 빈 줄 무시 (POSIX 호환)
+                                case "$line" in
+                                    \\#*) continue ;;
+                                    "") continue ;;
+                                    *) export "$line" ;;
+                                esac
                             done < "$SECRET_ENV"
                             
                             ./gradlew clean test
