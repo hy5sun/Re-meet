@@ -77,6 +77,14 @@ public class GcpFileStorageService implements FileStorageService {
 		}
 	}
 
+	@Override
+	public String getFullUrl(String relativePath) {
+		if (relativePath == null || relativePath.isBlank()) {
+			return null;
+		}
+		return toPublicUrl(relativePath);
+	}
+
 	private String createPath(String directory, String filename) {
 		String normalizedDirectory = directory == null ? "" : directory.trim();
 		while (normalizedDirectory.startsWith("/")) {

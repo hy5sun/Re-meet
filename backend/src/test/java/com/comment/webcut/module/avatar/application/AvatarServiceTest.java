@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import java.util.List;
@@ -26,6 +28,8 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.exception.value.ErrorCode;
+import com.comment.webcut.common.storage.application.FileStorageService;
+import com.comment.webcut.common.storage.application.FileValidationService;
 import com.comment.webcut.module.avatar.domain.Avatar;
 import com.comment.webcut.module.avatar.dto.request.AvatarRequest;
 import com.comment.webcut.module.avatar.dto.request.CreateAvatarRequest;
@@ -44,6 +48,12 @@ class AvatarServiceTest {
 	@Mock
 	private SurveyService surveyService;
 
+	@Mock
+	private FileStorageService fileStorageService;
+
+	@Mock
+	private FileValidationService fileValidationService;
+
 	@InjectMocks
 	private AvatarService avatarService;
 
@@ -58,8 +68,8 @@ class AvatarServiceTest {
 		avatar = Avatar.builder()
 			.id(avatarId)
 			.memberId(memberId)
-			.imagePath("https://example.com/image.png")
-			.voicePath("https://example.com/voice.mp4")
+			.imagePath("avatars/images/test.jpg")
+			.voicePath("avatars/voices/test.mp3")
 			.name("테스트 아바타")
 			.description("테스트 설명")
 			.avatarRole("친구")
@@ -81,6 +91,10 @@ class AvatarServiceTest {
 				"테스트 아바타", "테스트 설명", "친구", "사용자", false);
 			CreateAvatarRequest request = new CreateAvatarRequest(avatarRequest, List.of());
 
+			given(fileStorageService.store(eq(image), anyString())).willReturn("avatars/images/test.jpg");
+			given(fileStorageService.store(eq(voice), anyString())).willReturn("avatars/voices/test.mp3");
+			given(fileStorageService.getFullUrl("avatars/images/test.jpg"))
+				.willReturn("https://example.com/avatars/images/test.jpg");
 			given(avatarRepository.save(any(Avatar.class))).willReturn(avatar);
 
 			// when
@@ -89,8 +103,78 @@ class AvatarServiceTest {
 			// then
 			assertThat(result).isNotNull();
 			assertThat(result.name()).isEqualTo("테스트 아바타");
+			verify(fileValidationService).validate(image);
+			verify(fileValidationService).validate(voice);
+			verify(fileStorageService).store(eq(image), eq("avatars/images"));
+			verify(fileStorageService).store(eq(voice), eq("avatars/voices"));
 			verify(avatarRepository).save(any(Avatar.class));
 			verify(surveyService).saveSurveyAnswer(any(UUID.class), any(UUID.class), anyList());
+		}
+
+		@Test
+		void 음성_파일_없이_아바타를_생성한다() {
+			// given
+			MockMultipartFile image = new MockMultipartFile(
+				"image", "test.jpg", "image/jpeg", new byte[] {1, 2, 3});
+			AvatarRequest avatarRequest = new AvatarRequest(
+				"테스트 아바타", "테스트 설명", "친구", "사용자", false);
+			CreateAvatarRequest request = new CreateAvatarRequest(avatarRequest, List.of());
+
+			Avatar avatarWithoutVoice = Avatar.builder()
+				.id(avatarId)
+				.memberId(memberId)
+				.imagePath("avatars/images/test.jpg")
+				.voicePath(null)
+				.name("테스트 아바타")
+				.description("테스트 설명")
+				.avatarRole("친구")
+				.memberRole("사용자")
+				.build();
+
+			given(fileStorageService.store(eq(image), anyString())).willReturn("avatars/images/test.jpg");
+			given(fileStorageService.getFullUrl("avatars/images/test.jpg"))
+				.willReturn("https://example.com/avatars/images/test.jpg");
+			given(avatarRepository.save(any(Avatar.class))).willReturn(avatarWithoutVoice);
+
+			// when
+			AvatarDto result = avatarService.createAvatar(memberId, image, null, request);
+
+			// then
+			assertThat(result).isNotNull();
+			verify(fileValidationService).validate(image);
+			verify(fileValidationService, never()).validate(null);
+			verify(fileStorageService).store(eq(image), eq("avatars/images"));
+			verify(fileStorageService, never()).store(eq(null), anyString());
+		}
+
+		@Test
+		void 이미지_파일이_null이면_예외가_발생한다() {
+			// given
+			AvatarRequest avatarRequest = new AvatarRequest(
+				"테스트 아바타", "테스트 설명", "친구", "사용자", false);
+			CreateAvatarRequest request = new CreateAvatarRequest(avatarRequest, List.of());
+
+			// when & then
+			assertThatThrownBy(() -> avatarService.createAvatar(memberId, null, null, request))
+				.isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException)e).getErrorCode())
+				.isEqualTo(ErrorCode.FILE_EMPTY);
+		}
+
+		@Test
+		void 이미지_파일이_비어있으면_예외가_발생한다() {
+			// given
+			MockMultipartFile emptyImage = new MockMultipartFile(
+				"image", "test.jpg", "image/jpeg", new byte[] {});
+			AvatarRequest avatarRequest = new AvatarRequest(
+				"테스트 아바타", "테스트 설명", "친구", "사용자", false);
+			CreateAvatarRequest request = new CreateAvatarRequest(avatarRequest, List.of());
+
+			// when & then
+			assertThatThrownBy(() -> avatarService.createAvatar(memberId, emptyImage, null, request))
+				.isInstanceOf(BusinessException.class)
+				.extracting(e -> ((BusinessException)e).getErrorCode())
+				.isEqualTo(ErrorCode.FILE_EMPTY);
 		}
 	}
 
@@ -103,6 +187,8 @@ class AvatarServiceTest {
 			Page<Avatar> avatarPage = new PageImpl<>(List.of(avatar), PageRequest.of(0, 5), 1);
 			given(avatarRepository.findAllByMemberId(eq(memberId), any(PageRequest.class)))
 				.willReturn(avatarPage);
+			given(fileStorageService.getFullUrl("avatars/images/test.jpg"))
+				.willReturn("https://example.com/avatars/images/test.jpg");
 
 			// when
 			AvatarListResponse result = avatarService.getAllAvatars(memberId, 1, 5);
@@ -111,6 +197,7 @@ class AvatarServiceTest {
 			assertThat(result.avatars()).hasSize(1);
 			assertThat(result.page()).isEqualTo(1);
 			assertThat(result.total()).isEqualTo(1);
+			verify(fileStorageService).getFullUrl("avatars/images/test.jpg");
 		}
 
 		@Test
@@ -137,6 +224,10 @@ class AvatarServiceTest {
 			given(avatarRepository.findById(avatarId)).willReturn(Optional.of(avatar));
 			given(surveyService.getSurveyAnswer(memberId, avatarId))
 				.willReturn(List.of(new QuestionAndAnswerDto(1, "질문1", "답변1")));
+			given(fileStorageService.getFullUrl("avatars/images/test.jpg"))
+				.willReturn("https://example.com/avatars/images/test.jpg");
+			given(fileStorageService.getFullUrl("avatars/voices/test.mp3"))
+				.willReturn("https://example.com/avatars/voices/test.mp3");
 
 			// when
 			AvatarDetailResponse result = avatarService.getAvatarById(memberId, avatarId);
@@ -144,6 +235,8 @@ class AvatarServiceTest {
 			// then
 			assertThat(result.name()).isEqualTo("테스트 아바타");
 			assertThat(result.answers()).hasSize(1);
+			verify(fileStorageService).getFullUrl("avatars/images/test.jpg");
+			verify(fileStorageService).getFullUrl("avatars/voices/test.mp3");
 		}
 
 		@Test
@@ -185,7 +278,33 @@ class AvatarServiceTest {
 
 			// then
 			verify(surveyService).deleteSurveyAnswer(memberId, avatarId);
+			verify(fileStorageService).delete("avatars/images/test.jpg");
+			verify(fileStorageService).delete("avatars/voices/test.mp3");
 			verify(avatarRepository).delete(avatar);
+		}
+
+		@Test
+		void 파일_경로가_null이거나_빈_문자열이면_파일_삭제를_건너뛴다() {
+			// given
+			Avatar avatarWithoutFiles = Avatar.builder()
+				.id(avatarId)
+				.memberId(memberId)
+				.imagePath(null)
+				.voicePath("")
+				.name("테스트 아바타")
+				.description("테스트 설명")
+				.avatarRole("친구")
+				.memberRole("사용자")
+				.build();
+
+			given(avatarRepository.findById(avatarId)).willReturn(Optional.of(avatarWithoutFiles));
+
+			// when
+			avatarService.deleteAvatarById(memberId, avatarId);
+
+			// then
+			verify(fileStorageService, never()).delete(anyString());
+			verify(avatarRepository).delete(avatarWithoutFiles);
 		}
 
 		@Test

@@ -26,14 +26,23 @@ import lombok.extern.slf4j.Slf4j;
 public class LocalFileStorageService implements FileStorageService {
 
 	private final Path rootLocation;
+	private final String baseUrl;
 
 	public LocalFileStorageService(FileStorageProperties properties) {
 		this.rootLocation = Paths.get(properties.uploadDir()).toAbsolutePath().normalize();
+		this.baseUrl = normalizeBaseUrl(properties.baseUrl());
 		try {
 			Files.createDirectories(this.rootLocation);
 		} catch (IOException e) {
 			throw new RuntimeException("업로드 디렉토리를 생성할 수 없습니다.", e);
 		}
+	}
+
+	private String normalizeBaseUrl(String url) {
+		if (url == null || url.isBlank()) {
+			return "";
+		}
+		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
 	}
 
 	@Override
@@ -90,6 +99,15 @@ public class LocalFileStorageService implements FileStorageService {
 		} catch (IOException e) {
 			throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
 		}
+	}
+
+	@Override
+	public String getFullUrl(String relativePath) {
+		if (relativePath == null || relativePath.isBlank()) {
+			return null;
+		}
+		String normalizedPath = relativePath.startsWith("/") ? relativePath.substring(1) : relativePath;
+		return baseUrl + "/" + normalizedPath;
 	}
 
 	private Path createRelativePath(String directory, String filename) {

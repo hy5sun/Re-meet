@@ -40,7 +40,7 @@ public class Avatar extends BaseCreatedTimeEntity {
 	@Column(nullable = false)
 	private String imagePath;
 
-	@Column(nullable = false)
+	@Column(nullable = true)
 	private String voicePath;
 
 	@Column(nullable = false)
