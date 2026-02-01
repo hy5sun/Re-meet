@@ -2,6 +2,10 @@ spring:
   application:
     name: webcut-test
 
+  # [Infra에서 변경했음][BeanDefinitionOverrideException 확인 후 Mock SocketIOServer 빈이 실제 빈을 오버라이드 하도록]테스트용 빈 오버라이드 허용
+  main:
+    allow-bean-definition-overriding: true
+
   cloud:
     gcp:
       storage:
