@@ -1,15 +1,18 @@
 package com.comment.webcut.module.video.domain;
 
-import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import com.comment.webcut.module.video.domain.value.PoseType;
-import com.comment.webcut.module.video.domain.value.VideoStatus;
+import java.util.List;
+import java.util.UUID;
+
 import jakarta.persistence.*;
-import lombok.*;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import java.util.List;
-import java.util.UUID;
+import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
+import com.comment.webcut.module.video.domain.value.PoseType;
+import com.comment.webcut.module.video.domain.value.VideoStatus;
+
+import lombok.*;
 
 @Entity
 @Table(name = "avatar_videos")
