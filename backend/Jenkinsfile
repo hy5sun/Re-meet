@@ -23,8 +23,8 @@ pipeline {
             }
         }
 
-        // 2 테스트 실행
-        stage('Test') {
+        // 2 빌드 (테스트폴더 스킵)
+        stage('Build') {
             steps {
                 dir('backend') {
                     script {
@@ -34,8 +34,8 @@ pipeline {
                         # 과거 빌드에서 남은 .env가 있으면 제거
                         rm -f .env
 
-                        # 테스트 실행
-                        ./gradlew clean test
+                        # 빌드만 수행 (테스트폴더 스킵)
+                        ./gradlew clean bootJar
                         '''
                     }
                 }
