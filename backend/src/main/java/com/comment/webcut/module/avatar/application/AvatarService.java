@@ -2,6 +2,7 @@ package com.comment.webcut.module.avatar.application;
 
 import static com.comment.webcut.common.exception.value.ErrorCode.AVATAR_ACCESS_FORBIDDEN;
 import static com.comment.webcut.common.exception.value.ErrorCode.AVATAR_NOT_FOUND;
+import static com.comment.webcut.common.exception.value.ErrorCode.FILE_EMPTY;
 
 import java.util.List;
 import java.util.UUID;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.comment.webcut.common.exception.BusinessException;
+import com.comment.webcut.common.storage.application.FileStorageService;
+import com.comment.webcut.common.storage.application.FileValidationService;
 import com.comment.webcut.module.avatar.domain.Avatar;
 import com.comment.webcut.module.avatar.dto.request.AvatarRequest;
 import com.comment.webcut.module.avatar.dto.request.CreateAvatarRequest;
@@ -28,21 +31,31 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AvatarService {
 
+	private static final String AVATAR_IMAGE_DIR = "avatars/images";
+	private static final String AVATAR_VOICE_DIR = "avatars/voices";
+
 	private final AvatarRepository avatarRepository;
 	private final SurveyService surveyService;
-
-	private static final String DEFAULT_ORIGINAL_IMAGE_URL = "https://example.com/avatar.png"; // S3 연결 후 삭제 예정
-	private static final String DEFAULT_ORIGINAL_VOICE_URL = "https://example.com/voice.mp4"; // S3 연결 후 삭제 예정
+	private final FileStorageService fileStorageService;
+	private final FileValidationService fileValidationService;
 
 	@Transactional
 	public AvatarDto createAvatar(UUID memberId, MultipartFile image, MultipartFile voice,
 		CreateAvatarRequest request) {
 
-		Avatar avatar = saveAvatar(memberId, DEFAULT_ORIGINAL_IMAGE_URL, DEFAULT_ORIGINAL_VOICE_URL,
-			request.avatarInfo());
+		if (image == null || image.isEmpty()) {
+			throw new BusinessException(FILE_EMPTY);
+		}
+		fileValidationService.validate(image);
+
+		if (voice != null && !voice.isEmpty()) {
+			fileValidationService.validate(voice);
+		}
+
+		Avatar avatar = saveAvatar(memberId, image, voice, request.avatarInfo());
 		surveyService.saveSurveyAnswer(memberId, avatar.getId(), request.answers());
 
-		return AvatarDto.from(avatar, DEFAULT_ORIGINAL_IMAGE_URL);
+		return AvatarDto.from(avatar, fileStorageService.getFullUrl(avatar.getImagePath()));
 	}
 
 	@Transactional(readOnly = true)
@@ -53,7 +66,7 @@ public class AvatarService {
 		Page<Avatar> avatarPage = avatarRepository.findAllByMemberId(memberId, PageRequest.of(safePage - 1, safeSize));
 
 		List<AvatarDto> avatars = avatarPage.getContent().stream()
-			.map(avatar -> AvatarDto.from(avatar, avatar.getImagePath()))
+			.map(avatar -> AvatarDto.from(avatar, fileStorageService.getFullUrl(avatar.getImagePath())))
 			.toList();
 
 		return AvatarListResponse.of(avatars, safePage, safeSize, avatarPage.getTotalElements());
@@ -65,7 +78,9 @@ public class AvatarService {
 
 		List<QuestionAndAnswerDto> questionAndAnswers = surveyService.getSurveyAnswer(memberId, avatarId);
 
-		return AvatarDetailResponse.from(avatar, questionAndAnswers, avatar.getImagePath(), avatar.getVoicePath());
+		return AvatarDetailResponse.from(avatar, questionAndAnswers,
+			fileStorageService.getFullUrl(avatar.getImagePath()),
+			fileStorageService.getFullUrl(avatar.getVoicePath()));
 	}
 
 	@Transactional
@@ -74,10 +89,31 @@ public class AvatarService {
 
 		surveyService.deleteSurveyAnswer(memberId, avatarId);
 
+		deleteAvatarFiles(avatar);
+
 		avatarRepository.delete(avatar);
 	}
 
-	private Avatar saveAvatar(UUID memberId, String imagePath, String voicePath, AvatarRequest request) {
+	private void deleteAvatarFiles(Avatar avatar) {
+		String imagePath = avatar.getImagePath();
+		if (imagePath != null && !imagePath.isBlank()) {
+			fileStorageService.delete(imagePath);
+		}
+
+		String voicePath = avatar.getVoicePath();
+		if (voicePath != null && !voicePath.isBlank()) {
+			fileStorageService.delete(voicePath);
+		}
+	}
+
+	private Avatar saveAvatar(UUID memberId, MultipartFile image, MultipartFile voice, AvatarRequest request) {
+		String imagePath = fileStorageService.store(image, AVATAR_IMAGE_DIR);
+
+		String voicePath = null;
+		if (voice != null && !voice.isEmpty()) {
+			voicePath = fileStorageService.store(voice, AVATAR_VOICE_DIR);
+		}
+
 		Avatar avatar = Avatar.builder()
 			.memberId(memberId)
 			.imagePath(imagePath)

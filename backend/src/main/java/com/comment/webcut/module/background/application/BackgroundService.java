@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.comment.webcut.common.exception.BusinessException;
-import com.comment.webcut.common.storage.FileStorageProperties;
 import com.comment.webcut.common.storage.application.FileStorageService;
 import com.comment.webcut.common.storage.application.FileValidationService;
 import com.comment.webcut.module.background.domain.BackgroundColor;
@@ -40,7 +39,6 @@ public class BackgroundService {
 	private final BackgroundUploadRepository backgroundUploadRepository;
 	private final RoomService roomService;
 	private final FileStorageService fileStorageService;
-	private final FileStorageProperties storageProperties;
 	private final FileValidationService fileValidationService;
 
 	/**
@@ -110,7 +108,7 @@ public class BackgroundService {
 
 		return BackgroundPreviewResponse.of(
 			savedPreview,
-			BackgroundUploadDetail.from(fileKey, storageProperties.baseUrl()));
+			new BackgroundUploadDetail(fileStorageService.getFullUrl(fileKey)));
 	}
 
 	/**
@@ -154,8 +152,8 @@ public class BackgroundService {
 				.orElse(null);
 			case UPLOAD -> backgroundUploadRepository
 				.findByBackgroundPreviewId(preview.getId())
-				.map(u -> (Object)BackgroundUploadDetail.from(
-					u.getImageKey(), storageProperties.baseUrl()))
+				.map(u -> (Object)new BackgroundUploadDetail(
+					fileStorageService.getFullUrl(u.getImageKey())))
 				.orElse(null);
 		};
 

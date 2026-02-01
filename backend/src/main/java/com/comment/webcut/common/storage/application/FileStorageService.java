@@ -30,4 +30,15 @@ public interface FileStorageService {
 	 * @return Resource
 	 */
 	Resource loadAsResource(String relativePath);
+
+	/**
+	 * 저장된 파일 키(상대 경로)를 전체 URL로 변환합니다.
+	 * <p>
+	 * 예: {@code avatars/images/uuid.png} -> {@code http://localhost:8080/api/v1/files/avatars/images/uuid.png}
+	 * </p>
+	 *
+	 * @param relativePath 저장된 파일 키(상대 경로)
+	 * @return 전체 URL (null 또는 빈 문자열인 경우 null 반환)
+	 */
+	String getFullUrl(String relativePath);
 }
