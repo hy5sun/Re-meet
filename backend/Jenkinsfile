@@ -23,52 +23,20 @@ pipeline {
             }
         }
 
-        // 2 테스트 실행 (Jenkins에서 직접)
+        // 2 테스트 실행
         stage('Test') {
             steps {
                 dir('backend') {
                     script {
-                        withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh '''#!/bin/bash
-                            chmod +x gradlew
-                            
-                            # 과거 빌드에서 남은 .env가 있으면 제거 (spring-dotenv 간섭 방지)
-                            rm -f .env
-                            
-                            # 필요한 설정은 로드하되, DB는 테스트용(H2)으로 강제
-                            while IFS= read -r line || [ -n "$line" ]; do
-                                line=$(echo "$line" | xargs)
-                                if [ -z "$line" ] || [ "${line:0:1}" = "#" ]; then
-                                    continue
-                                fi
-                                export "$line"
-                            done < "$SECRET_ENV"
-                            
-                            export SPRING_PROFILES_ACTIVE=test
-                            export SPRING_DATASOURCE_URL="jdbc:h2:mem:testdb;MODE=MySQL"
-                            export SPRING_DATASOURCE_USERNAME="sa"
-                            export SPRING_DATASOURCE_PASSWORD=""
-                            
-                            # 테스트 컨텍스트 로딩에 필요한 빈 생성용 설정
-                            export SPRING_SESSION_STORE_TYPE=redis
-                            export SPRING_DATA_REDIS_HOST=localhost
-                            export SPRING_DATA_REDIS_PORT=6379
-                            export SPRING_DATA_REDIS_PASSWORD=""
-                            export SOCKETIO_ENABLED=false
-                            export SOCKETIO_HOST=localhost
-                            export SOCKETIO_PORT=19092
-                            
-                            # 확인: 환경변수가 들어갔는지 출력
-                            echo "=== 환경변수 확인 ==="
-                            echo "SPRING_PROFILES_ACTIVE: $SPRING_PROFILES_ACTIVE"
-                            echo "SPRING_DATASOURCE_URL: $SPRING_DATASOURCE_URL"
-                            echo "SPRING_SESSION_STORE_TYPE: $SPRING_SESSION_STORE_TYPE"
-                            echo "SOCKETIO_ENABLED: $SOCKETIO_ENABLED"
-                            echo "===================="
-                            
-                            ./gradlew clean test -Dspring.profiles.active=test
-                            '''
-                        }
+                        sh '''#!/bin/bash
+                        chmod +x gradlew
+
+                        # 과거 빌드에서 남은 .env가 있으면 제거
+                        rm -f .env
+
+                        # 테스트 실행
+                        ./gradlew clean test
+                        '''
                     }
                 }
             }
