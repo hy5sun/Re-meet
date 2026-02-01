@@ -123,6 +123,13 @@ public class RoomService {
 				});
 	}
 
+	@Transactional
+	public void updateBackgroundPreview(UUID roomId, UUID backgroundPreviewId) {
+		Room room = roomRepository.findById(roomId)
+			.orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
+		room.updateBackgroundPreview(backgroundPreviewId);
+	}
+
 	private String generateRoomCode() {
 		Random random = new Random();
 		String roomCode;

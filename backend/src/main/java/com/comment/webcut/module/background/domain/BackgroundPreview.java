@@ -32,7 +32,4 @@ public class BackgroundPreview extends BaseCreatedTimeEntity {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private BackgroundType backgroundType;
-
-	@Column(columnDefinition = "TEXT")
-	private String previewUrl;
 }

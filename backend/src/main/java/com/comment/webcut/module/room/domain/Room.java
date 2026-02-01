@@ -44,4 +44,8 @@ public class Room extends BaseCreatedTimeEntity {
 
 	@Column(nullable = false)
 	private Integer totalCuts;
+
+	public void updateBackgroundPreview(UUID backgroundPreviewId) {
+		this.backgroundPreviewId = backgroundPreviewId;
+	}
 }
