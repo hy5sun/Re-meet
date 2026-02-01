@@ -24,6 +24,20 @@ public enum ErrorCode {
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "MEMBER_NOT_FOUND", "존재하지 않는 회원입니다."),
 	EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), "EMAIL_ALREADY_EXISTS", "이미 사용 중인 이메일입니다."),
 
+	// avatar
+	AVATAR_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "AVATAR_NOT_FOUND", "존재하지 않는 아바타입니다."),
+	AVATAR_ACCESS_FORBIDDEN(HttpStatus.FORBIDDEN.value(), "AVATAR_ACCESS_FORBIDDEN", "아바타에 접근 권한이 없습니다."),
+
+	// survey
+	QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "QUESTION_NOT_FOUND", "존재하지 않는 질문입니다."),
+	OPTION_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "OPTION_NOT_FOUND", "존재하지 않는 선택지입니다."),
+
+	ANSWER_OPTION_REQUIRED(HttpStatus.BAD_REQUEST.value(), "ANSWER_OPTION_REQUIRED", "객관식 질문에는 옵션 선택이 필수입니다."),
+	ANSWER_CONTENT_NOT_ALLOWED(HttpStatus.BAD_REQUEST.value(), "ANSWER_CONTENT_NOT_ALLOWED",
+		"객관식 질문에는 주관식 내용을 작성할 수 없습니다."),
+	ANSWER_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST.value(), "ANSWER_CONTENT_REQUIRED", "주관식 답변 내용은 비어있을 수 없습니다."),
+	ANSWER_OPTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST.value(), "ANSWER_OPTION_NOT_ALLOWED", "주관식 질문에는 옵션을 선택할 수 없습니다."),
+
 	// room
 	ROOM_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "ROOM_NOT_FOUND", "존재하지 않는 방입니다."),
 
