@@ -29,5 +29,5 @@ public class BackgroundUpload extends BaseCreatedTimeEntity {
 	private UUID backgroundPreviewId;
 
 	@Column(nullable = false)
-	private String imageUrl;
+	private String imageKey;
 }
