@@ -20,6 +20,11 @@ spring:
         format_sql: true
         show_sql: true
         default_batch_fetch_size: 100
+    defer-datasource-initialization: true # Hibernate가 테이블을 만든 후에 data.sql을 실행하라는 설정
+
+    sql:
+      init:
+        mode: always
 
 # JWT 설정
 jwt:

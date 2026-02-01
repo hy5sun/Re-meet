@@ -2,18 +2,23 @@ package com.comment.webcut.module.avatar.domain;
 
 import java.util.UUID;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import com.comment.webcut.module.avatar.domain.value.ExpressionVariabilityLevel;
-import com.comment.webcut.module.avatar.domain.value.MovementSpeedLevel;
-import com.comment.webcut.module.avatar.domain.value.SpeechSpeedLevel;
-import com.comment.webcut.module.avatar.domain.value.VoiceTone;
 
-import lombok.*;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "avatars")
@@ -33,40 +38,24 @@ public class Avatar extends BaseCreatedTimeEntity {
 	private UUID memberId;
 
 	@Column(nullable = false)
-	private String name;
+	private String imagePath;
 
 	@Column(nullable = false)
-	private String originalImageUrl;
+	private String voicePath;
+
+	@Column(nullable = false)
+	private String name;
 
 	@Column(nullable = false)
 	private String description;
 
-	/** 페르소나 관련 정보 */
-	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	private ExpressionVariabilityLevel expressionVariabilityLevel;
+	private String avatarRole;
 
-	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
-	private MovementSpeedLevel movementSpeedLevel;
+	private String memberRole;
 
-	@Column(nullable = false, columnDefinition = "TEXT")
-	private String smileTraits;
-
-	@Enumerated(EnumType.STRING)
+	@Builder.Default
 	@Column(nullable = false)
-	private VoiceTone voiceTone;
-
-	@Enumerated(EnumType.STRING)
-	@Column(nullable = false)
-	private SpeechSpeedLevel speechSpeedLevel;
-
-	@Column(columnDefinition = "TEXT")
-	private String catchphrases;
-
-	@Column(nullable = false, columnDefinition = "TEXT")
-	private String desiredPhrases;
-
-	@Column(columnDefinition = "TEXT")
-	private String aiRequests;
+	private Boolean dead = false;
 }

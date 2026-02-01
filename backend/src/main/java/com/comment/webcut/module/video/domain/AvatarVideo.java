@@ -1,16 +1,15 @@
-package com.comment.webcut.module.avatar.domain;
+package com.comment.webcut.module.video.domain;
 
-import java.util.UUID;
-
+import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
+import com.comment.webcut.module.video.domain.value.PoseType;
+import com.comment.webcut.module.video.domain.value.VideoStatus;
 import jakarta.persistence.*;
-
+import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
-import com.comment.webcut.module.avatar.domain.value.VideoStatus;
-
-import lombok.*;
+import java.util.List;
+import java.util.UUID;
 
 @Entity
 @Table(name = "avatar_videos")
@@ -29,8 +28,9 @@ public class AvatarVideo extends BaseCreatedTimeEntity {
 	@Column(nullable = false, columnDefinition = "BINARY(16)")
 	private UUID avatarId;
 
-	@Column(nullable = false, columnDefinition = "BINARY(16)")
-	private UUID poseId;
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false)
+	private List<PoseType> poses;
 
 	@Column(nullable = false)
 	private String videoUrl;
