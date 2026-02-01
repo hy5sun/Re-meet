@@ -10,7 +10,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,14 +23,18 @@ import com.comment.webcut.module.room.domain.value.RoomStatus;
 import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
 import com.comment.webcut.module.room.dto.response.RoomResponse;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.profiles.active=test")
 @ActiveProfiles("test")
+// @Import({TestSocketIOConfig.class, TestRedisConfig.class})
 @Import(TestSocketIOConfig.class)
 @Transactional
 class RoomServiceTest {
 
 	@Autowired
 	private RoomService roomService;
+
+	@MockBean
+	private RedisTemplate<String, Object> redisTemplate;
 
 	private UUID hostId;
 	private CreateRoomRequest createRoomRequest;
