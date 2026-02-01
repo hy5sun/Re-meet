@@ -31,6 +31,9 @@ pipeline {
                         sh '''#!/bin/bash
                         chmod +x gradlew
 
+                        # SpringDoc 버전 업그레이드 (Spring Boot 3.5 호환)
+                        sed -i 's/springdoc-openapi-starter-webmvc-ui:2.6.0/springdoc-openapi-starter-webmvc-ui:2.7.0/g' build.gradle
+
                         # 과거 빌드에서 남은 .env가 있으면 제거
                         rm -f .env
 
