@@ -10,6 +10,8 @@ pipeline {
     environment {
         MATTERMOST_WEBHOOK_URL = "https://meeting.ssafy.com/hooks/es1mqzdarfb6mm5w44yhg4jtxe"
         JENKINS_BASE_URL = "https://i14a706.p.ssafy.io/jenkins/job/BE/"
+        // 서버 내 env 파일 경로
+        ENV_FILE_PATH = "/home/ubuntu/.BE_env"
         // 배포 환경 설정
         SPRING_PROFILES_ACTIVE = "stag"
         APP_CORS_ALLOWED_ORIGINS = "https://i14a706.p.ssafy.io"
@@ -50,10 +52,9 @@ pipeline {
             steps {
                 dir('backend') {
                     script {
-                        withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                            sh 'cat $SECRET_ENV > .env'
-                        }
-                        
+                        // 서버 내 env 파일을 빌드 컨텍스트로 복사
+                        sh "cp ${ENV_FILE_PATH} .env"
+
                         // 도커 빌드 (테스트는 이미 했으므로 스킵)
                         sh "docker build -t webcut-backend:latest ."
                     }
@@ -69,19 +70,17 @@ pipeline {
                     sh "docker rm -f webcut-backend || true"
                     
                     // 2. 새 이미지로 실행, --env-file을 사용하여 서버의 내부 설정 주입
-                    withCredentials([file(credentialsId: 'be-env-file', variable: 'SECRET_ENV')]) {
-                        sh """
-                        docker run -d --name webcut-backend \
-                        --network webcut-network \
-                        -p 8080:8080 \
-                        -p 8092:8092 \
-                        --env-file \$SECRET_ENV \
-                        -e SPRING_PROFILES_ACTIVE='${SPRING_PROFILES_ACTIVE}' \
-                        -e APP_CORS_ALLOWED_ORIGINS='${APP_CORS_ALLOWED_ORIGINS}' \
-                        -e SOCKETIO_HOST=0.0.0.0 \
-                        webcut-backend:latest
-                        """
-                    }
+                    sh """
+                    docker run -d --name webcut-backend \
+                    --network webcut-network \
+                    -p 8080:8080 \
+                    -p 8092:8092 \
+                    --env-file ${ENV_FILE_PATH} \
+                    -e SPRING_PROFILES_ACTIVE='${SPRING_PROFILES_ACTIVE}' \
+                    -e APP_CORS_ALLOWED_ORIGINS='${APP_CORS_ALLOWED_ORIGINS}' \
+                    -e SOCKETIO_HOST=0.0.0.0 \
+                    webcut-backend:latest
+                    """
                 }
             }
         }
