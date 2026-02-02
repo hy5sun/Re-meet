@@ -1,7 +1,5 @@
 package com.comment.webcut.module.auth.application;
 
-import static com.comment.webcut.common.exception.value.ErrorCode.*;
-
 import java.util.UUID;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -12,13 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.comment.webcut.common.auth.util.JwtTokenProvider;
-import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.module.auth.dto.request.JoinRequest;
 import com.comment.webcut.module.auth.dto.request.LoginRequest;
 import com.comment.webcut.module.auth.dto.response.LoginResponse;
 import com.comment.webcut.module.auth.dto.response.TokenResponse;
+import com.comment.webcut.module.member.application.MemberService;
 import com.comment.webcut.module.member.domain.Member;
-import com.comment.webcut.module.member.infrastructure.MemberRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,24 +26,18 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional(readOnly = true)
 public class AuthService {
 
-	private final MemberRepository memberRepository;
+	private final MemberService memberService;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final AuthenticationManagerBuilder authenticationManagerBuilder;
 
 	@Transactional
 	public UUID join(JoinRequest request) {
-		if (memberRepository.existsByEmail(request.email())) {
-			throw new BusinessException(EMAIL_ALREADY_EXISTS);
-		}
+		memberService.validateDuplicateEmail(request.email());
 
-		Member member = Member.builder()
-			.email(request.email())
-			.password(passwordEncoder.encode(request.password()))
-			.nickname(request.nickname())
-			.build();
+		Member member = memberService.save(request, passwordEncoder.encode(request.password()));
 
-		return memberRepository.save(member).getId();
+		return member.getId();
 	}
 
 	@Transactional
@@ -56,10 +47,9 @@ public class AuthService {
 
 		Authentication authentication = authenticationManagerBuilder.getObject().authenticate(authenticationToken);
 
-		// authentication.getName()은 memberId (CustomUserDetailsService에서 설정)
 		UUID memberId = UUID.fromString(authentication.getName());
-		Member member = memberRepository.findById(memberId)
-			.orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
+
+		Member member = memberService.findById(memberId);
 
 		String accessToken = jwtTokenProvider.createAccessToken(authentication);
 		String refreshToken = jwtTokenProvider.createRefreshToken(authentication);
@@ -86,8 +76,7 @@ public class AuthService {
 
 	@Transactional
 	public void withdraw(UUID memberId) {
-		Member member = memberRepository.findById(memberId)
-			.orElseThrow(() -> new BusinessException(MEMBER_NOT_FOUND));
+		Member member = memberService.findById(memberId);
 
 		member.withdraw();
 		jwtTokenProvider.deleteRefreshToken(memberId);

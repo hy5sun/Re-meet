@@ -42,4 +42,8 @@ public class Member extends BaseTimeEntity {
 	public void withdraw() {
 		this.deletedAt = LocalDateTime.now();
 	}
+
+	public void changeNickname(String nickname) {
+		this.nickname = nickname;
+	}
 }
