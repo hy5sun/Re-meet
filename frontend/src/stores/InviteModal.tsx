@@ -34,7 +34,7 @@ export default function InviteModal({ isOpen, onClose }: InviteModalProps) {
   return (
     <div className="fixed inset-0 flex items-center justify-center z-[100]" onClick={onClose}>
       <div
-        className="bg-white/78 backdrop-blur-3xl rounded-[2rem] p-6 w-full max-w-xl shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] relative border border-white/70"
+        className="bg-white/78 backdrop-blur-3xl rounded-3xl p-6 w-full max-w-xl shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] relative border border-white/70"
         onClick={(e) => e.stopPropagation()}
       >
         <button onClick={onClose} className="absolute top-8 right-10 text-zinc-400 hover:text-zinc-600 transition-colors">
