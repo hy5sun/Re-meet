@@ -1,77 +1,9 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
-import { Camera, LogIn, X } from "lucide-react";
+import { Camera, LogIn } from "lucide-react";
 import LandingHeader from "@/stores/LandingHeader";
-
-function JoinRoomModal({
-  isOpen,
-  roomCode,
-  onChangeRoomCode,
-  onClose,
-  onConfirm,
-}: {
-  isOpen: boolean;
-  roomCode: string;
-  onChangeRoomCode: (value: string) => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  if (!isOpen) return null;
-
-  return (
-    <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/35 px-6"
-      onClick={onClose}
-    >
-      <div
-        className="relative w-full max-w-md rounded-3xl border border-white/70 bg-white/78 p-6 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] backdrop-blur-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={onClose}
-          className="absolute right-6 top-6 text-zinc-400 transition-colors hover:text-zinc-700"
-          aria-label="close join room modal"
-        >
-          <X className="h-6 w-6" />
-        </button>
-
-        <h2 className="mb-8 text-center text-2xl font-black tracking-tight text-sky-600">
-          방 입장하기
-        </h2>
-
-        <input
-          type="text"
-          value={roomCode}
-          onChange={(e) => onChangeRoomCode(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && roomCode.trim()) onConfirm();
-          }}
-          placeholder="방 코드를 입력하세요"
-          className="mb-6 w-full rounded-2xl border border-zinc-200 bg-white/50 p-4 text-lg text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-sky-400"
-        />
-
-        <div className="flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-zinc-200 bg-white px-8 py-3 font-bold text-zinc-700 transition-colors hover:bg-zinc-50"
-          >
-            닫기
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={!roomCode.trim()}
-            className="rounded-full border-none bg-sky-500 px-8 py-3 font-bold text-white shadow-lg shadow-sky-200 transition-colors hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            확인
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+import JoinRoomModal from "@/components/modals/JoinRoomModal";
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -87,19 +19,8 @@ export default function Landing() {
   const heroOpacity = useTransform(smoothProgress, [0, 0.1], [1, 0]);
   const heroY = useTransform(smoothProgress, [0, 0.1], [0, -40]);
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [roomCode, setRoomCode] = useState("");
-
-  const openJoinModal = () => {
-    setIsMenuOpen(false);
-    setIsJoinModalOpen(true);
-  };
-
-  const handleConfirmJoinRoom = () => {
-    // TODO: connect room join logic
-    setIsJoinModalOpen(false);
-  };
 
   return (
     <div className="relative min-h-[250vh] overflow-x-hidden bg-[#f0f9ff] text-slate-900">
@@ -154,27 +75,11 @@ export default function Landing() {
         />
       </motion.div>
 
-      <LandingHeader
-        isMenuOpen={isMenuOpen}
-        onToggleMenu={() => setIsMenuOpen((prev) => !prev)}
-        onPhotoClick={() => {
-          setIsMenuOpen(false);
-          navigate("/pre-photo/select-ai");
-        }}
-        onJoinClick={openJoinModal}
-        onAlbumClick={() => {
-          setIsMenuOpen(false);
-          navigate("/result");
-        }}
-        onMyPageClick={() => {
-          setIsMenuOpen(false);
-          navigate("/survey");
-        }}
-      />
+      <LandingHeader />
 
       <section className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
         <motion.div style={{ opacity: heroOpacity, y: heroY }} className="text-center">
-          <span className="mb-2 block text-[12px] font-bold uppercase tracking-[0.5em] text-sky-600">
+          <span className="mb-2 block text-xs font-bold uppercase tracking-[0.5em] text-sky-600">
             NO Limit,
           </span>
           <h1 className="mb-8 text-[8vw] font-extralight leading-none tracking-tighter text-slate-900 md:text-[5vw]">
@@ -194,7 +99,7 @@ export default function Landing() {
           }}
           className="mx-auto max-w-4xl rounded-[4rem] border border-white/80 bg-white/40 p-16 shadow-2xl shadow-sky-300/10 backdrop-blur-3xl md:p-24"
         >
-          <span className="mb-8 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500">
+          <span className="mb-8 block text-xs font-bold uppercase tracking-[0.3em] text-sky-500">
             Vivid Atmosphere
           </span>
           <h2 className="mb-6 text-4xl font-extralight leading-tight text-slate-900 md:text-5xl">
@@ -209,7 +114,7 @@ export default function Landing() {
           </p>
 
           <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-3xl border border-white/60 bg-gradient-to-tr from-sky-400/20 to-white/50">
-            <span className="pl-[1.5em] text-[9px] font-bold uppercase tracking-[1.5em] text-sky-400">
+            <span className="pl-[1.5em] text-xs font-bold uppercase tracking-[1.5em] text-sky-400">
               Deep Sky Fluid
             </span>
           </div>
@@ -245,7 +150,7 @@ export default function Landing() {
           </motion.button>
 
           <motion.button
-            onClick={openJoinModal}
+            onClick={() => setIsJoinModalOpen(true)}
             whileHover={{
               scale: 1.05,
               y: -8,
@@ -274,15 +179,24 @@ export default function Landing() {
 
       <JoinRoomModal
         isOpen={isJoinModalOpen}
-        roomCode={roomCode}
-        onChangeRoomCode={setRoomCode}
-        onClose={() => setIsJoinModalOpen(false)}
-        onConfirm={handleConfirmJoinRoom}
+        onClose={() => {
+          setIsJoinModalOpen(false);
+          setRoomCode(""); // 모달 닫을 때 입력값 초기화
+        }}
+        value={roomCode}
+        onChange={setRoomCode}
+        onConfirm={() => {
+          // TODO: connect room join logic
+          console.log("join room code:", roomCode);
+          setIsJoinModalOpen(false);
+          setRoomCode(""); // 확인 후 입력값 초기화
+        }}
       />
 
-      <footer className="relative z-30 py-20 text-center text-[9px] uppercase tracking-[0.4em] text-slate-300">
+      <footer className="relative z-30 py-20 text-center text-xs uppercase tracking-[0.4em] text-slate-300">
         © 2026 re:meet studio
       </footer>
     </div>
   );
 }
+
