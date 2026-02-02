@@ -5,7 +5,7 @@ import { useUIStore } from "@/stores/uiStore";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
-import Input from "@/components/input";
+import Input from "@/components/common/Input";
 import { SURVEY_QUESTIONS, type Question } from "@/constants/surveyData";
 
 // ----------------------------------------------------------------------
@@ -281,15 +281,6 @@ const SurveyPage = () => {
             </div>
           ))}
         </div>
-      </SurveySection>
-
-      {/* 섹션 4: 감정 콘텐츠 입력은 선택 */}
-      <SurveySection title="이별, 상실, 추억 그리움 등 포함될 수 있는 감정을 적어주세요">
-        <Input
-          placeholder="선택 사항입니다"
-          value={fixedAnswers.emotionalContent}
-          onChange={(e) => setFixedAnswers(prev => ({ ...prev, emotionalContent: e.target.value }))}
-        />
       </SurveySection>
     </>
   );

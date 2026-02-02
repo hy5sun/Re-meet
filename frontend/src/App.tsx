@@ -8,6 +8,8 @@ import PhotoUploadPage from "@/pages/PhotoUploadPage";
 import AudioUploadPage from "@/pages/AudioUploadPage";
 import SurveyPage from "@/pages/SurveyPage";
 import ResultPage from "@/pages/ResultPage";
+import MyPage from "@/pages/MyPage";
+import AICompanionDetail from "@/pages/AICompanionDetail";
 
 import PrePhotoSelectAIpartner from "@/pages/prePhoto_1_SelectAIpartner";
 import Landing from "@/pages/Landing";
@@ -28,9 +30,6 @@ function App() {
       {/* 랜딩 페이지 확인용 경로 */}
       <Route path="/landing2" element={<Landing2 />} />
 
-      {/* 포토부스 페이지 */}
-      <Route path="/booth" element={<PhotoBoothPage />} />
-
       {/* /upload/image는 사진 업로드 페이지 */}
       <Route path="/upload/image" element={<PhotoUploadPage />} />
       {/* /upload/audio 주소는 음성 업로드 페이지 */}
@@ -39,6 +38,12 @@ function App() {
       <Route path="/survey" element={<SurveyPage />} />
       {/* /result 주소는 결과 확인 페이지 */}
       <Route path="/result" element={<ResultPage />} />
+
+      {/* /mypage 주소는 마이페이지 */}
+      <Route path="/mypage" element={<MyPage />} />
+
+      {/* /mypage 주소는 마이페이지 */}
+      <Route path="/mypage/companion/:id" element={<AICompanionDetail />} />
 
       {/* WebRTC 테스트 페이지 */}
       <Route path="/webrtc-test" element={<WebRTCTestPage />} />

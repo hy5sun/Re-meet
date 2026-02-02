@@ -117,13 +117,13 @@ const ResultPage = () => {
         </div>
 
         {/* 카드 섹션 */}
-        <div className="w-full bg-white rounded-[2.5rem] p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
-          <div className="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-12 lg:gap-20">
+        <div className="w-full bg-white rounded-3xls p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
+          <div className="grid grid-cols-1 lg:grid-cols-[25rem_1fr] gap-12 lg:gap-20">
             
             {/* [왼쪽] 이미지 & 오디오 */}
             <div className="flex flex-col gap-8 h-full">
               {/* 이미지 */}
-              <div className="flex-1 min-h-[400px] w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
+              <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
                 {photoUrl ? (
                   <img 
                   src={photoUrl} 
@@ -198,14 +198,7 @@ const ResultPage = () => {
                     </div>
                   </div>
 
-                  {/* 5. 포함되는 감정 (항상 노출 및 스타일 수정) */}
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-bold text-zinc-400 uppercase">포함된 감정 내용</span>
-                    {/* [수정] 답변 없음 처리 및 왼쪽 파란 막대(border-l-4) 스타일 적용 */}
-                    <p className="text-sm font-semibold text-zinc-800 bg-zinc-50 p-3 rounded-r-xl border-l-4 border-blue-400">
-                      {profile?.emotionalContent?.trim() || "답변 없음"}
-                    </p>
-                  </div>
+                  
                 </div>
 
                 {/* 6. 설문 데이터 리스트 */}
