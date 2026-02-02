@@ -136,10 +136,10 @@ const PhotoUploadPage = () => {
           AI 동반자의 사진을 올려주세요
         </h1>
 
-        <div className="w-full h-full bg-white rounded-[1rem] p-2 md:p-10 shadow-3xl flex flex-col md:flex-row gap-5 text-zinc-900">
+        <div className="w-full h-full bg-white rounded-2xl p-2 md:p-10 shadow-3xl flex flex-col md:flex-row gap-5 text-zinc-900">
           <div className="flex-1 flex flex-col">
             <div
-              className={`flex-1 min-h-[280px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition-colors relative overflow-hidden bg-zinc-50 ${
+              className={`flex-1 min-h-min-h-72 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition-colors relative overflow-hidden bg-zinc-50 ${
                 isDragging ? "border-blue-500 bg-blue-50" : "border-zinc-200"
               }`}
               onDragOver={handleDragOver}
@@ -152,7 +152,7 @@ const PhotoUploadPage = () => {
                   {isCropping ? (
                     <div className="flex flex-col w-full h-full">
                       {/* 1. 크롭 영역 */}
-                      <div className="relative w-full h-[400px] bg-black rounded-xl overflow-hidden shadow-inner">
+                      <div className="relative w-full h-100 bg-black rounded-xl overflow-hidden shadow-inner">
                         <Cropper
                           image={photoUrl}
                           crop={crop}
@@ -229,7 +229,7 @@ const PhotoUploadPage = () => {
                         <img 
                           src={photoUrl} 
                           alt="Uploaded Preview" 
-                          className="max-w-full max-h-[500px] object-contain shadow-sm"
+                          className="max-w-full max-h-128 object-contain shadow-sm"
                         />
                       </div>
 
