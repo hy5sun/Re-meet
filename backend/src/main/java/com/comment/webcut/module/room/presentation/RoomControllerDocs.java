@@ -1,10 +1,13 @@
 package com.comment.webcut.module.room.presentation;
 
+import java.util.UUID;
+
 import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import com.comment.webcut.common.auth.annotation.Login;
 import com.comment.webcut.common.web.response.Response;
 import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
 import com.comment.webcut.module.room.dto.response.RoomResponse;
@@ -47,6 +50,8 @@ public interface RoomControllerDocs {
 		@ApiResponse(responseCode = "401", description = "인증 실패 (로그인 필요)")
 	})
 	Response<RoomResponse> createRoom(
+		@Parameter(hidden = true) @Login
+		UUID memberId,
 		@Parameter(description = "방 생성 요청 정보", required = true, schema = @Schema(implementation = CreateRoomRequest.class)) @Valid @RequestBody
 		CreateRoomRequest request);
 

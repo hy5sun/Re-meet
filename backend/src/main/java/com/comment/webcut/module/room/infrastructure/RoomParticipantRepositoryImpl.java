@@ -30,4 +30,14 @@ public class RoomParticipantRepositoryImpl implements RoomParticipantRepository 
 	public Optional<RoomParticipant> findByRoomIdAndMemberId(UUID roomId, UUID memberId) {
 		return jpaRepository.findByRoomIdAndMemberId(roomId, memberId);
 	}
+
+	@Override
+	public long countByRoomId(UUID roomId) {
+		return jpaRepository.countByRoomId(roomId);
+	}
+
+	@Override
+	public void deleteByRoomIdAndMemberId(UUID roomId, UUID memberId) {
+		jpaRepository.deleteByRoomIdAndMemberId(roomId, memberId);
+	}
 }

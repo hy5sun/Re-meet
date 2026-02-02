@@ -27,9 +27,11 @@
 │              │
 └──────────────┘
 
-C가 join하면 → A, B, C 모두에게 "user-joined" 이벤트 전송`
+C가 join하면 → A, B에게 "user-joined" 이벤트 전송 (C 본인은 ACK로 결과 수신)`
 
 **Socket.IO가 자체적으로 room 개념을 제공**하고, 우리는 `roomCode`를 그 room의 이름으로 사용하고 있습니다. 그래서 같은 `roomCode`로 join한 사람들끼리만 이벤트가 전달됩니다.
+
+**방 인원 제한: 최대 3명**
 
 ## **연결 정보**
 
@@ -66,16 +68,19 @@ socket.on("disconnect", (reason) => {
 
 | 이벤트 (Client -> Server) | 응답 이벤트 (Server -> Client) | 설명 |
 | --- | --- | --- |
-| `join` | `user-joined` | 방 입장 |
+| `join` | ACK(JoinAckResponse) + `user-joined` | 방 입장 (본인=ACK, 다른 사람=이벤트) |
 | `move` | `move-updated` | 참가자 위치 이동 |
 | `ready` | `ready-updated` | 준비 상태 변경 |
 | `z-index` | `z-index-updated` | 레이어 순서 변경 |
-| `offer` | `offer` (대상에게 전달) | WebRTC offer |
-| `answer` | `answer` (대상에게 전달) | WebRTC answer |
-| `ice-candidate` | `ice-candidate` (대상에게 전달) | ICE candidate |
+| `offer` | `offer` (대상에게 전달) | WebRTC offer |
+| `answer` | `answer` (대상에게 전달) | WebRTC answer |
+| `ice-candidate` | `ice-candidate` (대상에게 전달) | ICE candidate |
 | `send-to` | `eventType` 값으로 전달 (1:1) | 범용 이벤트 - 특정 유저에게 전달 |
 | `send-all` | `eventType` 값으로 전달 (브로드캐스트) | 범용 이벤트 - 방 전체 (본인 포함) |
 | `send-others` | `eventType` 값으로 전달 (브로드캐스트) | 범용 이벤트 - 방 전체 (본인 제외) |
+| `kick` | ACK(boolean) + `user-kicked` | 방장이 참가자 강제퇴장 |
+| (disconnect) | `user-disconnected` | 유저 연결 끊김 시 같은 방에 브로드캐스트 |
+| (reconnect) | `user-reconnected` | 같은 userId로 재입장 시 같은 방에 브로드캐스트 |
 
 ---
 
@@ -109,7 +114,9 @@ socket.on("disconnect", (reason) => {
 
 ### **1. join**
 
-방에 입장합니다. 입장 후 같은 방의 모든 참가자에게 `user-joined` 이벤트가 브로드캐스트됩니다.
+방에 입장합니다. 서버는 방 존재/상태/인원 등을 검증한 뒤, 결과를 **ACK**로 반환합니다.
+성공 시 같은 방의 **다른** 참가자에게 `user-joined` 이벤트가 브로드캐스트됩니다 (본인 제외).
+같은 userId로 재입장하면 기존 소켓을 끊고 재연결 처리되며, `user-reconnected` 이벤트가 브로드캐스트됩니다.
 
 **Direction**: Client → Server
 
@@ -121,37 +128,71 @@ interface JoinRoomRequest {
   userId: string;     // 사용자 고유 UUID
   nickname: string;   // 닉네임
 }
-
 ```
+
+**ACK 응답 (JoinAckResponse)**:
+
+```tsx
+interface JoinAckResponse {
+  success: boolean;          // 성공 여부
+  reason?: string;           // 실패 사유 코드 (실패 시)
+  message: string;           // 상세 메시지
+  participants?: Participant[];  // 현재 방 참가자 목록 (성공 시)
+}
+
+interface Participant {
+  userId: string;       // 사용자 UUID
+  nickname: string;     // 닉네임
+  isHost: boolean;      // 방장 여부
+  ready: boolean;       // 준비 상태
+  connected: boolean;   // 현재 연결 상태
+}
+```
+
+**ACK 실패 사유 코드**:
+
+| reason | 설명 |
+| --- | --- |
+| `ROOM_NOT_FOUND` | 존재하지 않는 방 코드 |
+| `ROOM_FULL` | 방 인원 가득 참 (최대 3명) |
+| `INVALID_ROOM_STATUS` | 현재 입장할 수 없는 방 상태 (WAITING만 입장 가능) |
+| `INTERNAL_ERROR` | 서버 내부 오류 |
 
 **예시**:
 
 ```jsx
+// 입장 요청
 socket.emit("join", {
   "roomCode": "615308",
   "userId": "1c4301d1-2e2d-4641-b042-987ddb8cdbed",
   "nickname": "홍길동"
+}, (ack) => {
+  // ACK 콜백
+  if (ack.success) {
+    console.log("입장 성공!", ack.participants);
+    // ack.participants = [{ userId, nickname, isHost, ready, connected }, ...]
+  } else {
+    console.log("입장 실패:", ack.reason, ack.message);
+    // ack.reason = "ROOM_NOT_FOUND" | "ROOM_FULL" | "INVALID_ROOM_STATUS" | "INTERNAL_ERROR"
+  }
 });
-
 ```
 
 ---
 
 ### **2. user-joined**
 
-새로운 유저가 방에 입장했을 때 같은 방의 모든 참가자에게 전송됩니다.
+새로운 유저가 방에 입장했을 때 같은 방의 **다른** 참가자에게 전송됩니다. (입장한 본인에게는 전송되지 않음 — 본인은 ACK로 결과 수신)
 
-**Direction**: Server → Client (Broadcast)
+**Direction**: Server → Client (Broadcast, 본인 제외)
 
 **Payload**:
 
 ```tsx
-interface JoinRoomRequest {
-  roomCode: string;
-  userId: string;
-  nickname: string;
+interface UserJoinedEvent {
+  userId: string;     // 입장한 사용자 UUID
+  nickname: string;   // 입장한 사용자 닉네임
 }
-
 ```
 
 **예시**:
@@ -160,12 +201,144 @@ interface JoinRoomRequest {
 socket.on("user-joined", (data) => {
   console.log(`${data.nickname}(${data.userId})님이 입장했습니다.`);
 
-  // 새 유저에게 Offer 생성 (기존 참가자만)
-  if (data.userId !== myUserId) {
-    createOfferAndSend(data.userId);
+  // 새 유저에게 Offer 생성 (기존 참가자가 수행)
+  createOfferAndSend(data.userId);
+});
+```
+
+---
+
+### **2-1. user-disconnected**
+
+유저의 소켓 연결이 끊겼을 때 같은 방의 다른 참가자에게 자동 전송됩니다. (서버가 disconnect 감지 시 자동 발생)
+
+**Direction**: Server → Client (Broadcast)
+
+**Payload**:
+
+```tsx
+interface UserDisconnectedEvent {
+  userId: string;     // 연결 끊긴 사용자 UUID
+  nickname: string;   // 닉네임
+  reason: string;     // 사유 (현재 "CONNECTION_LOST" 고정)
+}
+```
+
+**예시**:
+
+```jsx
+socket.on("user-disconnected", (data) => {
+  console.log(`${data.nickname}(${data.userId})님의 연결이 끊겼습니다. (${data.reason})`);
+
+  // 해당 유저의 PeerConnection 정리
+  closePeerConnection(data.userId);
+  // UI에서 연결 끊김 표시
+  markUserDisconnected(data.userId);
+});
+```
+
+---
+
+### **2-2. user-reconnected**
+
+이미 방에 참여 중이던 유저가 같은 userId로 재입장했을 때 같은 방의 다른 참가자에게 전송됩니다.
+서버는 기존 소켓을 강제 종료하고 새 소켓으로 세션을 교체합니다.
+
+**Direction**: Server → Client (Broadcast, 본인 제외)
+
+**Payload**:
+
+```tsx
+interface UserReconnectedEvent {
+  userId: string;     // 재연결된 사용자 UUID
+  nickname: string;   // 닉네임
+}
+```
+
+**예시**:
+
+```jsx
+socket.on("user-reconnected", (data) => {
+  console.log(`${data.nickname}(${data.userId})님이 재연결되었습니다.`);
+
+  // 기존 PeerConnection 정리 후 재연결
+  closePeerConnection(data.userId);
+  createOfferAndSend(data.userId);
+});
+```
+
+---
+
+### **2-3. user-kicked**
+
+방장이 참가자를 강제퇴장시키면 같은 방의 **모든** 참가자(강퇴된 유저 포함)에게 전송됩니다.
+강퇴된 유저는 이벤트 수신 후 서버에 의해 소켓이 자동 종료됩니다.
+
+> **주의**: 강퇴된 유저의 소켓은 서버에서 자동으로 종료됩니다. `user-disconnected` 이벤트는 발생하지 않습니다.
+
+**Direction**: Server → Client (Broadcast, 강퇴된 유저 포함)
+
+**Payload**:
+
+```tsx
+interface UserKickedEvent {
+  userId: string;     // 강퇴된 사용자 UUID
+  nickname: string;   // 닉네임
+}
+```
+
+**예시**:
+
+```jsx
+socket.on("user-kicked", (data) => {
+  if (data.userId === myUserId) {
+    // 내가 강퇴당함
+    alert("방에서 강제퇴장되었습니다.");
+    navigateToHome();
+  } else {
+    // 다른 유저가 강퇴됨
+    console.log(`${data.nickname}(${data.userId})님이 강제퇴장되었습니다.`);
+    closePeerConnection(data.userId);
+    removeUserFromUI(data.userId);
   }
 });
+```
 
+---
+
+### **2-4. kick (강퇴 요청)**
+
+방장이 특정 참가자를 강제퇴장시킵니다. 방장만 요청할 수 있으며, 성공 시 `user-kicked` 이벤트가 방 전체에 브로드캐스트됩니다.
+
+**Direction**: Client → Server
+
+**Payload**:
+
+```tsx
+interface KickParticipantRequest {
+  roomCode: string;      // 방 코드
+  requesterId: string;   // 요청자 UUID (방장)
+  targetUserId: string;  // 강퇴 대상 UUID
+}
+```
+
+**ACK**: `boolean` — `true`(성공), `false`(실패: 방장 아님, 대상 없음, 방 없음)
+
+**예시**:
+
+```jsx
+socket.emit("kick", {
+  roomCode: "615308",
+  requesterId: hostUserId,      // 방장 userId
+  targetUserId: "bbb-..."       // 강퇴 대상 userId
+}, (ack) => {
+  if (ack) {
+    console.log("강퇴 성공");
+    // user-kicked 이벤트로 UI 업데이트됨
+  } else {
+    console.log("강퇴 실패 (방장 아님 또는 대상 없음)");
+  }
+});
 ```
 
 ---
@@ -332,12 +505,14 @@ A                          Server                         B
 │──── connect ──────────────►│                            │
 │                            │                            │
 │──── join ─────────────────►│                            │
+│◄─── ACK(success) ─────────│                            │
 │                            │                            │
 │                            │◄─────────── connect ───────│
 │                            │                            │
 │                            │◄─────────── join ──────────│
+│                            │──── ACK(success) ─────────►│
 │                            │                            │
-│◄─── user-joined (B) ───────│──── user-joined (A,B) ────►│
+│◄─── user-joined (B) ───────│                            │
 │                            │                            │
 │──── offer (to B) ─────────►│──── offer ────────────────►│
 │                            │                            │
@@ -359,8 +534,9 @@ A                    Server                   B                    C
 │                      │                      │◄──── connect ──────│
 │                      │                      │                    │
 │                      │◄────────────────────────── join ──────────│
+│                      │────────────────────────── ACK(success) ──►│
 │                      │                      │                    │
-│◄── user-joined(C) ───│─── user-joined(C) ──►│── user-joined ────►│
+│◄── user-joined(C) ───│─── user-joined(C) ──►│                    │
 │                      │                      │                    │
 │─── offer (to C) ────►│─── offer ───────────────────────────────►│
 │                      │                      │                    │
@@ -379,6 +555,33 @@ A                    Server                   B                    C
 
 모든 참가자가 서로 직접 연결됩니다.
 
+### **시나리오 3: 재연결 (A가 끊겼다가 재입장)**
+
+```
+A(old)               Server                   B                A(new)
+│                      │                      │                    │
+│◄═══ P2P Connected ══►│◄═══ P2P Connected ══►│                    │
+│                      │                      │                    │
+│     (연결 끊김)       │                      │                    │
+│ ✕ ──────────────────►│                      │                    │
+│                      │                      │                    │
+│                      │◄── user-disconnected ────────────────────│
+│                      │── user-disconnected ─►│                   │
+│                      │                      │                    │
+│                      │◄────────────────────────── join(A) ───────│
+│                      │  (기존 세션 감지 → 재연결 처리)            │
+│                      │──────────────────────── ACK(success) ────►│
+│                      │                      │                    │
+│                      │── user-reconnected ──►│                    │
+│                      │                      │                    │
+│                      │                      │─── offer(to A) ───►│
+│                      │                      │                    │
+│                      │                      │◄── answer ─────────│
+│                      │                      │                    │
+│                      │◄════════════ P2P Connected (B-A) ════════►│
+
+```
+
 ---
 
 ## **move - 참가자 위치 이동**
@@ -387,7 +590,7 @@ A                    Server                   B                    C
 
 ### **Client -> Server**
 
-**이벤트명:** `move`
+**이벤트명:** `move`
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
@@ -408,9 +611,9 @@ A                    Server                   B                    C
 
 ### **Server -> Client (브로드캐스트)**
 
-**이벤트명:** `move-updated`
+**이벤트명:** `move-updated`
 
-**수신 대상:** 같은 방의 모든 참가자
+**수신 대상:** 같은 방의 모든 참가자
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
@@ -662,19 +865,48 @@ socket.on("test-event", (data) => {
 
 ## ACK
 
-이벤트에 대한 응답 메세지도 오고 ack로 true도 같이 오는거임
+모든 이벤트는 ACK를 지원합니다. 이벤트별 ACK 동작이 다릅니다:
 
-제대로 서버에 반영(+ 다른사람에게 전송) 되는것은 join → user-joined 같이 약속된 응답이 올때 성공했다고 믿어야함.
+### **join ACK**
 
-ID같은거 틀리게 입력해도 형식만 맞으면 현재 true를 반환함
+join 이벤트는 `JoinAckResponse` 객체를 ACK로 반환합니다. 성공/실패 여부와 상세 정보를 포함합니다.
+
+```jsx
+socket.emit("join", { roomCode, userId, nickname }, (ack) => {
+  if (ack.success) {
+    // ack.message = "입장 성공" 또는 "재연결 성공"
+    // ack.participants = [{ userId, nickname, isHost, ready, connected }, ...]
+  } else {
+    // ack.reason = "ROOM_NOT_FOUND" | "ROOM_FULL" | "INVALID_ROOM_STATUS" | "INTERNAL_ERROR"
+    // ack.message = 사용자에게 표시할 메시지
+  }
+});
+```
+
+### **kick ACK**
+
+kick 이벤트는 boolean 값으로 ACK가 반환됩니다. `true`는 강퇴 성공, `false`는 실패(방장 아님, 대상 없음, 방 없음)를 의미합니다.
+
+```jsx
+socket.emit("kick", { roomCode, requesterId, targetUserId }, (ack) => {
+  // ack: true (성공) / false (실패)
+});
+```
+
+### **기타 이벤트 ACK (move, ready, z-index, offer, answer, ice-candidate, send-to, send-all, send-others)**
+
+boolean 값으로 ACK가 반환됩니다. `true`는 서버 처리 성공, `false`는 실패를 의미합니다.
+
+> 주의: ID 같은거 틀리게 입력해도 형식만 맞으면 현재 true를 반환함. 제대로 서버에 반영(+ 다른사람에게 전송) 되는것은 join → user-joined 같이 약속된 응답이 올때 성공했다고 믿어야함.
 
 
-**SessionInfo 필드**:
+**SessionInfo 필드** (서버 메모리에서 관리):
 
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | userId | String | 사용자 ID |
 | sessionId | String | Socket.IO 세션 ID |
+| nickname | String | 닉네임 (disconnect 시 broadcast에 사용) |
 | client | SocketIOClient | 소켓 클라이언트 객체 |
 | ready | Boolean | 준비 상태 (기본값: false) |
 | x | Double | X 좌표 (기본값: 0.0) |
@@ -692,10 +924,10 @@ netty에서 지원하는 룸개념으로 broadcast 가능한데?
 - 웹소켓으로 주고받는걸 저장을 DB는 물론이고 메모리에조차 들고있을 필요가 없을것같다
 -> 이제부터 필요한 저장은 메모리에 하고 DB는 패스, 웹소켓 이벤트만 구현하기로 결정
 
-TODO: nickname 빼야하지 않을까? 
+TODO: nickname 빼야하지 않을까?
 아래와 동일
-TODO: join을 제외한 이벤트 roomCode 필요한가? 서버도 이미 알고있는데?  
-roomCode 매핑을 이미 가지고 있기 때문에, 클라이언트가 roomCode를 매번 보낼 필요가 없습니다 
+TODO: join을 제외한 이벤트 roomCode 필요한가? 서버도 이미 알고있는데?
+roomCode 매핑을 이미 가지고 있기 때문에, 클라이언트가 roomCode를 매번 보낼 필요가 없습니다
 -> 바꿔도 되지만 우리가 웹소켓 트래픽을 줄여야할정도의 인원이 아니고, 바꿀 시간도 없고, 디버깅용으로 쓸수있으니 놔둔다.
 
 

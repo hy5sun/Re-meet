@@ -13,4 +13,8 @@ public interface RoomParticipantRepository {
 	List<RoomParticipant> findByRoomId(UUID roomId);
 
 	Optional<RoomParticipant> findByRoomIdAndMemberId(UUID roomId, UUID memberId);
+
+	long countByRoomId(UUID roomId);
+
+	void deleteByRoomIdAndMemberId(UUID roomId, UUID memberId);
 }

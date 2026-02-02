@@ -6,12 +6,21 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.domain.DisconnectInfo;
+import com.comment.webcut.module.signaling.domain.JoinResult;
+import com.comment.webcut.module.signaling.domain.KickResult;
 import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
+import com.comment.webcut.module.signaling.dto.request.KickParticipantRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
 import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
+import com.comment.webcut.module.signaling.dto.response.JoinAckResponse;
+import com.comment.webcut.module.signaling.dto.response.UserDisconnectedEvent;
+import com.comment.webcut.module.signaling.dto.response.UserJoinedEvent;
+import com.comment.webcut.module.signaling.dto.response.UserKickedEvent;
+import com.comment.webcut.module.signaling.dto.response.UserReconnectedEvent;
 import com.corundumstudio.socketio.AckRequest;
 import com.corundumstudio.socketio.SocketIOClient;
 import com.corundumstudio.socketio.SocketIOServer;
@@ -47,8 +56,17 @@ public class SignalingEventHandler {
 	@OnDisconnect
 	public void onDisconnect(SocketIOClient client) {
 		String sessionId = client.getSessionId().toString();
-		signalingService.removeSession(sessionId);
 		log.info("Client disconnected: sessionId={}", sessionId);
+
+		DisconnectInfo info = signalingService.handleDisconnect(sessionId);
+		if (info != null) {
+			UserDisconnectedEvent event = new UserDisconnectedEvent(
+				info.getUserId(),
+				info.getNickname(),
+				"CONNECTION_LOST");
+			broadcastToRoom(info.getRoomCode(), "user-disconnected", event);
+			log.info("Broadcasted user-disconnected: roomCode={}, userId={}", info.getRoomCode(), info.getUserId());
+		}
 	}
 
 	@OnEvent("join")
@@ -58,15 +76,69 @@ public class SignalingEventHandler {
 			request.getRoomCode(), request.getUserId(), request.getNickname());
 
 		try {
-			signalingService.joinRoom(request, sessionId, client);
+			JoinResult result = signalingService.joinRoom(request, sessionId, client);
 
-			int participantCount = signalingService.getRoomParticipantCount(request.getRoomCode());
-			log.info("Room participant count: {}", participantCount);
+			switch (result.getStatus()) {
+				case SUCCESS -> {
+					JoinAckResponse ack = JoinAckResponse.success("입장 성공", result.getParticipants());
+					sendAck(ackRequest, ack);
 
-			broadcastToRoom(request.getRoomCode(), "user-joined", request);
-			sendAck(ackRequest, true);
+					UserJoinedEvent event = new UserJoinedEvent(request.getUserId(), request.getNickname());
+					broadcastToRoomExcept(request.getRoomCode(), "user-joined", event, client);
+				}
+				case RECONNECTED -> {
+					JoinAckResponse ack = JoinAckResponse.success("재연결 성공", result.getParticipants());
+					sendAck(ackRequest, ack);
+
+					UserReconnectedEvent event = new UserReconnectedEvent(request.getUserId(), request.getNickname());
+					broadcastToRoomExcept(request.getRoomCode(), "user-reconnected", event, client);
+				}
+				case ROOM_NOT_FOUND -> {
+					JoinAckResponse ack = JoinAckResponse.error("ROOM_NOT_FOUND", "존재하지 않는 방입니다.");
+					sendAck(ackRequest, ack);
+				}
+				case ROOM_FULL -> {
+					JoinAckResponse ack = JoinAckResponse.error("ROOM_FULL", "방 인원이 가득 찼습니다.");
+					sendAck(ackRequest, ack);
+				}
+				case INVALID_ROOM_STATUS -> {
+					JoinAckResponse ack = JoinAckResponse.error("INVALID_ROOM_STATUS", "현재 입장할 수 없는 방입니다.");
+					sendAck(ackRequest, ack);
+				}
+			}
 		} catch (Exception e) {
 			log.error("Error in JOIN event: {}", e.getMessage(), e);
+			JoinAckResponse ack = JoinAckResponse.error("INTERNAL_ERROR", "서버 오류가 발생했습니다.");
+			sendAck(ackRequest, ack);
+		}
+	}
+
+	@OnEvent("kick")
+	public void onKick(SocketIOClient client, KickParticipantRequest request, AckRequest ackRequest) {
+		log.info("KICK event: roomCode={}, requester={}, target={}",
+			request.getRoomCode(), request.getRequesterId(), request.getTargetUserId());
+
+		try {
+			KickResult result = signalingService.kickParticipant(request);
+
+			switch (result.getStatus()) {
+				case SUCCESS -> {
+					sendAck(ackRequest, true);
+
+					UserKickedEvent event = new UserKickedEvent(
+						result.getTargetUserId(),
+						result.getTargetNickname());
+					broadcastToRoom(request.getRoomCode(), "user-kicked", event);
+
+					SocketIOClient targetClient = result.getTargetClient();
+					if (targetClient != null && targetClient.isChannelOpen()) {
+						targetClient.disconnect();
+					}
+				}
+				case ROOM_NOT_FOUND, NOT_HOST, TARGET_NOT_FOUND -> sendAck(ackRequest, false);
+			}
+		} catch (Exception e) {
+			log.error("Error in KICK event: {}", e.getMessage(), e);
 			sendAck(ackRequest, false);
 		}
 	}
@@ -210,6 +282,12 @@ public class SignalingEventHandler {
 	private void sendAck(AckRequest ackRequest, boolean success) {
 		if (ackRequest.isAckRequested()) {
 			ackRequest.sendAckData(success);
+		}
+	}
+
+	private void sendAck(AckRequest ackRequest, Object payload) {
+		if (ackRequest.isAckRequested()) {
+			ackRequest.sendAckData(payload);
 		}
 	}
 }
