@@ -10,6 +10,7 @@ import SurveyPage from "@/pages/SurveyPage";
 import ResultPage from "@/pages/ResultPage";
 import MyPage from "@/pages/MyPage";
 import AICompanionDetail from "@/pages/AICompanionDetail";
+import AlbumPage from "@/pages/AlbumPage";
 
 import PrePhotoSelectAIpartner from "@/pages/prePhoto_1_SelectAIpartner";
 import Landing from "@/pages/Landing";
@@ -27,6 +28,7 @@ function App() {
 
       {/* 랜딩 페이지 확인용 경로 */}
       <Route path="/landing" element={<Landing />} />
+      <Route path="/album" element={<AlbumPage />} />
       {/* 랜딩 페이지 확인용 경로 */}
       <Route path="/landing2" element={<Landing2 />} />
 

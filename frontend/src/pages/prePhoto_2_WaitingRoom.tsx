@@ -4,12 +4,12 @@ import { Home, UserPlus } from 'lucide-react';
 import Button from '@/components/common/Button';
 import IconButton from '@/components/common/IconButton';
 import { usePrePhotoStore, type PrePhotoUser } from '@/stores/prePhotoStore';
-import InviteModal from '@/stores/InviteModal';
+import InviteModal from '@/components/modals/InviteModal';
 
 export default function PrePhotoWaitingRoom() {
   const navigate = useNavigate();
   const { users, setUsers } = usePrePhotoStore();
-  const [isInviteModalOpen, setInviteModalOpen] = useState(false);
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([]);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -80,7 +80,7 @@ export default function PrePhotoWaitingRoom() {
             </div>
           ))}
           <button
-            onClick={() => setInviteModalOpen(true)}
+            onClick={() => setIsInviteModalOpen(true)}
             className="px-5 py-2 bg-[#3b82f6] text-white rounded-full font-bold flex items-center gap-2 hover:bg-blue-500 transition-colors shadow-lg text-sm"
           >
             <UserPlus size={16} /> Invite
@@ -133,7 +133,8 @@ export default function PrePhotoWaitingRoom() {
         </div>
       </main>
 
-      <InviteModal isOpen={isInviteModalOpen} onClose={() => setInviteModalOpen(false)} />
+      <InviteModal isOpen={isInviteModalOpen} onClose={() => setIsInviteModalOpen(false)} />
     </div>
   );
 }
+
