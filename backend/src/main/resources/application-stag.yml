@@ -37,3 +37,7 @@ jwt:
   cookie:
     secure: true
     same-site: Strict
+
+# fastapi URL 설정
+fastapi:
+  base-url: ${FASTAPI_URL}

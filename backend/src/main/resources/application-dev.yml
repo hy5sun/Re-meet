@@ -78,3 +78,7 @@ app:
 socketio:
   host: localhost
   port: 8092
+
+# fastapi URL 설정
+fastapi:
+  base-url: http://localhost:8000
