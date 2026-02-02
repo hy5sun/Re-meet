@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.comment.webcut.common.auth.annotation.Login;
 import com.comment.webcut.common.web.response.Response;
 import com.comment.webcut.module.room.application.RoomService;
 import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
@@ -30,13 +31,13 @@ public class RoomController implements RoomControllerDocs {
 	@Override
 	@PostMapping
 	public Response<RoomResponse> createRoom(
+		@Login
+		UUID memberId,
 		@Valid @RequestBody
 		CreateRoomRequest request) {
-		log.info("POST /api/v1/rooms - Request: {}", request);
-		// TODO: 실제 인증 구현 후 현재 사용자 ID 가져오기
-		UUID hostId = UUID.randomUUID(); // 임시
+		log.info("POST /api/v1/rooms - Request: {}, memberId={}", request, memberId);
 
-		RoomResponse roomResponse = roomService.createRoom(hostId, request);
+		RoomResponse roomResponse = roomService.createRoom(memberId, request);
 		log.info(
 			"POST /api/v1/rooms - Response: roomCode={}, roomId={}",
 			roomResponse.roomCode(),

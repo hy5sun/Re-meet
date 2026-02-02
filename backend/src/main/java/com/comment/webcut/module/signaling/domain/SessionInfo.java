@@ -10,6 +10,7 @@ public class SessionInfo {
 
 	private final String userId;
 	private final String sessionId;
+	private final String nickname;
 	private final SocketIOClient client;
 
 	@Setter
@@ -21,9 +22,10 @@ public class SessionInfo {
 	@Setter
 	private Double y = 0.0;
 
-	public SessionInfo(String userId, String sessionId, SocketIOClient client) {
+	public SessionInfo(String userId, String sessionId, String nickname, SocketIOClient client) {
 		this.userId = userId;
 		this.sessionId = sessionId;
+		this.nickname = nickname;
 		this.client = client;
 	}
 }

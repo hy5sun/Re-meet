@@ -1,9 +1,11 @@
 package com.comment.webcut.module.signaling.handler;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,9 +19,12 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.domain.DisconnectInfo;
+import com.comment.webcut.module.signaling.domain.JoinResult;
 import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
+import com.comment.webcut.module.signaling.dto.response.UserJoinedEvent;
 import com.corundumstudio.socketio.AckRequest;
 import com.corundumstudio.socketio.BroadcastOperations;
 import com.corundumstudio.socketio.SocketIOClient;
@@ -67,8 +72,9 @@ class SignalingEventHandlerTest {
 		void 참가자가_방에_입장하면_서비스를_통해_처리된다() {
 			// given
 			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+			JoinResult result = new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", List.of());
 
-			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(1);
+			when(signalingService.joinRoom(eq(request), eq(SESSION_ID), eq(client))).thenReturn(result);
 			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
 			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
 
@@ -83,8 +89,9 @@ class SignalingEventHandlerTest {
 		void 입장_시_같은_방의_다른_참가자들에게_알림을_보낸다() {
 			// given
 			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+			JoinResult result = new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", List.of());
 
-			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(2);
+			when(signalingService.joinRoom(eq(request), eq(SESSION_ID), eq(client))).thenReturn(result);
 			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
 			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
 
@@ -92,15 +99,16 @@ class SignalingEventHandlerTest {
 			handler.onJoin(client, request, ackRequest);
 
 			// then
-			verify(broadcastOperations).sendEvent("user-joined", request);
+			verify(broadcastOperations).sendEvent(eq("user-joined"), eq(client), any(UserJoinedEvent.class));
 		}
 
 		@Test
 		void ACK_요청이_있으면_ACK를_보낸다() {
 			// given
 			JoinRoomRequest request = new JoinRoomRequest(ROOM_CODE, USER_ID, "테스트유저");
+			JoinResult result = new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", List.of());
 
-			when(signalingService.getRoomParticipantCount(ROOM_CODE)).thenReturn(1);
+			when(signalingService.joinRoom(eq(request), eq(SESSION_ID), eq(client))).thenReturn(result);
 			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
 			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
 			when(ackRequest.isAckRequested()).thenReturn(true);
@@ -109,7 +117,7 @@ class SignalingEventHandlerTest {
 			handler.onJoin(client, request, ackRequest);
 
 			// then
-			verify(ackRequest).sendAckData(true);
+			verify(ackRequest).sendAckData(any(Object.class));
 		}
 	}
 
@@ -227,11 +235,29 @@ class SignalingEventHandlerTest {
 
 		@Test
 		void 연결_해제_시_세션이_제거된다() {
+			// given
+			when(signalingService.handleDisconnect(SESSION_ID)).thenReturn(null);
+
 			// when
 			handler.onDisconnect(client);
 
 			// then
-			verify(signalingService).removeSession(SESSION_ID);
+			verify(signalingService).handleDisconnect(SESSION_ID);
+		}
+
+		@Test
+		void 연결_해제_시_같은_방_참가자에게_알림을_보낸다() {
+			// given
+			DisconnectInfo info = new DisconnectInfo(ROOM_CODE, USER_ID, "테스트유저");
+			when(signalingService.handleDisconnect(SESSION_ID)).thenReturn(info);
+			when(socketIOServer.getNamespace("/ws-signaling")).thenReturn(namespace);
+			when(namespace.getRoomOperations(ROOM_CODE)).thenReturn(broadcastOperations);
+
+			// when
+			handler.onDisconnect(client);
+
+			// then
+			verify(broadcastOperations).sendEvent(eq("user-disconnected"), any());
 		}
 	}
 }

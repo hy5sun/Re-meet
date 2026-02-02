@@ -12,6 +12,8 @@
 * 여러 기능을 한꺼번에 구현하고 커밋하기
 * 리팩토링과 새로운 기능 추가를 동시에 커밋하기
 * 한 커밋에 너무 많은 파일(예: 10개 이상)이 포함되는 경우
+* claude의 경우: **NEVER** add "Co-Authored-By: Claude" in commit messages.
+* [BE] [FE]는 커밋메시지가아니라 MR할 때 붙임! 절대 붙이지 마세요!
 
 ### 권장하는 사례
 1. **기능 단위 분리**: 엔티티 → Repository → Service → Controller 순차적 커밋

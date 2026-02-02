@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Service;
 
+import com.comment.webcut.module.signaling.domain.DisconnectInfo;
 import com.comment.webcut.module.signaling.domain.SessionInfo;
 import com.comment.webcut.module.signaling.dto.LayerInfo;
 import com.corundumstudio.socketio.SocketIOClient;
@@ -25,34 +26,80 @@ public class RoomSessionManager {
 	// roomCode -> 레이어 순서
 	private final Map<String, List<LayerInfo>> roomLayerOrders = new ConcurrentHashMap<>();
 
-	public void addSession(String roomCode, String userId, String sessionId, SocketIOClient client) {
+	public void addSession(String roomCode, String userId, String nickname, String sessionId, SocketIOClient client) {
 		roomSessions.putIfAbsent(roomCode, new ConcurrentHashMap<>());
 		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
 
-		SessionInfo sessionInfo = new SessionInfo(userId, sessionId, client);
+		SessionInfo sessionInfo = new SessionInfo(userId, sessionId, nickname, client);
 		sessions.put(userId, sessionInfo);
 		sessionToRoom.put(sessionId, roomCode);
 
 		log.info("Session added: roomCode={}, userId={}, sessionId={}", roomCode, userId, sessionId);
 	}
 
-	public void removeSession(String sessionId) {
+	public DisconnectInfo removeSession(String sessionId) {
 		String roomCode = sessionToRoom.remove(sessionId);
 		if (roomCode == null) {
-			return;
+			return null;
 		}
 
 		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
 		if (sessions != null) {
-			sessions.values().removeIf(info -> info.getSessionId().equals(sessionId));
-			log.info("Session removed: roomCode={}, sessionId={}", roomCode, sessionId);
+			SessionInfo removed = null;
+			for (Map.Entry<String, SessionInfo> entry : sessions.entrySet()) {
+				if (entry.getValue().getSessionId().equals(sessionId)) {
+					removed = entry.getValue();
+					sessions.remove(entry.getKey());
+					break;
+				}
+			}
 
-			// 방에 참가자가 없으면 방 삭제
 			if (sessions.isEmpty()) {
 				roomSessions.remove(roomCode);
+				roomLayerOrders.remove(roomCode);
+				log.info("Room removed (no participants): roomCode={}", roomCode);
+			}
+
+			if (removed != null) {
+				log.info("Session removed: roomCode={}, userId={}, sessionId={}", roomCode, removed.getUserId(),
+					sessionId);
+				return new DisconnectInfo(roomCode, removed.getUserId(), removed.getNickname());
+			}
+		}
+		return null;
+	}
+
+	public SessionInfo getExistingSession(String roomCode, String userId) {
+		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
+		if (sessions == null) {
+			return null;
+		}
+		return sessions.get(userId);
+	}
+
+	public void removeSessionToRoomMapping(String sessionId) {
+		sessionToRoom.remove(sessionId);
+	}
+
+	public SessionInfo removeUserSession(String roomCode, String userId) {
+		Map<String, SessionInfo> sessions = roomSessions.get(roomCode);
+		if (sessions == null) {
+			return null;
+		}
+
+		SessionInfo removed = sessions.remove(userId);
+		if (removed != null) {
+			sessionToRoom.remove(removed.getSessionId());
+			log.info("User session removed (kick): roomCode={}, userId={}, sessionId={}",
+				roomCode, userId, removed.getSessionId());
+
+			if (sessions.isEmpty()) {
+				roomSessions.remove(roomCode);
+				roomLayerOrders.remove(roomCode);
 				log.info("Room removed (no participants): roomCode={}", roomCode);
 			}
 		}
+		return removed;
 	}
 
 	public SocketIOClient getClient(String roomCode, String userId) {

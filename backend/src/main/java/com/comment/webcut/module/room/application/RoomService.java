@@ -2,6 +2,8 @@ package com.comment.webcut.module.room.application;
 
 import static com.comment.webcut.common.exception.value.ErrorCode.ROOM_NOT_FOUND;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
 
@@ -104,6 +106,26 @@ public class RoomService {
 				});
 	}
 
+	public Optional<Room> findRoomByCode(String roomCode) {
+		return roomRepository.findByRoomCode(roomCode);
+	}
+
+	public long countParticipants(UUID roomId) {
+		return participantRepository.countByRoomId(roomId);
+	}
+
+	public Optional<RoomParticipant> findParticipant(String roomCode, UUID memberId) {
+		return roomRepository.findByRoomCode(roomCode)
+			.flatMap(room -> participantRepository.findByRoomIdAndMemberId(room.getId(), memberId));
+	}
+
+	public List<RoomParticipant> getParticipantsForRoom(String roomCode) {
+		Room room = roomRepository
+			.findByRoomCode(roomCode)
+			.orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
+		return participantRepository.findByRoomId(room.getId());
+	}
+
 	@Transactional
 	public void updateParticipantConnection(String roomCode, UUID memberId, boolean connected) {
 		Room room = roomRepository
@@ -112,15 +134,28 @@ public class RoomService {
 
 		participantRepository
 			.findByRoomIdAndMemberId(room.getId(), memberId)
-			.ifPresent(
-				participant -> {
-					// RoomParticipant에 setter가 없으므로 새 객체로 업데이트하거나 setter 추가 필요
-					log.info(
-						"Participant connection updated: roomCode={}, memberId={}, connected={}",
-						roomCode,
-						memberId,
-						connected);
-				});
+			.ifPresent(participant -> {
+				if (connected) {
+					participant.connect();
+				} else {
+					participant.disconnect();
+				}
+				log.info(
+					"Participant connection updated: roomCode={}, memberId={}, connected={}",
+					roomCode,
+					memberId,
+					connected);
+			});
+	}
+
+	@Transactional
+	public void removeParticipant(String roomCode, UUID memberId) {
+		Room room = roomRepository
+			.findByRoomCode(roomCode)
+			.orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
+
+		participantRepository.deleteByRoomIdAndMemberId(room.getId(), memberId);
+		log.info("Participant removed: roomCode={}, memberId={}", roomCode, memberId);
 	}
 
 	@Transactional

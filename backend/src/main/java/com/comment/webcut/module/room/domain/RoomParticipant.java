@@ -40,4 +40,12 @@ public class RoomParticipant extends BaseCreatedTimeEntity {
 
 	@Column(nullable = false)
 	private Boolean connected;
+
+	public void connect() {
+		this.connected = true;
+	}
+
+	public void disconnect() {
+		this.connected = false;
+	}
 }

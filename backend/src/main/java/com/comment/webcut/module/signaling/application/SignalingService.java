@@ -1,13 +1,24 @@
 package com.comment.webcut.module.signaling.application;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.comment.webcut.module.room.application.RoomService;
+import com.comment.webcut.module.room.domain.Room;
+import com.comment.webcut.module.room.domain.RoomParticipant;
+import com.comment.webcut.module.room.domain.value.RoomStatus;
+import com.comment.webcut.module.signaling.domain.DisconnectInfo;
+import com.comment.webcut.module.signaling.domain.JoinResult;
+import com.comment.webcut.module.signaling.domain.KickResult;
+import com.comment.webcut.module.signaling.domain.SessionInfo;
 import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
+import com.comment.webcut.module.signaling.dto.request.KickParticipantRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
@@ -23,23 +34,153 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional(readOnly = true)
 public class SignalingService {
 
+	private static final int MAX_PARTICIPANTS = 3;
+
 	private final RoomSessionManager roomSessionManager;
 	private final RoomService roomService;
 
+	private final ConcurrentHashMap<String, Object> roomLocks = new ConcurrentHashMap<>();
+
 	@Transactional
-	public void joinRoom(JoinRoomRequest request, String sessionId, SocketIOClient client) {
-		// DB에 참가자 저장
-		roomService.addParticipant(
-			request.getRoomCode(),
-			UUID.fromString(request.getUserId()),
-			request.getNickname());
-		log.info("Participant saved to DB: roomCode={}, userId={}", request.getRoomCode(), request.getUserId());
+	public JoinResult joinRoom(JoinRoomRequest request, String sessionId, SocketIOClient client) {
+		String roomCode = request.getRoomCode();
+		String userId = request.getUserId();
+		String nickname = request.getNickname();
 
-		// 인메모리 세션 등록
-		roomSessionManager.addSession(request.getRoomCode(), request.getUserId(), sessionId, client);
+		// 1. 방 존재 여부 확인
+		Optional<Room> roomOpt = roomService.findRoomByCode(roomCode);
+		if (roomOpt.isEmpty()) {
+			return new JoinResult(JoinResult.Status.ROOM_NOT_FOUND, "존재하지 않는 방입니다.", null);
+		}
+		Room room = roomOpt.get();
 
-		// 클라이언트를 Socket.IO room에 추가
-		client.joinRoom(request.getRoomCode());
+		// 2. 방 상태 확인 (WAITING만 입장 가능)
+		if (room.getStatus() != RoomStatus.WAITING) {
+			return new JoinResult(
+				JoinResult.Status.INVALID_ROOM_STATUS,
+				"현재 입장할 수 없는 방입니다. (상태: " + room.getStatus() + ")",
+				null);
+		}
+
+		// 3. 재연결 감지 — 인메모리 세션이 남아있는 경우 (소켓을 끊지 않고 새 소켓으로 접속)
+		SessionInfo existingSession = roomSessionManager.getExistingSession(roomCode, userId);
+		if (existingSession != null) {
+			return handleReconnect(existingSession, roomCode, userId, nickname, sessionId, client, room);
+		}
+
+		// 3.5. 재연결 감지 — 인메모리 세션은 없지만 DB에 참가자 레코드가 남아있는 경우 (소켓 끊고 재접속)
+		Optional<RoomParticipant> existingParticipant = roomService.findParticipant(roomCode, UUID.fromString(userId));
+		if (existingParticipant.isPresent()) {
+			roomService.updateParticipantConnection(roomCode, UUID.fromString(userId), true);
+			roomSessionManager.addSession(roomCode, userId, nickname, sessionId, client);
+			client.joinRoom(roomCode);
+
+			log.info("User reconnected (from DB): roomCode={}, userId={}", roomCode, userId);
+			List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
+			return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants);
+		}
+
+		// 4. 인원 제한 확인 + 참가자 추가 (per-room lock으로 레이스컨디션 방지)
+		Object lock = roomLocks.computeIfAbsent(roomCode, k -> new Object());
+		synchronized (lock) {
+			long currentCount = roomService.countParticipants(room.getId());
+			if (currentCount >= MAX_PARTICIPANTS) {
+				return new JoinResult(JoinResult.Status.ROOM_FULL, "방 인원이 가득 찼습니다.", null);
+			}
+
+			// 5. 정상 join
+			roomService.addParticipant(roomCode, UUID.fromString(userId), nickname);
+			roomSessionManager.addSession(roomCode, userId, nickname, sessionId, client);
+			client.joinRoom(roomCode);
+		}
+
+		log.info("User joined: roomCode={}, userId={}", roomCode, userId);
+		List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
+		return new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", participants);
+	}
+
+	private JoinResult handleReconnect(SessionInfo existingSession, String roomCode, String userId,
+		String nickname, String sessionId, SocketIOClient client, Room room) {
+
+		// 기존 소켓 연결 끊기
+		SocketIOClient oldClient = existingSession.getClient();
+		if (oldClient != null && oldClient.isChannelOpen()) {
+			String oldSessionId = existingSession.getSessionId();
+			// old session의 @OnDisconnect에서 broadcast 방지를 위해 매핑만 먼저 제거
+			roomSessionManager.removeSessionToRoomMapping(oldSessionId);
+			oldClient.disconnect();
+		}
+
+		// 새 세션 등록
+		roomSessionManager.addSession(roomCode, userId, nickname, sessionId, client);
+		client.joinRoom(roomCode);
+
+		// DB 연결 상태 업데이트
+		roomService.updateParticipantConnection(roomCode, UUID.fromString(userId), true);
+
+		log.info("User reconnected: roomCode={}, userId={}", roomCode, userId);
+		List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
+		return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants);
+	}
+
+	@Transactional
+	public DisconnectInfo handleDisconnect(String sessionId) {
+		DisconnectInfo info = roomSessionManager.removeSession(sessionId);
+		if (info != null) {
+			try {
+				roomService.updateParticipantConnection(
+					info.getRoomCode(),
+					UUID.fromString(info.getUserId()),
+					false);
+			} catch (Exception e) {
+				log.error("Failed to update DB connection status on disconnect: userId={}, error={}",
+					info.getUserId(), e.getMessage());
+			}
+		}
+		return info;
+	}
+
+	private List<JoinResult.ParticipantInfo> buildParticipantList(String roomCode, Room room) {
+		List<RoomParticipant> dbParticipants = roomService.getParticipantsForRoom(roomCode);
+		return dbParticipants.stream()
+			.map(p -> JoinResult.ParticipantInfo.builder()
+				.userId(p.getMemberId().toString())
+				.nickname(p.getNickname())
+				.isHost(p.getMemberId().equals(room.getHostId()))
+				.ready(p.getReady())
+				.connected(p.getConnected())
+				.build())
+			.toList();
+	}
+
+	@Transactional
+	public KickResult kickParticipant(KickParticipantRequest request) {
+		String roomCode = request.getRoomCode();
+		String requesterId = request.getRequesterId();
+		String targetUserId = request.getTargetUserId();
+
+		// 1. 방 존재 확인
+		Optional<Room> roomOpt = roomService.findRoomByCode(roomCode);
+		if (roomOpt.isEmpty()) {
+			return new KickResult(KickResult.Status.ROOM_NOT_FOUND, "존재하지 않는 방입니다.", targetUserId, null, null);
+		}
+		Room room = roomOpt.get();
+
+		// 2. 요청자가 방장인지 확인
+		if (!room.getHostId().toString().equals(requesterId)) {
+			return new KickResult(KickResult.Status.NOT_HOST, "방장만 강제퇴장시킬 수 있습니다.", targetUserId, null, null);
+		}
+
+		// 3. 인메모리 세션 제거
+		SessionInfo kickedSession = roomSessionManager.removeUserSession(roomCode, targetUserId);
+		String nickname = kickedSession != null ? kickedSession.getNickname() : null;
+		SocketIOClient targetClient = kickedSession != null ? kickedSession.getClient() : null;
+
+		// 4. DB 참가자 삭제
+		roomService.removeParticipant(roomCode, UUID.fromString(targetUserId));
+
+		log.info("User kicked: roomCode={}, targetUserId={}, by={}", roomCode, targetUserId, requesterId);
+		return new KickResult(KickResult.Status.SUCCESS, "강제퇴장 성공", targetUserId, nickname, targetClient);
 	}
 
 	public void forwardSignal(SignalMessage message, String eventType) {
@@ -70,10 +211,6 @@ public class SignalingService {
 			request.getUserId(),
 			request.getX(),
 			request.getY());
-	}
-
-	public void removeSession(String sessionId) {
-		roomSessionManager.removeSession(sessionId);
 	}
 
 	public void updateLayerOrder(ZIndexUpdateRequest request) {
