@@ -26,6 +26,11 @@ public class MemberRepositoryImpl implements MemberRepository {
 	}
 
 	@Override
+	public Optional<Member> findByNickname(String nickname) {
+		return jpaRepository.findByNickname(nickname);
+	}
+
+	@Override
 	public Member save(Member member) {
 		return jpaRepository.save(member);
 	}

@@ -23,6 +23,7 @@ public enum ErrorCode {
 	// member
 	MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "MEMBER_NOT_FOUND", "존재하지 않는 회원입니다."),
 	EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), "EMAIL_ALREADY_EXISTS", "이미 사용 중인 이메일입니다."),
+	NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT.value(), "NICKNAME_ALREADY_EXISTS", "이미 사용 중인 닉네임입니다."),
 
 	// avatar
 	AVATAR_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "AVATAR_NOT_FOUND", "존재하지 않는 아바타입니다."),

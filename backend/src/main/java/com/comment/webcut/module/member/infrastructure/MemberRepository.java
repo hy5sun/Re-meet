@@ -10,6 +10,8 @@ public interface MemberRepository {
 
 	Optional<Member> findById(UUID id);
 
+	Optional<Member> findByNickname(String nickname);
+
 	Member save(Member member);
 
 	boolean existsByEmail(String email);
