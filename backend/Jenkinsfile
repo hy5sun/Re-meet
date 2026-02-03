@@ -16,7 +16,6 @@ pipeline {
         SPRING_PROFILES_ACTIVE = "stag"
         APP_CORS_ALLOWED_ORIGINS = "https://i14a706.p.ssafy.io,http://localhost:5173"
     }
-    }
 
     stages {
         // 1 깃랩에서 코드 가져오기
