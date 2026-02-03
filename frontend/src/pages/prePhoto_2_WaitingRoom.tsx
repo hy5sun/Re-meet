@@ -17,6 +17,21 @@ import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { getRoomInfo } from "@/api/roomService";
 
 export default function PrePhotoWaitingRoom() {
+    // 진단용: participants, peers, myStream, 내 connected 상태 추적
+    useEffect(() => {
+      // participants, peers, 내 stream, 내 connected 상태
+      const roomStore = useRoomStore.getState();
+      const webrtcStore = useWebRTCStore.getState();
+      const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+      const myParticipant = roomStore.roomInfo?.participants.find(p => p.id === myUserId);
+      console.log('[WaitingRoom][DIAG] participants:', roomStore.roomInfo?.participants);
+      console.log('[WaitingRoom][DIAG] peers:', webrtcStore.peers);
+      console.log('[WaitingRoom][DIAG] myStream:', webrtcStore.myStream);
+      console.log('[WaitingRoom][DIAG] 내 participant:', myParticipant);
+      if (myParticipant) {
+        console.log('[WaitingRoom][DIAG] 내 connected:', myParticipant.connected);
+      }
+    });
   const navigate = useNavigate();
 
   // Auth
@@ -88,25 +103,33 @@ export default function PrePhotoWaitingRoom() {
    * 초기화
    */
   useEffect(() => {
-    if (hasJoined) return;
+    if (hasJoined) {
+      console.log('[WaitingRoom] 이미 hasJoined=true, 초기화 스킵');
+      return;
+    }
 
     if (!isAuthenticated || !user) {
+      console.warn('[WaitingRoom] 인증 실패: user', user);
       alert("로그인이 필요합니다.");
       navigate("/login", { replace: true });
       return;
     }
 
     if (!roomCode) {
+      console.warn('[WaitingRoom] roomCode 없음');
       alert("방 정보가 없습니다.");
       navigate("/pre-photo/select-ai", { replace: true });
       return;
     }
 
+    // ✅ 반드시 내 userId를 store에 먼저 세팅
+    useRoomStore.getState().setMyUserId(user.id);
+
     let cancelled = false;
 
     const initialize = async () => {
       try {
-        console.log("🔧 초기화 시작");
+        console.log("🔧 초기화 시작", { user, roomCode });
 
         // ✅ 1. RoomStore 설정
         const roomStore = useRoomStore.getState();
@@ -124,23 +147,26 @@ export default function PrePhotoWaitingRoom() {
         if (cancelled) return;
 
         // ✅ 5. RoomInfo가 없으면 REST로 강제 fetch (참가자 코드입장 케이스)
-        if (!useRoomStore.getState().roomInfo) {
+        const afterJoinRoomInfo = useRoomStore.getState().roomInfo;
+        console.log('[WaitingRoom] joinRoom 후 roomInfo:', afterJoinRoomInfo);
+        if (!afterJoinRoomInfo) {
           try {
             let info = await getRoomInfo(roomCode);
+            console.log('[WaitingRoom] getRoomInfo API 결과:', info);
             // 게스트가 입장할 때는 무조건 대기실로 상태를 맞춘다
             if (info.status !== 'WAITING') {
               info = { ...info, status: 'WAITING' };
               console.log('[WaitingRoom] RoomInfo.status 강제 WAITING으로 변경');
             }
             useRoomStore.getState().setRoomInfo(info);
-            console.log("[WaitingRoom] RoomInfo fetched after joinRoom");
+            console.log("[WaitingRoom] RoomInfo fetched after joinRoom", info);
           } catch (e) {
             console.error("[WaitingRoom] RoomInfo fetch failed after joinRoom", e);
           }
         }
 
         setHasJoined(true);
-        console.log("✅ 대기실 초기화 완료");
+        console.log("✅ 대기실 초기화 완료", useRoomStore.getState().roomInfo);
       } catch (error) {
         if (cancelled) return;
         console.error("❌ 대기실 초기화 실패:", error);
@@ -168,6 +194,14 @@ export default function PrePhotoWaitingRoom() {
     if (videoEl && videoEl.srcObject !== myStream) {
       videoEl.srcObject = myStream;
     }
+    // 내 participant의 connected를 true로 업데이트
+    const roomStore = useRoomStore.getState();
+    const myParticipant = roomStore.roomInfo?.participants.find(p => p.id === myUserId);
+    if (myParticipant && !myParticipant.connected) {
+      roomStore.updateParticipant(myUserId, { connected: true });
+      console.log('[WaitingRoom][useEffect-myStream] 내 participant.connected를 true로 업데이트');
+    }
+    console.log('[WaitingRoom][useEffect-myStream] myUserId:', myUserId, 'myStream:', myStream, 'videoEl:', videoEl);
   }, [myStream, myUserId]);
 
   /**
@@ -179,6 +213,7 @@ export default function PrePhotoWaitingRoom() {
       if (videoEl && peer.stream && videoEl.srcObject !== peer.stream) {
         videoEl.srcObject = peer.stream;
       }
+      console.log('[WaitingRoom][useEffect-peers] peerId:', peerId, 'peer:', peer, 'videoEl:', videoEl);
     });
   }, [peers]);
 

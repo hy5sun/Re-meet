@@ -134,12 +134,11 @@ export const useRoomStore = create<RoomState>()(
           let participants = info.participants || [];
           let myUserId = state.myUserId;
           const myNickname = state.myNickname;
-          // hostId가 있고 내 userId가 없으면 hostId를 내 userId로 동기화
-          if ((!myUserId || myUserId === '') && info.hostId) {
+          // hostId가 있고 내 userId가 없으면 (즉, 최초 방 생성자만) hostId를 내 userId로 동기화
+          if ((!myUserId || myUserId === '') && info.hostId && participants.length === 0) {
             myUserId = info.hostId;
-            // 상태에도 반영
             set({ myUserId: info.hostId });
-            console.log('[RoomStore] myUserId를 hostId로 동기화:', info.hostId);
+            console.log('[RoomStore] myUserId를 hostId로 동기화 (방 생성자):', info.hostId);
           }
           // 내 participant가 여러 번 들어가는 것 방지: 내 id로 된 항목은 모두 제거
           if (myUserId) {
@@ -163,20 +162,35 @@ export const useRoomStore = create<RoomState>()(
                 nickname: typeof myNickname === 'string' ? myNickname : '',
                 isHost: info.hostId === myUserId,
                 ready: false,
-                connected: true,
+                connected: false, // 연결은 WebRTC 이벤트에서만 true로 변경
                 audioEnabled: true,
                 videoEnabled: true,
               },
             ];
             console.log('[RoomStore] setRoomInfo: 내 participant 자동 추가');
           }
-          // connected/audioEnabled/videoEnabled가 undefined인 경우 true로 보정
-          participants = participants.map((p) => ({
-            ...p,
-            connected: p.connected === undefined ? true : p.connected,
-            audioEnabled: p.audioEnabled === undefined ? true : p.audioEnabled,
-            videoEnabled: p.videoEnabled === undefined ? true : p.videoEnabled,
-          }));
+          // 모든 참가자의 isHost 값을 hostId 기준으로 동기화, connected는 서버/초기값만 반영
+          participants = participants.map((p) => {
+            // 내 participant라면 connected가 이미 true면 유지, 아니면 false
+            if (p.id === myUserId) {
+              console.log('[RoomStore][setRoomInfo] 내 participant 처리:', p);
+              return {
+                ...p,
+                isHost: info.hostId === p.id,
+                connected: p.connected === true ? true : false,
+                audioEnabled: p.audioEnabled === undefined ? true : p.audioEnabled,
+                videoEnabled: p.videoEnabled === undefined ? true : p.videoEnabled,
+              };
+            }
+            return {
+              ...p,
+              isHost: info.hostId === p.id,
+              connected: p.connected === undefined ? false : p.connected,
+              audioEnabled: p.audioEnabled === undefined ? true : p.audioEnabled,
+              videoEnabled: p.videoEnabled === undefined ? true : p.videoEnabled,
+            };
+          });
+          console.log('[RoomStore][setRoomInfo] participants(after):', participants);
           return {
             roomInfo: {
               ...info,
@@ -258,7 +272,7 @@ export const useRoomStore = create<RoomState>()(
       },
 
       setParticipantStream: (userId, stream) => {
-        get().updateParticipant(userId, { stream });
+        get().updateParticipant(userId, { stream, connected: true });
       },
 
       setParticipantPosition: (userId, x, y) => {
