@@ -1,6 +1,7 @@
 package com.comment.webcut.module.signaling.application;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,6 +17,7 @@ import com.comment.webcut.module.signaling.domain.DisconnectInfo;
 import com.comment.webcut.module.signaling.domain.JoinResult;
 import com.comment.webcut.module.signaling.domain.KickResult;
 import com.comment.webcut.module.signaling.domain.SessionInfo;
+import com.comment.webcut.module.signaling.dto.LayerInfo;
 import com.comment.webcut.module.signaling.dto.request.GenericEventRequest;
 import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.KickParticipantRequest;
@@ -23,6 +25,7 @@ import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
 import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
+import com.comment.webcut.module.signaling.infrastructure.UserSessionData;
 import com.corundumstudio.socketio.SocketIOClient;
 
 import lombok.RequiredArgsConstructor;
@@ -77,7 +80,9 @@ public class SignalingService {
 
 			log.info("User reconnected (from DB): roomCode={}, userId={}", roomCode, userId);
 			List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
-			return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants);
+			String currentStage = roomSessionManager.getRoomStage(roomCode);
+			List<LayerInfo> layers = roomSessionManager.getLayerOrder(roomCode);
+			return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants, currentStage, layers);
 		}
 
 		// 4. 인원 제한 확인 + 참가자 추가 (per-room lock으로 레이스컨디션 방지)
@@ -92,11 +97,16 @@ public class SignalingService {
 			roomService.addParticipant(roomCode, UUID.fromString(userId), nickname);
 			roomSessionManager.addSession(roomCode, userId, nickname, sessionId, client);
 			client.joinRoom(roomCode);
+
+			// 6. Redis 방 초기화 (첫 참가자 = 방장일 때만 실행)
+			roomSessionManager.initializeRoomIfNeeded(roomCode, room.getHostId().toString());
 		}
 
 		log.info("User joined: roomCode={}, userId={}", roomCode, userId);
 		List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
-		return new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", participants);
+		String currentStage = roomSessionManager.getRoomStage(roomCode);
+		List<LayerInfo> layers = roomSessionManager.getLayerOrder(roomCode);
+		return new JoinResult(JoinResult.Status.SUCCESS, "입장 성공", participants, currentStage, layers);
 	}
 
 	private JoinResult handleReconnect(SessionInfo existingSession, String roomCode, String userId,
@@ -120,7 +130,9 @@ public class SignalingService {
 
 		log.info("User reconnected: roomCode={}, userId={}", roomCode, userId);
 		List<JoinResult.ParticipantInfo> participants = buildParticipantList(roomCode, room);
-		return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants);
+		String currentStage = roomSessionManager.getRoomStage(roomCode);
+		List<LayerInfo> layers = roomSessionManager.getLayerOrder(roomCode);
+		return new JoinResult(JoinResult.Status.RECONNECTED, "재연결 성공", participants, currentStage, layers);
 	}
 
 	@Transactional
@@ -142,14 +154,25 @@ public class SignalingService {
 
 	private List<JoinResult.ParticipantInfo> buildParticipantList(String roomCode, Room room) {
 		List<RoomParticipant> dbParticipants = roomService.getParticipantsForRoom(roomCode);
+		// Redis에서 실시간 상태 조회
+		Map<String, UserSessionData> redisSessions = roomSessionManager.getAllUserSessions(roomCode);
+
 		return dbParticipants.stream()
-			.map(p -> JoinResult.ParticipantInfo.builder()
-				.userId(p.getMemberId().toString())
-				.nickname(p.getNickname())
-				.isHost(p.getMemberId().equals(room.getHostId()))
-				.ready(p.getReady())
-				.connected(p.getConnected())
-				.build())
+			.map(p -> {
+				String oderId = p.getMemberId().toString();
+				// Redis에서 실시간 상태 가져오기 (없으면 DB 값 사용)
+				UserSessionData redisData = redisSessions.get(oderId);
+
+				return JoinResult.ParticipantInfo.builder()
+					.userId(oderId)
+					.nickname(p.getNickname())
+					.isHost(p.getMemberId().equals(room.getHostId()))
+					.ready(redisData != null ? redisData.getReady() : p.getReady())
+					.connected(p.getConnected())
+					.x(redisData != null ? redisData.getX() : 0.0)
+					.y(redisData != null ? redisData.getY() : 0.0)
+					.build();
+			})
 			.toList();
 	}
 
@@ -196,13 +219,45 @@ public class SignalingService {
 		}
 	}
 
+	@Transactional
 	public void updateReadyStatus(ReadyStatusRequest request) {
-		roomSessionManager.updateReadyStatus(
-			request.getRoomCode(),
-			request.getUserId(),
-			request.getReady());
-		log.info("Ready status updated: roomCode={}, userId={}, ready={}",
-			request.getRoomCode(), request.getUserId(), request.getReady());
+		String roomCode = request.getRoomCode();
+		String oderId = request.getUserId();
+		Boolean ready = request.getReady();
+
+		// 1. Redis 업데이트
+		roomSessionManager.updateReadyStatus(roomCode, oderId, ready);
+
+		// 2. DB 업데이트
+		try {
+			roomService.updateParticipantReady(roomCode, UUID.fromString(oderId), ready);
+		} catch (Exception e) {
+			log.error("Failed to update ready status in DB: roomCode={}, userId={}, error={}",
+				roomCode, oderId, e.getMessage());
+		}
+
+		log.info("Ready status updated (Redis + DB): roomCode={}, userId={}, ready={}",
+			roomCode, oderId, ready);
+	}
+
+	public void handleStageChange(String roomCode, Object payload) {
+		if (payload instanceof Map) {
+			@SuppressWarnings("unchecked") Map<String, Object> payloadMap = (Map<String, Object>)payload;
+			Object stageObj = payloadMap.get("stage");
+			if (stageObj != null) {
+				String stage = stageObj.toString();
+				roomSessionManager.updateRoomStage(roomCode, stage);
+				log.info("Room stage saved to Redis: roomCode={}, stage={}", roomCode, stage);
+			}
+		}
+	}
+
+	public String getRoomStage(String roomCode) {
+		return roomSessionManager.getRoomStage(roomCode);
+	}
+
+	public List<LayerInfo> getRoomLayers(String roomCode) {
+		return roomSessionManager.getLayerOrder(roomCode);
 	}
 
 	public void updateCoordinates(MoveCoordinateRequest request) {

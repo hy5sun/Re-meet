@@ -80,14 +80,22 @@ public class SignalingEventHandler {
 
 			switch (result.getStatus()) {
 				case SUCCESS -> {
-					JoinAckResponse ack = JoinAckResponse.success("입장 성공", result.getParticipants());
+					JoinAckResponse ack = JoinAckResponse.success(
+						"입장 성공",
+						result.getParticipants(),
+						result.getCurrentStage(),
+						result.getLayers());
 					sendAck(ackRequest, ack);
 
 					UserJoinedEvent event = new UserJoinedEvent(request.getUserId(), request.getNickname());
 					broadcastToRoomExcept(request.getRoomCode(), "user-joined", event, client);
 				}
 				case RECONNECTED -> {
-					JoinAckResponse ack = JoinAckResponse.success("재연결 성공", result.getParticipants());
+					JoinAckResponse ack = JoinAckResponse.success(
+						"재연결 성공",
+						result.getParticipants(),
+						result.getCurrentStage(),
+						result.getLayers());
 					sendAck(ackRequest, ack);
 
 					UserReconnectedEvent event = new UserReconnectedEvent(request.getUserId(), request.getNickname());
@@ -230,6 +238,11 @@ public class SignalingEventHandler {
 			request.getRoomCode(), request.getSenderId(), request.getEventType());
 
 		try {
+			// stage-change 이벤트면 Redis에 저장
+			if ("stage-change".equals(request.getEventType())) {
+				signalingService.handleStageChange(request.getRoomCode(), request.getPayload());
+			}
+
 			broadcastToRoom(request.getRoomCode(), request.getEventType(), request);
 			sendAck(ackRequest, true);
 		} catch (Exception e) {

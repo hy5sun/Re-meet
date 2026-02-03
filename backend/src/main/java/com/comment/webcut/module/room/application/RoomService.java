@@ -48,19 +48,11 @@ public class RoomService {
 
 		Room savedRoom = roomRepository.save(room);
 
-		// 방장을 참가자로 추가
-		RoomParticipant hostParticipant = RoomParticipant.builder()
-			.roomId(savedRoom.getId())
-			.memberId(hostId)
-			.ready(false)
-			.connected(false)
-			.build();
-
-		participantRepository.save(hostParticipant);
+		// 방장 참가자는 웹소켓 join 시 추가됨 (자동 추가 제거)
 
 		log.info("Room created: roomCode={}, hostId={}", roomCode, hostId);
 
-		return RoomResponse.from(savedRoom, participantRepository.findByRoomId(savedRoom.getId()));
+		return RoomResponse.from(savedRoom, List.of());
 	}
 
 	public RoomResponse getRoomByCode(String roomCode) {
@@ -145,6 +137,24 @@ public class RoomService {
 					roomCode,
 					memberId,
 					connected);
+			});
+	}
+
+	@Transactional
+	public void updateParticipantReady(String roomCode, UUID memberId, boolean ready) {
+		Room room = roomRepository
+			.findByRoomCode(roomCode)
+			.orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
+
+		participantRepository
+			.findByRoomIdAndMemberId(room.getId(), memberId)
+			.ifPresent(participant -> {
+				participant.updateReady(ready);
+				log.info(
+					"Participant ready updated: roomCode={}, memberId={}, ready={}",
+					roomCode,
+					memberId,
+					ready);
 			});
 	}
 
