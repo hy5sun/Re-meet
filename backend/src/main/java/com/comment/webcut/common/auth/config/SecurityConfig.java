@@ -1,5 +1,6 @@
 package com.comment.webcut.common.auth.config;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -59,7 +60,6 @@ public class SecurityConfig {
 			.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
 			.securityContext(context -> context.requireExplicitSave(false))
 			.authorizeHttpRequests(auth -> auth
-				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS preflight 요청 허용
 				.requestMatchers(
 					"/swagger-ui/**", // Swagger UI
 					"/v3/api-docs/**", // Swagger API Docs
@@ -89,7 +89,7 @@ public class SecurityConfig {
 	public CorsConfigurationSource corsConfigurationSource() {
 		CorsConfiguration configuration = new CorsConfiguration();
 
-		configuration.setAllowedOrigins(List.of(allowedOrigins));
+		configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
 		configuration.setAllowedHeaders(Collections.singletonList("*"));
 		configuration.setExposedHeaders(List.of("Authorization", "Set-Cookie"));
