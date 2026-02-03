@@ -126,7 +126,12 @@ export default function PrePhotoWaitingRoom() {
         // ✅ 5. RoomInfo가 없으면 REST로 강제 fetch (참가자 코드입장 케이스)
         if (!useRoomStore.getState().roomInfo) {
           try {
-            const info = await getRoomInfo(roomCode);
+            let info = await getRoomInfo(roomCode);
+            // 게스트가 입장할 때는 무조건 대기실로 상태를 맞춘다
+            if (info.status !== 'WAITING') {
+              info = { ...info, status: 'WAITING' };
+              console.log('[WaitingRoom] RoomInfo.status 강제 WAITING으로 변경');
+            }
             useRoomStore.getState().setRoomInfo(info);
             console.log("[WaitingRoom] RoomInfo fetched after joinRoom");
           } catch (e) {
