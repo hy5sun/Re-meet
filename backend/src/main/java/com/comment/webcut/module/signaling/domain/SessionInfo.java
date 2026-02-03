@@ -28,4 +28,15 @@ public class SessionInfo {
 		this.nickname = nickname;
 		this.client = client;
 	}
+
+	public SessionInfo(String userId, String sessionId, String nickname, SocketIOClient client,
+		Boolean ready, Double x, Double y) {
+		this.userId = userId;
+		this.sessionId = sessionId;
+		this.nickname = nickname;
+		this.client = client;
+		this.ready = ready != null ? ready : false;
+		this.x = x != null ? x : 0.0;
+		this.y = y != null ? y : 0.0;
+	}
 }

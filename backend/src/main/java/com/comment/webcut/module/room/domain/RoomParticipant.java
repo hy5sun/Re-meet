@@ -48,4 +48,8 @@ public class RoomParticipant extends BaseCreatedTimeEntity {
 	public void disconnect() {
 		this.connected = false;
 	}
+
+	public void updateReady(boolean ready) {
+		this.ready = ready;
+	}
 }

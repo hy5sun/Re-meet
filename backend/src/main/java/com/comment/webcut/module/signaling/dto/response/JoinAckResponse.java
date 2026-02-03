@@ -3,6 +3,7 @@ package com.comment.webcut.module.signaling.dto.response;
 import java.util.List;
 
 import com.comment.webcut.module.signaling.domain.JoinResult;
+import com.comment.webcut.module.signaling.dto.LayerInfo;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,8 +20,11 @@ public class JoinAckResponse {
 	private String reason;
 	private String message;
 	private List<ParticipantDto> participants;
+	private String currentStage;
+	private List<LayerInfo> layers;
 
-	public static JoinAckResponse success(String message, List<JoinResult.ParticipantInfo> participants) {
+	public static JoinAckResponse success(String message, List<JoinResult.ParticipantInfo> participants,
+		String currentStage, List<LayerInfo> layers) {
 		List<ParticipantDto> dtos = participants.stream()
 			.map(p -> ParticipantDto.builder()
 				.userId(p.getUserId())
@@ -28,6 +32,8 @@ public class JoinAckResponse {
 				.isHost(p.isHost())
 				.ready(p.isReady())
 				.connected(p.isConnected())
+				.x(p.getX())
+				.y(p.getY())
 				.build())
 			.toList();
 
@@ -35,7 +41,14 @@ public class JoinAckResponse {
 			.success(true)
 			.message(message)
 			.participants(dtos)
+			.currentStage(currentStage)
+			.layers(layers)
 			.build();
+	}
+
+	// 기존 메서드 호환 (currentStage, layers 없이)
+	public static JoinAckResponse success(String message, List<JoinResult.ParticipantInfo> participants) {
+		return success(message, participants, null, null);
 	}
 
 	public static JoinAckResponse error(String reason, String message) {
@@ -56,5 +69,7 @@ public class JoinAckResponse {
 		private boolean isHost;
 		private boolean ready;
 		private boolean connected;
+		private Double x;
+		private Double y;
 	}
 }

@@ -138,6 +138,8 @@ interface JoinAckResponse {
   reason?: string;           // 실패 사유 코드 (실패 시)
   message: string;           // 상세 메시지
   participants?: Participant[];  // 현재 방 참가자 목록 (성공 시)
+  currentStage?: string;     // 현재 방 진행 단계 (성공 시)
+  layers?: LayerInfo[];      // 현재 레이어 순서 (성공 시)
 }
 
 interface Participant {
@@ -146,8 +148,29 @@ interface Participant {
   isHost: boolean;      // 방장 여부
   ready: boolean;       // 준비 상태
   connected: boolean;   // 현재 연결 상태
+  x?: number;           // X 좌표
+  y?: number;           // Y 좌표
+}
+
+interface LayerInfo {
+  userId: string;       // 사용자 UUID
+  type: string;         // 레이어 타입 ("user", "bg", "ai")
+  nickname: string;     // 닉네임
+  zIndex: number;       // z-index (0 = 맨 위)
 }
 ```
+
+**currentStage 값**:
+
+| stage | 설명 |
+|-------|------|
+| `waiting-room` | 대기실 (기본값) |
+| `select-avatar` | 아바타 선택 |
+| `select-bg` | 배경 선택 |
+| `waiting-booth` | 부스 대기 |
+| `booth` | 부스 촬영 |
+| `decorate` | 꾸미기 |
+| `result` | 결과 |
 
 **ACK 실패 사유 코드**:
 
@@ -170,7 +193,17 @@ socket.emit("join", {
   // ACK 콜백
   if (ack.success) {
     console.log("입장 성공!", ack.participants);
-    // ack.participants = [{ userId, nickname, isHost, ready, connected }, ...]
+    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y }, ...]
+    // ack.currentStage = "waiting-room" | "select-bg" | ...
+    // ack.layers = [{ userId, type, nickname, zIndex }, ...]
+
+    // 재연결 시 상태 복원
+    if (ack.currentStage) {
+      setCurrentStage(ack.currentStage);
+    }
+    if (ack.layers && ack.layers.length > 0) {
+      ack.layers.forEach(layer => setLayerZIndex(layer.userId, layer.zIndex));
+    }
   } else {
     console.log("입장 실패:", ack.reason, ack.message);
     // ack.reason = "ROOM_NOT_FOUND" | "ROOM_FULL" | "INVALID_ROOM_STATUS" | "INTERNAL_ERROR"
@@ -816,6 +849,8 @@ socket.on("filter-changed", (data) => {
 
 **Direction**: Client → Server → Client (Broadcast, 본인 포함)
 
+**특수 처리**: `eventType`이 `"stage-change"`인 경우, 서버가 Redis에 stage 값을 저장합니다. 이후 재연결 시 join ACK의 `currentStage`로 반환됩니다.
+
 **예시**:
 
 ```jsx
@@ -830,6 +865,23 @@ socket.emit("send-all", {
 // 수신 - 본인 포함 모든 참가자가 받음
 socket.on("timer-sync", (data) => {
   console.log(data.senderId, data.payload.remaining);
+});
+```
+
+**stage-change 예시** (서버에 stage 저장):
+
+```jsx
+// stage 변경 시 - 서버가 Redis에 저장함
+socket.emit("send-all", {
+  roomCode: "615308",
+  senderId: myUserId,
+  eventType: "stage-change",      // ⚠️ "state-change" 아님!
+  payload: { stage: "select-bg" }
+});
+
+// 수신
+socket.on("stage-change", (data) => {
+  setCurrentStage(data.payload.stage);
 });
 ```
 
@@ -871,11 +923,55 @@ socket.on("test-event", (data) => {
 
 join 이벤트는 `JoinAckResponse` 객체를 ACK로 반환합니다. 성공/실패 여부와 상세 정보를 포함합니다.
 
+아래처럼옴
+```
+{
+    "success": true,
+    "message": "재연결 성공",
+    "participants": [
+        {
+            "userId": "1279656c-b399-42c5-8294-a659df5359c3",
+            "nickname": "comment2",
+            "ready": false,
+            "connected": true,
+            "x": 0,
+            "y": 0,
+            "host": true
+        },
+        {
+            "userId": "2279656c-b399-42c5-8294-a659df5359c1",
+            "ready": false,
+            "connected": true,
+            "x": 0,
+            "y": 0,
+            "host": false
+        }
+    ],
+    "currentStage": "select-bg2334",
+    "layers": [
+        {
+            "userId": "1c4301d1-2e2d-4641-b042-987ddb8cdbe1",
+            "type": "user",
+            "nickname": "홍길동",
+            "zIndex": 0
+        },
+        {
+            "userId": "1c4301d1-2e2d-4641-b042-987ddb8cdbe2",
+            "type": "user",
+            "nickname": "김철수",
+            "zIndex": 1
+        }
+    ]
+}
+```
+
 ```jsx
 socket.emit("join", { roomCode, userId, nickname }, (ack) => {
   if (ack.success) {
     // ack.message = "입장 성공" 또는 "재연결 성공"
-    // ack.participants = [{ userId, nickname, isHost, ready, connected }, ...]
+    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y }, ...]
+    // ack.currentStage = "waiting-room" | "select-bg" | ... (현재 진행 단계)
+    // ack.layers = [{ userId, type, nickname, zIndex }, ...] (레이어 순서)
   } else {
     // ack.reason = "ROOM_NOT_FOUND" | "ROOM_FULL" | "INVALID_ROOM_STATUS" | "INTERNAL_ERROR"
     // ack.message = 사용자에게 표시할 메시지
@@ -900,17 +996,28 @@ boolean 값으로 ACK가 반환됩니다. `true`는 서버 처리 성공, `false
 > 주의: ID 같은거 틀리게 입력해도 형식만 맞으면 현재 true를 반환함. 제대로 서버에 반영(+ 다른사람에게 전송) 되는것은 join → user-joined 같이 약속된 응답이 올때 성공했다고 믿어야함.
 
 
-**SessionInfo 필드** (서버 메모리에서 관리):
+**SessionInfo 필드** (Redis + 인메모리 하이브리드 관리):
 
-| 필드 | 타입 | 설명 |
-|------|------|------|
-| userId | String | 사용자 ID |
-| sessionId | String | Socket.IO 세션 ID |
-| nickname | String | 닉네임 (disconnect 시 broadcast에 사용) |
-| client | SocketIOClient | 소켓 클라이언트 객체 |
-| ready | Boolean | 준비 상태 (기본값: false) |
-| x | Double | X 좌표 (기본값: 0.0) |
-| y | Double | Y 좌표 (기본값: 0.0) |
+| 필드 | 타입 | 저장 위치 | 설명 |
+|------|------|----------|------|
+| userId | String | Redis | 사용자 ID |
+| sessionId | String | Redis | Socket.IO 세션 ID |
+| nickname | String | Redis | 닉네임 |
+| client | SocketIOClient | 인메모리 | 소켓 클라이언트 객체 (직렬화 불가) |
+| ready | Boolean | Redis + DB | 준비 상태 (기본값: false) |
+| x | Double | Redis | X 좌표 (기본값: 0.0) |
+| y | Double | Redis | Y 좌표 (기본값: 0.0) |
+
+**Redis 키 구조** (참고용):
+
+| 키 패턴 | 설명 | TTL |
+|---------|------|-----|
+| `room:session:{roomCode}:stage` | 현재 진행 단계 | 24시간 |
+| `room:session:{roomCode}:hostId` | 방장 ID | 24시간 |
+| `room:session:{roomCode}:users:{userId}` | 사용자 세션 데이터 | 24시간 |
+| `room:session:{roomCode}:layers` | 레이어 순서 | 24시간 |
+
+> 모든 키는 24시간 TTL이 설정되며, 방의 모든 참가자가 나가면 즉시 삭제됩니다.
 
 
 
