@@ -1,13 +1,14 @@
 # remove_bg.py
 import os
 import sys
+import subprocess
 import cv2
 import torch
 import numpy as np
 from tqdm import tqdm
-from torch.utils.data import DataLoader
 from torchvision.transforms import functional as F
 import multiprocessing as mp
+import queue
 
 # 모델을 전역으로 한 번만 로드
 _model = None
@@ -43,9 +44,12 @@ def _worker_loop(request_queue, response_queue):
             if job is None:  # 종료 신호
                 break
 
-            input_path, output_path, bg_bgr = job
+            input_path, output_path, transparent = job
             try:
-                run_rvm_cutout(input_path, output_path, bg_bgr)
+                if transparent:
+                    run_rvm_cutout_webm(input_path, output_path)
+                else:
+                    run_rvm_cutout(input_path, output_path)
                 response_queue.put(("success", output_path))
             except Exception as e:
                 response_queue.put(("error", str(e)))
@@ -71,15 +75,24 @@ def start_worker():
     print("[Main] Worker process started")
 
 
-def run_rvm_cutout_in_worker(input_video_path: str, output_path: str, bg_bgr=(255, 255, 255)) -> str:
-    """워커 프로세스에서 RVM cutout 실행"""
+def run_rvm_cutout_in_worker(input_video_path: str, output_path: str, transparent: bool = True) -> str:
+    """워커 프로세스에서 RVM cutout 실행
+
+    Args:
+        input_video_path: 입력 영상 경로
+        output_path: 출력 영상 경로
+        transparent: True면 WebM 알파 채널 (투명 배경), False면 MP4 검정 배경
+    """
     global _request_queue, _response_queue
 
     if _worker_process is None or not _worker_process.is_alive():
         start_worker()
 
-    _request_queue.put((input_video_path, output_path, bg_bgr))
-    status, result = _response_queue.get()
+    _request_queue.put((input_video_path, output_path, transparent))
+    try:
+        status, result = _response_queue.get(timeout=600)
+    except queue.Empty:
+        raise RuntimeError("RVM Worker timeout (600s)")
 
     if status == "error":
         raise RuntimeError(f"RVM Worker Error: {result}")
@@ -131,7 +144,7 @@ def run_rvm(input_video_path: str, output_matte_path: str) -> str:
 
 
 def run_rvm_cutout(input_video_path: str, output_path: str, bg_bgr=(0, 0, 0)) -> str:
-    """알파 매트를 적용해 인물 색을 유지한 채 배경을 제거한 영상 생성."""
+    """알파 매트를 적용해 인물 색을 유지한 채 배경을 제거한 영상 생성 (MP4, 불투명 배경)."""
     model, device = _get_model()
 
     cap = cv2.VideoCapture(input_video_path)
@@ -178,6 +191,92 @@ def run_rvm_cutout(input_video_path: str, output_path: str, bg_bgr=(0, 0, 0)) ->
         raise RuntimeError(f"cutout 생성 실패: {output_path}")
 
     print(f"[RVM] cutout saved: {output_path}")
+    return output_path
+
+
+def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
+    """알파 채널이 포함된 WebM 영상 생성 (투명 배경)."""
+    model, device = _get_model()
+
+    cap = cv2.VideoCapture(input_video_path)
+    if not cap.isOpened():
+        raise RuntimeError(f"입력 영상을 열 수 없습니다: {input_video_path}")
+
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    fps = int(cap.get(cv2.CAP_PROP_FPS) or 30)
+    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+    # ffmpeg 파이프로 RGBA 프레임을 WebM으로 인코딩
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-f", "rawvideo",
+        "-vcodec", "rawvideo",
+        "-s", f"{width}x{height}",
+        "-pix_fmt", "rgba",
+        "-r", str(fps),
+        "-i", "-",
+        "-c:v", "libvpx-vp9",
+        "-pix_fmt", "yuva420p",
+        "-b:v", "2M",
+        "-auto-alt-ref", "0",
+        output_path
+    ]
+
+    process = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    )
+
+    rec = [None] * 4
+    downsample_ratio = 0.25
+
+    print(f"[RVM] start cutout (WebM alpha): frames={total_frames}, size={width}x{height}, fps={fps}")
+    with torch.no_grad():
+        for _ in tqdm(range(total_frames)):
+            ret, frame = cap.read()
+            if not ret:
+                break
+
+            frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            src = F.to_tensor(frame_rgb).unsqueeze(0).to(device)
+
+            fgr, pha, *rec = model(src, *rec, downsample_ratio)
+
+            # RGBA 프레임 생성: 원본 RGB + Alpha
+            # fgr 대신 원본 프레임 사용 (fgr은 배경 부분 색상이 부정확함)
+            alpha = pha[0][0].mul(255).byte().cpu().numpy()
+
+            # RGBA로 합치기 (원본 frame_rgb 사용)
+            rgba = np.dstack((frame_rgb, alpha))
+            try:
+                process.stdin.write(rgba.tobytes())
+            except BrokenPipeError:
+                break
+
+    cap.release()
+    if process.stdin:
+        process.stdin.close()
+    try:
+        _, stderr = process.communicate(timeout=300)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        _, stderr = process.communicate()
+        raise RuntimeError("ffmpeg WebM encoding timeout (300s)")
+
+    if process.returncode != 0:
+        err = (stderr or b"").decode(errors="replace").strip()
+        raise RuntimeError(f"ffmpeg WebM encoding failed (code={process.returncode}): {err[:2000]}")
+
+    if not os.path.exists(output_path):
+        raise RuntimeError(f"WebM cutout 생성 실패: {output_path}")
+
+    print(f"[RVM] WebM cutout saved: {output_path}")
     return output_path
 
 
