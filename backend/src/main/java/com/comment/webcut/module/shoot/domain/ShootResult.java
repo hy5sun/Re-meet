@@ -28,9 +28,17 @@ public class ShootResult extends BaseCreatedTimeEntity {
 	@Column(nullable = false, columnDefinition = "BINARY(16)")
 	private UUID roomId;
 
-	@Column(nullable = false)
+	@Column(nullable = true)
 	private String finalImageUrl;
 
-	@Column(nullable = false)
+	@Column(nullable = true)
 	private String timelapseUrl;
+
+	public void updateFinalImageUrl(String finalImageUrl) {
+		this.finalImageUrl = finalImageUrl;
+	}
+
+	public void updateTimelapseUrl(String timelapseUrl) {
+		this.timelapseUrl = timelapseUrl;
+	}
 }

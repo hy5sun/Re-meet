@@ -82,3 +82,8 @@ socketio:
 # fastapi URL 설정
 fastapi:
   base-url: http://localhost:8000
+
+# Gemini API (GMS Proxy) 설정
+gemini:
+  base-url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com
+  api-key: ${GMS_API_KEY}
