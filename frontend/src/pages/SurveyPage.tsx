@@ -1,83 +1,38 @@
 import { useState, useEffect } from "react";
 import { Home, ChevronLeft, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useUIStore } from "@/stores/uiStore";
+import { useAvatarStore } from "@/stores/avatarStore";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import Input from "@/components/common/Input";
-import { SURVEY_QUESTIONS, type Question } from "@/constants/surveyData";
-
-// ----------------------------------------------------------------------
-// 1. 타입 정의 (Types)
-// ----------------------------------------------------------------------
-
-// API 답변 구조
-interface ApiAnswer {
-  questionId: number;
-  selectedOptionId: number | null;
-  customText: string;
-}
-
-// 프론트 관리 답변 구조 (4페이지용)
-interface FixedSurveyData {
-  characterName: string;
-  characterDescription: string;
-  relationship: string;
-  relationshipDetail1: string;
-  relationshipDetail2: string;
-  hasSensitiveEmotion: string;
-  emotionalContent: string;
-}
-
-
-
-// ----------------------------------------------------------------------
-// 3. 메인 컴포넌트
-// ----------------------------------------------------------------------
+import { getSurveyQuestions } from "@/api/avatarService";
 
 const SurveyPage = () => {
   const navigate = useNavigate();
 
-  const { surveyData, setSurveyData } = useUIStore();
+  const { 
+    questions, setQuestions, 
+    apiAnswers, setApiAnswer, 
+    profile, setProfile,
+    setStepCompleted 
+  } = useAvatarStore();
 
   // 현재 페이지 (1,2,3: API / 4: Fixed)
   const [currentSubStep, setCurrentSubStep] = useState(1); 
   
-  // 데이터 상태
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [apiAnswers, setApiAnswers] = useState<Record<number, ApiAnswer>>(() => {
-    if (surveyData?.apiResponses) {
-      return surveyData.apiResponses.reduce((acc, curr) => ({
-        ...acc,
-        [curr.questionId]: curr
-      }), {});
-    }
-    return {};
-  });
-
-  const [fixedAnswers, setFixedAnswers] = useState<FixedSurveyData>(() => {
-    if (surveyData?.fixedResponses) {
-      return {
-        ...surveyData.fixedResponses,
-        relationship: "" // 로컬 타입 호환용
-      };
-    }
-    return {
-      characterName: "",
-      characterDescription: "",
-      relationship: "",
-      relationshipDetail1: "",
-      relationshipDetail2: "",
-      hasSensitiveEmotion: "",
-      emotionalContent: ""
-    };
-  });
-
-  // 초기화
   useEffect(() => {
-    // MOCK_QUESTIONS 대신 import한 SURVEY_QUESTIONS 사용
-    setQuestions(SURVEY_QUESTIONS); 
+    const fetchQuestions = async () => {
+      try {
+        const data = await getSurveyQuestions();
+        setQuestions(data);
+      } catch (error) {
+        console.error("설문 문항 로드 실패:", error);
+        alert("설문 문항을 불러오는데 실패했습니다.");
+      }
+    };
+    
+    if (questions.length === 0) fetchQuestions();
     window.scrollTo(0, 0);
   }, []);
 
@@ -86,51 +41,51 @@ const SurveyPage = () => {
     window.scrollTo(0, 0);
   }, [currentSubStep]);
 
+  // 페이지별 문항 분리 3/4/4
+  const getCurrentPageQuestions = () => {
+    if (questions.length === 0) return [];
+    
+    if (currentSubStep === 1) return questions.slice(0, 3);   // 1~3번 문항
+    if (currentSubStep === 2) return questions.slice(3, 7);   // 4~7번 문항
+    if (currentSubStep === 3) return questions.slice(7, 11);  // 8~11번 문항
+    return [];
+  };
 
-  // --- 핸들러: API 답변 저장 ---
-  const handleApiAnswerChange = (qId: number, optionId: number | null, text: string = "") => {
-    setApiAnswers(prev => ({
-      ...prev,
-      [qId]: { questionId: qId, selectedOptionId: optionId, customText: text }
-    }));
+  const handleAnswer = (qId: string, optionId: string | null, text: string | null) => {
+    setApiAnswer(qId, { 
+      questionId: qId, 
+      selectedOptionId: optionId, 
+      customText: text 
+    });
   };
 
 
-  // --- 핸들러: 유효성 검사 ---
   const isStepValid = () => {
     // 1~3페이지: API 데이터 검사
     if (currentSubStep <= 3) {
-      const currentQuestions = questions.filter(q => q.subStep === currentSubStep);
+      const currentQuestions = getCurrentPageQuestions();
       return currentQuestions.every(q => {
-        if (!q.isRequired) return true; // 필수 아니면 통과
-
-        const ans = apiAnswers[q.id];
-        if (!ans) return false; // 답변 객체 없음
-
-        // 객관식 필수 체크
-        if (q.type === "SINGLE" && ans.selectedOptionId === null) return false;
-        
-        // 주관식 필수 체크
-        if (q.type === "TEXT" && !ans.customText.trim()) return false;
-
-        return true;
-      });
+      const isSubjective = q.options.length === 0; // 주관식 여부 확인
+      if (isSubjective) return true; // 선택 영역
+      const ans = apiAnswers[q.questionId]; // 필수 영역
+      return ans !== undefined && ans.selectedOptionId !== null;
+    });
     } 
     
-    // [수정] 4페이지: 필수 영역(이름, 관계 입력, 객관식 선택) 체크
+    // 4페이지: 필수 영역(이름, 관계 입력, 생사여부) 체크
     if (currentSubStep === 4) {
       return (
-        fixedAnswers.characterName.trim() !== "" &&           // 이름 필수
-        fixedAnswers.relationshipDetail1.trim() !== "" &&    // 관계 상세 1 필수
-        fixedAnswers.relationshipDetail2.trim() !== "" &&    // 관계 상세 2 필수
-        fixedAnswers.hasSensitiveEmotion !== ""              // 민감한 감정 여부(객관식) 필수
+        profile.characterName.trim() !== "" &&
+        profile.characterDescription.trim() !== "" &&
+        profile.memberRole.trim() !== "" &&
+        profile.avatarRole.trim() !== "" &&
+        profile.dead !== null && profile.dead !== undefined
       );
     }
 
     return true;
   };
 
-  // --- 핸들러: 네비게이션 ---
   const handleNext = () => {
     if (!isStepValid()) {
       alert("모든 필수 문항에 답해주세요!");
@@ -140,7 +95,8 @@ const SurveyPage = () => {
     if (currentSubStep < 4) {
       setCurrentSubStep(prev => prev + 1);
     } else {
-      handleSubmit(); // 4페이지에서 '제출하기' 클릭 시
+      setStepCompleted(2, true);
+      navigate("/result");
     }
   };
 
@@ -148,59 +104,36 @@ const SurveyPage = () => {
     if (currentSubStep > 1) {
       setCurrentSubStep(prev => prev - 1);
     } else {
-      navigate("/upload/audio"); // 1페이지에서 뒤로가기
+      navigate("/upload/audio");
     }
   };
 
-  // --- 핸들러: 최종 제출 ---
-  const handleSubmit = () => {
-    const finalPayload = {
-      apiResponses: Object.values(apiAnswers),
-      fixedResponses: fixedAnswers,
-      // userId는 여기서 안 보내고, 나중에 토큰이나 로그인 정보에서 처리하는 게 일반적입니다.
-    };
-
-    console.log("🚀 [데이터 저장]:", finalPayload);
-    
-    // [핵심] 전역 스토어에 데이터 저장!
-    setSurveyData(finalPayload); 
-    
-    navigate("/result");
-  };
-
-
-  // --- 렌더링: 동적 섹션 (1~3페이지) ---
+  // 동적 설문 섹션 (1~3페이지)
   const renderDynamicSection = () => {
-    const currentQuestions = questions.filter(q => q.subStep === currentSubStep);
+    const currentQuestions = getCurrentPageQuestions();
 
     return currentQuestions.map((q) => {
-      const myAnswer = apiAnswers[q.id];
+      const myAnswer = apiAnswers[q.questionId];
+      const isSubjective = q.options.length === 0;
       
       return (
-        <SurveySection key={q.id} title={q.title}>
-          {q.type === "SINGLE" && q.options?.map((opt) => {
-            const isSelected = myAnswer?.selectedOptionId === opt.optionId;
-            const isEtc = opt.hasEtc; // Mock Data에 정의된 hasEtc 사용
-
-            return (
+        <SurveySection key={q.questionId} title={`${q.title}${q.options.length > 0 ? " *" : " (선택)"}`}>
+          {!isSubjective ? (
+            // 객관식 렌더링
+            q.options.map((opt) => (
               <OptionButton
                 key={opt.optionId}
-                label={opt.label}
-                selected={isSelected}
-                onClick={() => handleApiAnswerChange(q.id, opt.optionId, isEtc ? (myAnswer?.customText || "") : "")}
-                
-                // 기타 옵션일 때만 입력창 관련 Props 전달
-                etcValue={isEtc ? (myAnswer?.customText) : undefined}
-                onEtcChange={isEtc ? (val) => handleApiAnswerChange(q.id, opt.optionId, val) : undefined}
+                label={opt.content}
+                selected={myAnswer?.selectedOptionId === opt.optionId}
+                onClick={() => handleAnswer(q.questionId, opt.optionId, null)}
               />
-            );
-          })}
-
-          {q.type === "TEXT" && (
+            ))
+          ) : (
+            // 주관식 렌더링
             <Input 
-              placeholder={q.placeholder || "내용을 입력해주세요"}
+              placeholder="내용을 입력해주세요"
               value={myAnswer?.customText || ""}
-              onChange={(e) => handleApiAnswerChange(q.id, null, e.target.value)}
+              onChange={(e) => handleAnswer(q.questionId, null, e.target.value)}
             />
           )}
         </SurveySection>
@@ -208,78 +141,69 @@ const SurveyPage = () => {
     });
   };
 
-  // --- 렌더링: 고정 섹션 (4페이지) ---
+  // 고정 프로필 섹션 (4페이지)
   const renderFixedSection = () => (
     <>
-      {/* 섹션 1: 이름은 필수, 설명은 선택 */}
-      <SurveySection title="AI 동반자의 이름과 설명을 입력해주세요">
+      <SurveySection title="AI 동반자의 기본 정보 *">
+        <div className="w-full space-y-4 text-left">
+          <div>
+            <label className="text-sm font-bold text-zinc-900 mb-1 block">이름</label>
+            <Input
+              placeholder="예: 우리 할머니"
+              value={profile.characterName}
+              onChange={(e) => setProfile({ characterName: e.target.value })}
+            />
+          </div>
+          <div>
+            <label className="text-sm font-bold text-zinc-900 mb-1 block">설명</label>
+            <Input
+              placeholder="예: 언제나 내 편인 따뜻한 분"
+              value={profile.characterDescription}
+              onChange={(e) => setProfile({ characterDescription: e.target.value })}
+            />
+          </div>
+        </div>
+      </SurveySection>
+
+      <SurveySection title="서로의 관계를 알려주세요 *">
         <div className="w-full space-y-4">
-          <div className="flex items-center gap-4">
-            <label className="text-sm font-semibold text-zinc-900 w-12 shrink-0">
-              이름<span className="text-red-500 ml-0.5">*</span>
-            </label>
+          <div className="flex items-center gap-3">
+            <span className="text-zinc-900 font-medium shrink-0 w-16">나는</span>
             <Input
-              placeholder="필수 입력"
-              value={fixedAnswers.characterName}
-              onChange={(e) => setFixedAnswers(prev => ({ ...prev, characterName: e.target.value }))}
-            />
-          </div>
-          <div className="flex items-start gap-4">
-            <label className="text-sm font-semibold text-zinc-900 w-12 shrink-0 mt-2">설명</label>
-            <Input
-              placeholder="선택 사항입니다"
-              value={fixedAnswers.characterDescription}
-              onChange={(e) => setFixedAnswers(prev => ({ ...prev, characterDescription: e.target.value }))}
-            />
-          </div>
-        </div>
-      </SurveySection>
-
-      {/* 섹션 2: 관계 설정은 전체 필수 */}
-      <SurveySection title="동반자와의 관계를 설정해주세요 *">
-        <div className="w-full text-left">
-          <div className="flex flex-wrap items-center gap-2 text-base text-zinc-900">
-            <span>나는 </span>
-            <input
-              type="text"
               placeholder="예: 손녀"
-              value={fixedAnswers.relationshipDetail1}
-              onChange={(e) => setFixedAnswers(prev => ({ ...prev, relationshipDetail1: e.target.value }))}
-              className="flex-1 min-w-[120px] px-3 py-2 border-2 border-zinc-300 rounded bg-white text-zinc-900 outline-none focus:border-blue-400"
+              value={profile.memberRole}
+              onChange={(e) => setProfile({ memberRole: e.target.value })}
             />
-            <span> 이고,</span>
-            <span>나의 동반자는 </span>
-            <input
-              type="text"
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-zinc-900 font-medium shrink-0 w-16">상대는</span>
+            <Input
               placeholder="예: 할머니"
-              value={fixedAnswers.relationshipDetail2}
-              onChange={(e) => setFixedAnswers(prev => ({ ...prev, relationshipDetail2: e.target.value }))}
-              className="flex-1 min-w-[120px] px-3 py-2 border-2 border-zinc-300 rounded bg-white text-zinc-900 outline-none focus:border-blue-400"
+              value={profile.avatarRole}
+              onChange={(e) => setProfile({ avatarRole: e.target.value })}
             />
-            <span> 입니다.</span>
           </div>
         </div>
       </SurveySection>
 
-      {/* 섹션 3: 민감한 감정 포함 여부 */}
-      <SurveySection title="이 인물과의 대화에 민감한 감정이 포함될 수 있나요? *">
-        <div className="w-full space-y-3">
-          {["예", "아니요"].map(option => (
-            <div
-              key={option}
-              onClick={() => setFixedAnswers(prev => ({ ...prev, hasSensitiveEmotion: option }))}
-              className={`w-full flex items-center gap-3 p-4 rounded-full border-2 transition-all cursor-pointer ${
-                fixedAnswers.hasSensitiveEmotion === option
-                  ? "border-blue-500 bg-blue-500 text-white"
-                  : "border-zinc-100 bg-zinc-50 text-zinc-900 hover:border-zinc-200"
-              }`}
-            >
-              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${fixedAnswers.hasSensitiveEmotion === option ? "border-white" : "border-zinc-300"}`}>
-                {fixedAnswers.hasSensitiveEmotion === option && <div className="w-2.5 h-2.5 bg-white rounded-full" />}
-              </div>
-              <span className="font-medium text-left flex-1">{option}</span>
-            </div>
-          ))}
+      <SurveySection title="현재 곁에 계시지 않은 분인가요? *">
+        <div className="flex gap-3">
+          <div
+            onClick={() => setProfile({ dead: true })}
+            className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
+              profile.dead ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+            }`}
+          >
+            네, 그렇습니다
+          </div>
+          <div
+            onClick={() => setProfile({ dead: false })}
+            className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
+              !profile.dead ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+            }`}
+          >
+            아니요, 계십니다
+          </div>
         </div>
       </SurveySection>
     </>
@@ -287,7 +211,7 @@ const SurveyPage = () => {
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
-      {/* 헤더 */}
+      
       <header className="flex items-center justify-between px-6 py-6 shrink-0">
         <IconButton onClick={handleBack} className="hover:bg-transparent">
           <ChevronLeft className="w-6 h-6 text-zinc-500 hover:text-white transition-colors" />
@@ -299,9 +223,6 @@ const SurveyPage = () => {
       {/* 메인 콘텐츠 */}
       <main className="flex-1 flex flex-col items-center justify-start pt-12 pb-32 p-6 w-full max-w-2xl mx-auto overflow-y-auto">
         <h1 className="text-3xl font-bold mb-12 text-center">
-          {currentSubStep === 1 && "표정 · 성격은 어땠나요?"}
-          {currentSubStep === 2 && "반응 · 언어는 어땠나요?"}
-          {currentSubStep === 3 && "대화 스타일은 어땠나요?"}
           {currentSubStep === 4 && "AI 동반자의 정보를 입력해주세요"}
         </h1>
 
@@ -335,10 +256,6 @@ const SurveyPage = () => {
 };
 
 
-// ----------------------------------------------------------------------
-// 4. 하위 컴포넌트 (UI) - 수정됨
-// ----------------------------------------------------------------------
-
 const SurveySection = ({ title, children }: { title: string, children: React.ReactNode }) => (
   <section className="w-full space-y-4 text-center">
     <h3 className="text-xl font-bold text-zinc-100">{title}</h3>
@@ -348,7 +265,6 @@ const SurveySection = ({ title, children }: { title: string, children: React.Rea
   </section>
 );
 
-// ✅ 수정됨: <button> -> <div> + onClick (입력창 버그 해결)
 const OptionButton = ({ 
   selected, onClick, label, etcValue, onEtcChange 
 }: { 
@@ -374,7 +290,6 @@ const OptionButton = ({
         
         <span className="font-medium text-left flex-1">{label}</span>
         
-        {/* 기타 선택 시 입력창 노출 (조건부 렌더링) */}
         {selected && onEtcChange && (
           <div className="flex-2 ml-2 relative" onClick={(e) => e.stopPropagation()}>
             <input 

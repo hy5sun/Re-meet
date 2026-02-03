@@ -4,7 +4,7 @@ import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import { useNavigate } from "react-router-dom";
-import { useUIStore } from "@/stores/uiStore";
+import { useAvatarStore } from "@/stores/avatarStore";
 import Cropper from "react-easy-crop";
 import getCroppedImg, { type PixelCrop } from "@/utils/cropImage";
 
@@ -27,12 +27,12 @@ const ASPECT_RATIOS = [
 ];
 
 const PhotoUploadPage = () => {
-  const { photoUrl, setPhoto, setStepCompleted } = useUIStore();
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  
+  const { photoUrl, setPhoto, setStepCompleted } = useAvatarStore();
 
-  // --- 크롭 기능 관련 상태 (참고 블로그 기반 구현) ---
   const [originalFile, setOriginalFile] = useState<File | null>(null); // 초기화용 원본 파일
   const [isCropping, setIsCropping] = useState(false); // 편집 모드 ON/OFF
   const [crop, setCrop] = useState({ x: 0, y: 0 }); // 크롭 위치 상태
@@ -44,8 +44,6 @@ const PhotoUploadPage = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // setPhoto(file);
-      // setStepCompleted(0, true);
       processFile(file);
     }
   };
@@ -55,18 +53,17 @@ const PhotoUploadPage = () => {
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("image/")) {
-      // setPhoto(file);
-      // setStepCompleted(0, true);
       processFile(file);
     }
   };
 
   // 파일 처리 공통 함수
   const processFile = (file: File) => {
-    setPhoto(file);
+    const url = URL.createObjectURL(file);
+    setPhoto(url, file);
     setOriginalFile(file); // 원본 보관
-    setStepCompleted(0, true);
-    // 새 파일이 들어오면 크롭 모드는 끄고 값 초기화
+    setStepCompleted(1, true);
+
     setIsCropping(false);
     setZoom(1);
     setCrop({ x: 0, y: 0 });
@@ -79,15 +76,13 @@ const PhotoUploadPage = () => {
   };
 
   const handleRemove = () => {
-    setPhoto(null);
+    setPhoto(null, null);
     setOriginalFile(null);
-    setStepCompleted(0, false);
+    setStepCompleted(1, false);
     setIsCropping(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  // --- 크롭 관련 핸들러 ---
-  
   // 크롭 영역이 바뀔 때마다 실행되어 좌표 저장
   const onCropComplete = useCallback((_: any, croppedAreaPixels: PixelCrop) => {
     setCroppedAreaPixels(croppedAreaPixels);
@@ -98,7 +93,9 @@ const PhotoUploadPage = () => {
     if (!photoUrl || !croppedAreaPixels) return;
     try {
       const croppedFile = await getCroppedImg(photoUrl, croppedAreaPixels);
-      setPhoto(croppedFile); // 스토어 업데이트
+      const croppedUrl = URL.createObjectURL(croppedFile);
+
+      setPhoto(croppedUrl, croppedFile); // 스토어 업데이트
       setIsCropping(false);  // 편집 모드 종료
     } catch (e) {
       console.error(e);
@@ -109,7 +106,8 @@ const PhotoUploadPage = () => {
   // [초기화] 버튼: 원본 파일로 되돌리기
   const handleReset = () => {
     if (originalFile) {
-      setPhoto(originalFile); // 스토어의 photoUrl이 원본 이미지 URL로 갱신됩니다.
+      const originalUrl = URL.createObjectURL(originalFile);
+      setPhoto(originalUrl, originalFile); // 스토어의 photoUrl이 원본 이미지 URL로 갱신됩니다.
       setIsCropping(false);
       setZoom(1);
       setCrop({ x: 0, y: 0 });

@@ -5,11 +5,11 @@ import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import AudioWaveform from "@/components/common/AudioWaveform";
-import { useUIStore } from "@/stores/uiStore";
+import { useAvatarStore } from "@/stores/avatarStore";
 import { cropAudio } from "@/utils/audio";
 
 const AudioUploadPage = () => {
-  const { audioUrl, audioFile, audioName, setAudio, setStepCompleted } = useUIStore();
+  const { audioUrl, audioFile, audioName, setAudio, setStepCompleted } = useAvatarStore();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -19,9 +19,10 @@ const AudioUploadPage = () => {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file && file.type.startsWith("audio/")) {
-      setAudio(file);
+      const url = URL.createObjectURL(file);
+      setAudio(url, file, file.name); // [변경] URL, File, Name 함께 저장
       trimRangeRef.current = null;
-      setStepCompleted(1, true);
+      setStepCompleted(1, true); // 1단계(업로드) 완료 마킹
     }
   };
 
@@ -30,14 +31,16 @@ const AudioUploadPage = () => {
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("audio/")) {
-      setAudio(file);
+      const url = URL.createObjectURL(file);
+      setAudio(url, file, file.name); // [변경] URL, File, Name 함께 저장
       trimRangeRef.current = null;
       setStepCompleted(1, true);
     }
   };
 
   const handleRemove = () => {
-    setAudio(null);
+    if (audioUrl) URL.revokeObjectURL(audioUrl); // 기존 URL 해제
+    setAudio(null, null, null);
     trimRangeRef.current = null;
     setStepCompleted(1, false);
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -62,29 +65,27 @@ const AudioUploadPage = () => {
       // ref에서 최신 값을 가져옴
       const currentTrimRange = trimRangeRef.current;
 
-      // 유효한 트림 범위가 있고, 맨 처음을 포함하지 않는 경우에만 크롭
+      // 구간 선택 있는 경우 크롭 진행
       if (currentTrimRange && currentTrimRange.end > currentTrimRange.start) {
         console.log(`Cropping audio: ${currentTrimRange.start}s ~ ${currentTrimRange.end}s`);
         
-        // 파일 자르기
         const croppedBlob = await cropAudio(audioFile, currentTrimRange.start, currentTrimRange.end);
-        
-        // Blob을 File 객체로 변환
         const croppedFile = new File([croppedBlob], `trimmed_${audioFile.name}`, {
           type: "audio/wav",
           lastModified: Date.now(),
         });
 
         // 잘린 파일로 교체
-        setAudio(croppedFile);
+        const croppedUrl = URL.createObjectURL(croppedFile);
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+
+        setAudio(croppedUrl, croppedFile, croppedFile.name);
       } else {
-        // 구간 선택이 없거나 맨 처음을 포함하면 원본 사용
         console.log("Using original audio file");
       }
       
       setStepCompleted(1, true);
       
-      // 상태 업데이트를 완료하기 위한 짧은 딜레이
       await new Promise(resolve => setTimeout(resolve, 150));
       
       navigate("/survey");
@@ -92,7 +93,6 @@ const AudioUploadPage = () => {
       console.error("Audio processing failed:", error);
       alert("오디오 편집 중 오류가 발생했습니다.");
     } finally {
-      // 항상 처리 상태를 false로 설정
       setIsProcessing(false);
     }
   }, [audioFile, navigate, setAudio, setStepCompleted]);

@@ -4,41 +4,38 @@ import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
-import { useUIStore } from "@/stores/uiStore";
-import { apiClient } from "@/api/instance";
-import { SURVEY_QUESTIONS } from "@/constants/surveyData"; // [1] 공통 데이터 import
+import { useAvatarStore } from "@/stores/avatarStore";
+import { createAvatar } from "@/api/avatarService";
+import type { AvatarRequest } from "@/types/avatar";
 
 const ResultPage = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
 
-  // Store 데이터 가져오기
   const { 
     photoUrl, photoFile, 
     audioUrl, audioFile, audioName, 
-    surveyData 
-  } = useUIStore();
+    questions, apiAnswers, profile,
+    setStepCompleted 
+  } = useAvatarStore();
 
-  const profile = surveyData?.fixedResponses;
-  const answers = surveyData?.apiResponses || [];
+  const answers = Object.values(apiAnswers);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
 
-  // 답변 찾기 헬퍼 함수
-  const getAnswerDisplay = (questionId: number) => {
-    const answer = answers.find(a => a.questionId === questionId);
+  const getAnswerDisplay = (questionId: string) => {
+    const answer = apiAnswers[questionId];
     if (!answer) return "답변 없음";
 
-    const question = SURVEY_QUESTIONS.find(q => q.id === questionId);
+    const question = questions.find(q => q.questionId === questionId);
     
-    // 객관식: 옵션 라벨 찾기 (기타인 경우 입력 텍스트 병기)
-    if (question?.type === "SINGLE" && answer.selectedOptionId) {
-      const option = question.options?.find(o => o.optionId === answer.selectedOptionId);
-      if (option?.hasEtc) return `기타: ${answer.customText}`;
-      return option?.label || "알 수 없음";
+    // 객관식: 옵션 내용 찾기
+    if (answer.selectedOptionId) {
+      const option = question?.options?.find(o => o.optionId === answer.selectedOptionId);
+      return option?.content || "알 수 없음";
     }
 
     // 주관식: 입력 텍스트
@@ -47,26 +44,8 @@ const ResultPage = () => {
 
   const handleSubmit = async () => {
     // 필수 데이터 체크
-    if (!photoFile || !audioFile || !surveyData) {
+    if (!photoFile || questions.length === 0) {
       alert("필수 데이터가 부족합니다. 처음부터 다시 진행해주세요.");
-      return;
-    }
-
-    // 파일 타입 검증
-    if (!photoFile.type.startsWith("image/")) {
-      alert("이미지 파일 형식이 올바르지 않습니다.");
-      return;
-    }
-
-    if (!audioFile.type.startsWith("audio/")) {
-      alert("오디오 파일 형식이 올바르지 않습니다.");
-      return;
-    }
-
-    // 파일 크기 검증 (예: 10MB 제한)
-    const MAX_SIZE = 10 * 1024 * 1024;
-    if (photoFile.size > MAX_SIZE || audioFile.size > MAX_SIZE) {
-      alert("파일 크기가 너무 큽니다. (최대 10MB)");
       return;
     }
 
@@ -74,24 +53,34 @@ const ResultPage = () => {
     try {
       const formData = new FormData();
       formData.append("image", photoFile);
-      formData.append("voice", audioFile);
-      
-      const jsonPayload = JSON.stringify({
-        survey: surveyData.apiResponses,
-        profile: surveyData.fixedResponses
-      });
-      formData.append("data", new Blob([jsonPayload], { type: "application/json" }));
+      if(audioFile){
+        formData.append("voice", audioFile);
+      }
+      const personaData: AvatarRequest = {
+        avatarInfo: { 
+          name: profile.characterName,
+          description: profile.characterDescription,
+          memberRole: profile.memberRole,
+          avatarRole: profile.avatarRole,
+          dead: profile.dead,
+        },
+        answers: answers.map(ans => ({
+          questionId: ans.questionId,
+          optionId: ans.selectedOptionId,
+          subjectiveContent: ans.customText
+        }))
+      };
 
-      console.log("📤 전송 시작...");
-      await apiClient.post("/avatars", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      formData.append("persona", new Blob([JSON.stringify(personaData)], { type: "application/json" }));
 
-      alert("생성 완료!");
+      await createAvatar(formData);
+
+      setStepCompleted(2, true); 
+      alert("나만의 AI 동반자가 저장되었습니다!");
       navigate("/booth");
     } catch (error) {
       console.error("생성 실패:", error);
-      alert("오류가 발생했습니다.");
+      alert("AI 동반자 생성 중 오류가 발생했습니다.");
     } finally {
       setIsSubmitting(false);
     }
@@ -116,11 +105,10 @@ const ResultPage = () => {
           <p className="text-zinc-500">입력하신 정보를 바탕으로 나만의 AI 동반자를 생성합니다.</p>
         </div>
 
-        {/* 카드 섹션 */}
-        <div className="w-full bg-white rounded-3xls p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
+        <div className="w-full bg-white rounded-3xl p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
           <div className="grid grid-cols-1 lg:grid-cols-[25rem_1fr] gap-12 lg:gap-20">
             
-            {/* [왼쪽] 이미지 & 오디오 */}
+            {/* 이미지 & 오디오 */}
             <div className="flex flex-col gap-8 h-full">
               {/* 이미지 */}
               <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
@@ -146,7 +134,7 @@ const ResultPage = () => {
               </div>
             </div>
 
-            {/* [오른쪽] 프로필 및 설문 정보 */}
+            {/* 프로필 및 설문 정보 */}
             <div className="flex flex-col gap-8">
               <h2 className="text-2xl font-bold flex items-center gap-2 border-b-2 border-zinc-100 pb-4">
                 <User className="w-7 h-7 text-blue-600" />
@@ -168,37 +156,28 @@ const ResultPage = () => {
                   </p>
                 </div>
 
-                {/* 3. 관계 (문장형 + 색상 강조) */}
+                {/* 3. 관계 */}
                 <div className="flex flex-col gap-1">
                   <span className="text-sm font-bold text-zinc-400 uppercase">관계 설정</span>
                   <div className="text-lg font-medium text-zinc-800 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
                     <span>나는 </span>
-                    <span className="text-blue-600 font-bold underline decoration-blue-300 decoration-2 underline-offset-4 mx-1">
-                      {profile?.relationshipDetail1 || "(미입력)"}
-                    </span>
+                    <span className="text-blue-600 font-bold underline mx-1">{profile.memberRole || "(미입력)"}</span>
                     <span> 이고, 동반자는 </span>
-                    <span className="text-blue-600 font-bold underline decoration-blue-300 decoration-2 underline-offset-4 mx-1">
-                      {profile?.relationshipDetail2 || "(미입력)"}
-                    </span>
+                    <span className="text-blue-600 font-bold underline mx-1">{profile.avatarRole || "(미입력)"}</span>
                     <span> 입니다.</span>
                   </div>
                 </div>
 
-                {/* 4. 민감한 감정 여부 (OX 표시) */}
-                <div className="grid grid-cols-2 gap-6">
-                  <div className="flex flex-col gap-2">
-                    <span className="text-sm font-bold text-zinc-400 uppercase">민감한 감정 여부</span>
-                    <div className="flex items-center gap-3">
-                      {/* [수정] O는 푸른색, X는 빨간색으로 변경 및 텍스트 제거 */}
-                      {profile?.hasSensitiveEmotion === "예" ? (
-                        <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-2xl font-black border-2 border-blue-200">O</div>
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl font-black border-2 border-red-200">X</div>
-                      )}
-                    </div>
+                {/* 4. 죽음 여부 */}
+                <div className="flex flex-col gap-2">
+                  <span className="text-sm font-bold text-zinc-400 uppercase">현재 생존 여부</span>
+                  <div className="flex items-center gap-3">
+                    {profile.dead ? (
+                      <div className="px-4 py-2 rounded-full bg-red-100 text-red-600 font-bold border border-red-200">돌아 가심</div>
+                    ) : (
+                      <div className="px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-bold border border-blue-200">생존해 계심</div>
+                    )}
                   </div>
-
-                  
                 </div>
 
                 {/* 6. 설문 데이터 리스트 */}
@@ -207,12 +186,12 @@ const ResultPage = () => {
                     <ListChecks className="w-5 h-5 text-green-600" />
                     상세 설문 데이터
                   </h3>
-                  <div className="space-y-3 bg-zinc-50 p-6 rounded-2xl border border-zinc-200/60 max-h-75 overflow-y-auto custom-scrollbar">
-                    {SURVEY_QUESTIONS.map((q, idx) => (
-                      <div key={q.id} className="border-b border-zinc-200 pb-3 last:border-0 last:pb-0">
+                  <div className="space-y-3 bg-zinc-50 p-6 rounded-2xl border border-zinc-200/60 max-h-80 overflow-y-auto custom-scrollbar">
+                    {questions.map((q, idx) => (
+                      <div key={q.questionId} className="border-b border-zinc-200 pb-3 last:border-0 last:pb-0">
                         <p className="text-xs font-bold text-zinc-400 mb-1">Q{idx + 1}. {q.title}</p>
                         <p className="text-sm font-semibold text-zinc-800 pl-1 border-l-4 border-blue-400">
-                          {getAnswerDisplay(q.id)}
+                          {getAnswerDisplay(q.questionId)}
                         </p>
                       </div>
                     ))}
@@ -227,7 +206,6 @@ const ResultPage = () => {
         {/* 하단 버튼 */}
       <div className="fixed bottom-0 left-0 right-0 p-8 bg-linear-to-t from-zinc-950 via-zinc-950/90 to-transparent flex justify-center z-20">
         <div className="w-full max-w-lg flex gap-4">
-          {/* [수정] 이전 페이지(navigate(-1))로 이동하도록 변경 */}
           <Button 
             variant="secondary" 
             className="flex-1 bg-white text-zinc-900 border-none hover:bg-zinc-200" 
