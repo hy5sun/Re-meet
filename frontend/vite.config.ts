@@ -17,9 +17,6 @@ export default defineConfig({
         target: "https://i14a706.p.ssafy.io",
         changeOrigin: true,
         secure: false,
-        headers: {
-          Origin: "https://localhost:5173",
-        },
       },
       "/ws-signaling": {
         target: "http://i14a706.p.ssafy.io:8092",
