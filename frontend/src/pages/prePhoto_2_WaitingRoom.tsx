@@ -14,6 +14,7 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useMediaStream } from "@/hooks/useMediaStream";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
+import { getRoomInfo } from "@/api/roomService";
 
 export default function PrePhotoWaitingRoom() {
   const navigate = useNavigate();
@@ -121,6 +122,17 @@ export default function PrePhotoWaitingRoom() {
         // ✅ 4. WebSocket 방 입장
         await joinRoom(roomCode, user.id, user.nickname);
         if (cancelled) return;
+
+        // ✅ 5. RoomInfo가 없으면 REST로 강제 fetch (참가자 코드입장 케이스)
+        if (!useRoomStore.getState().roomInfo) {
+          try {
+            const info = await getRoomInfo(roomCode);
+            useRoomStore.getState().setRoomInfo(info);
+            console.log("[WaitingRoom] RoomInfo fetched after joinRoom");
+          } catch (e) {
+            console.error("[WaitingRoom] RoomInfo fetch failed after joinRoom", e);
+          }
+        }
 
         setHasJoined(true);
         console.log("✅ 대기실 초기화 완료");
