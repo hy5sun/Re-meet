@@ -2,6 +2,7 @@
 import os
 import sys
 import subprocess
+import tempfile
 import cv2
 import torch
 import numpy as np
@@ -195,7 +196,12 @@ def run_rvm_cutout(input_video_path: str, output_path: str, bg_bgr=(0, 0, 0)) ->
 
 
 def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
-    """알파 채널이 포함된 WebM 영상 생성 (투명 배경)."""
+    """알파 채널이 포함된 WebM 영상 생성 (투명 배경) - 2단계 방식."""
+
+    # Step 1: Alpha matte 영상 생성
+    temp_dir = tempfile.gettempdir()
+    matte_path = os.path.join(temp_dir, f"matte_{os.path.basename(input_video_path)}")
+
     model, device = _get_model()
 
     cap = cv2.VideoCapture(input_video_path)
@@ -204,39 +210,17 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
 
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    fps = int(cap.get(cv2.CAP_PROP_FPS) or 30)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
 
-    # ffmpeg 파이프로 RGBA 프레임을 WebM으로 인코딩
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-hide_banner",
-        "-loglevel", "error",
-        "-f", "rawvideo",
-        "-vcodec", "rawvideo",
-        "-s", f"{width}x{height}",
-        "-pix_fmt", "rgba",
-        "-r", str(fps),
-        "-i", "-",
-        "-c:v", "libvpx-vp9",
-        "-pix_fmt", "yuva420p",
-        "-b:v", "2M",
-        "-auto-alt-ref", "0",
-        output_path
-    ]
-
-    process = subprocess.Popen(
-        cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    )
+    # Alpha matte 영상 저장 (흑백)
+    fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+    out = cv2.VideoWriter(matte_path, fourcc, fps, (width, height), isColor=False)
 
     rec = [None] * 4
     downsample_ratio = 0.25
 
-    print(f"[RVM] start cutout (WebM alpha): frames={total_frames}, size={width}x{height}, fps={fps}")
+    print(f"[RVM] Step 1: Alpha matte 생성 중... frames={total_frames}, size={width}x{height}, fps={fps}")
     with torch.no_grad():
         for _ in tqdm(range(total_frames)):
             ret, frame = cap.read()
@@ -247,36 +231,49 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
             src = F.to_tensor(frame_rgb).unsqueeze(0).to(device)
 
             fgr, pha, *rec = model(src, *rec, downsample_ratio)
-
-            # RGBA 프레임 생성: 원본 RGB + Alpha
-            # fgr 대신 원본 프레임 사용 (fgr은 배경 부분 색상이 부정확함)
-            alpha = pha[0][0].mul(255).byte().cpu().numpy()
-
-            # RGBA로 합치기 (원본 frame_rgb 사용)
-            rgba = np.dstack((frame_rgb, alpha))
-            try:
-                process.stdin.write(rgba.tobytes())
-            except BrokenPipeError:
-                break
+            mat = pha[0][0].mul(255).byte().cpu().numpy()
+            out.write(mat)
 
     cap.release()
-    if process.stdin:
-        process.stdin.close()
-    try:
-        _, stderr = process.communicate(timeout=300)
-    except subprocess.TimeoutExpired:
-        process.kill()
-        _, stderr = process.communicate()
-        raise RuntimeError("ffmpeg WebM encoding timeout (300s)")
+    out.release()
 
-    if process.returncode != 0:
-        err = (stderr or b"").decode(errors="replace").strip()
-        raise RuntimeError(f"ffmpeg WebM encoding failed (code={process.returncode}): {err[:2000]}")
+    if not os.path.exists(matte_path):
+        raise RuntimeError(f"Alpha matte 생성 실패: {matte_path}")
+
+    print(f"[RVM] Step 1 완료: {matte_path}")
+
+    # Step 2: ffmpeg로 원본 + matte 합성해서 투명 WebM 생성
+    print(f"[RVM] Step 2: 투명 WebM 합성 중...")
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-i", input_video_path,
+        "-i", matte_path,
+        "-filter_complex", "[1:v]format=gray[a];[0:v][a]alphamerge,format=yuva420p",
+        "-c:v", "libvpx-vp9",
+        "-b:v", "2M",
+        "-auto-alt-ref", "0",
+        output_path
+    ]
+
+    try:
+        result = subprocess.run(cmd, capture_output=True, timeout=300)
+        if result.returncode != 0:
+            err = result.stderr.decode(errors="replace").strip()
+            raise RuntimeError(f"ffmpeg 합성 실패 (code={result.returncode}): {err[:2000]}")
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("ffmpeg 합성 timeout (300s)")
+    finally:
+        # 임시 matte 파일 삭제
+        if os.path.exists(matte_path):
+            os.remove(matte_path)
 
     if not os.path.exists(output_path):
         raise RuntimeError(f"WebM cutout 생성 실패: {output_path}")
 
-    print(f"[RVM] WebM cutout saved: {output_path}")
+    print(f"[RVM] Step 2 완료: {output_path}")
     return output_path
 
 

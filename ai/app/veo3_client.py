@@ -13,9 +13,10 @@ import logging
 
 # 상위 디렉토리의 config 임포트
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from config import settings
+from config import settings, api_key_manager
 
 logger = logging.getLogger(__name__)
+
 
 
 class VeoGenerationError(Exception):
@@ -74,35 +75,21 @@ def download_image(image_url: str) -> bytes:
     return _process_image(img_bytes_raw)
 
 
-def generate_video(prompt: str, image_url: str, video_id: str) -> str:
-    """
-    Veo3를 통해 영상을 생성한다. (동기 호출 — 백그라운드 태스크에서 실행됨)
+def _is_rate_limit_error(error: Exception) -> bool:
+    """429 에러인지 확인한다."""
+    error_msg = str(error)
+    return "429" in error_msg or "ResourceExhausted" in error_msg
 
-    Args:
-        prompt: Veo3 프롬프트 문자열
-        image_url: Avatar 이미지 URL
-        video_id: 영상 ID
 
-    Returns:
-        생성된 영상의 로컬 파일 경로
-
-    Raises:
-        VeoGenerationError: Veo3 호출 실패 시
-        VeoQuotaExceededError: API 한도 초과 시
-        VeoContentFilterError: 콘텐츠 필터링 시
-    """
-    logger.info(f"[{video_id}] Veo3 영상 생성 시작")
-    logger.info(f"[{video_id}] Prompt: {prompt[:200]}...")  # 프롬프트 앞부분 로그
-
-    # 이미지 다운로드 및 압축
-    try:
-        img_bytes = download_image(image_url)
-    except httpx.HTTPError as e:
-        raise VeoGenerationError(f"이미지 다운로드 실패: {e}")
-    except Exception as e:
-        raise VeoGenerationError(f"이미지 처리 실패: {e}")
-
-    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+def _generate_video_with_key(
+    api_key: str,
+    model_name: str,
+    prompt: str,
+    img_bytes: bytes,
+    video_id: str
+) -> str:
+    """특정 API 키와 모델로 영상을 생성한다. (내부 함수)"""
+    client = genai.Client(api_key=api_key)
 
     config = types.GenerateVideosConfig(
         aspect_ratio="9:16",
@@ -116,52 +103,172 @@ def generate_video(prompt: str, image_url: str, video_id: str) -> str:
         mime_type="image/jpeg"
     )
 
+    # Veo3 영상 생성 요청
+    operation = client.models.generate_videos(
+        model=model_name,
+        prompt=prompt,
+        image=image_input,
+        config=config
+    )
+
+    # 완료될 때까지 polling
+    while not operation.done:
+        time.sleep(5)
+        operation = client.operations.get(operation)
+
+    # 결과 확인
+    final_response = getattr(operation, "result", None) or getattr(operation, "response", None)
+
+    if not final_response or not final_response.generated_videos:
+        reason = "알 수 없는 이유"
+        if hasattr(final_response, "rai_media_filtered_reasons") and final_response.rai_media_filtered_reasons:
+            reason = f"콘텐츠 필터링됨: {final_response.rai_media_filtered_reasons}"
+            raise VeoContentFilterError(reason)
+        raise VeoGenerationError(f"영상 생성 실패. {reason}")
+
+    video_uri = _extract_download_uri(final_response.generated_videos[0])
+    logger.info(f"[{video_id}] 영상 URI 획득: {video_uri[:50]}...")
+
+    # 영상 다운로드
+    temp_dir = tempfile.gettempdir()
+    output_path = os.path.join(temp_dir, f"{video_id}_raw.mp4")
+
+    req = urllib.request.Request(
+        video_uri,
+        headers={"x-goog-api-key": api_key}
+    )
+    with urllib.request.urlopen(req) as response:
+        with open(output_path, "wb") as f:
+            f.write(response.read())
+
+    logger.info(f"[{video_id}] 영상 다운로드 완료: {output_path}")
+    return output_path
+
+
+def _try_with_model(
+    model_name: str,
+    prompt: str,
+    img_bytes: bytes,
+    video_id: str
+) -> str:
+    """
+    특정 모델로 모든 API 키를 시도한다. (내부 함수)
+
+    Returns:
+        성공 시 영상 파일 경로
+
+    Raises:
+        VeoQuotaExceededError: 모든 키가 429 에러일 때
+        VeoContentFilterError: 콘텐츠 필터링 시
+        VeoGenerationError: 기타 생성 오류 시
+    """
+    max_attempts = api_key_manager.key_count
+    for attempt in range(max_attempts):
+        try:
+            api_key = api_key_manager.get_key()
+            logger.info(
+                f"[{video_id}] 시도 {attempt + 1}/{max_attempts}, "
+                f"모델: {model_name}, API 키: ...{api_key[-8:]}"
+            )
+
+            return _generate_video_with_key(api_key, model_name, prompt, img_bytes, video_id)
+
+        except RuntimeError as e:
+            # 모든 키가 cooldown 상태 → 이 모델에서 더 이상 시도 불가
+            logger.warning(f"[{video_id}] 모델 '{model_name}'의 모든 키가 cooldown 상태")
+            raise VeoQuotaExceededError(str(e))
+
+        except VeoContentFilterError:
+            raise
+
+        except VeoGenerationError:
+            raise
+
+        except Exception as e:
+            if _is_rate_limit_error(e):
+                logger.warning(
+                    f"[{video_id}] API 키 한도 초과 (429), "
+                    f"키: ...{api_key[-8:]}, 다음 키로 재시도"
+                )
+                api_key_manager.mark_rate_limited(api_key)
+                continue
+            else:
+                raise VeoGenerationError(f"Veo 서비스 내부 오류: {e}")
+
+    # 모든 재시도 실패
+    raise VeoQuotaExceededError(f"모델 '{model_name}'의 모든 API 키가 한도를 초과했습니다.")
+
+
+def generate_video(prompt: str, image_url: str, video_id: str) -> str:
+    """
+    Veo3를 통해 영상을 생성한다. (동기 호출 — 백그라운드 태스크에서 실행됨)
+
+    로테이션 전략:
+    1. 첫 번째 모델로 모든 API 키 시도
+    2. 모든 키가 429 에러면 → 다음 모델로 전환
+    3. 모든 모델의 모든 키가 실패하면 최종 에러
+
+    Args:
+        prompt: Veo3 프롬프트 문자열
+        image_url: Avatar 이미지 URL
+        video_id: 영상 ID
+
+    Returns:
+        생성된 영상의 로컬 파일 경로
+
+    Raises:
+        VeoGenerationError: Veo3 호출 실패 시
+        VeoQuotaExceededError: 모든 모델의 모든 API 키가 한도 초과 시
+        VeoContentFilterError: 콘텐츠 필터링 시
+    """
+    logger.info(f"[{video_id}] Veo3 영상 생성 시작")
+    logger.info(f"[{video_id}] Prompt: {prompt[:200]}...")
+
+    # 이미지 다운로드 및 압축 (한 번만 수행)
     try:
-        # Veo3 영상 생성 요청
-        operation = client.models.generate_videos(
-            model=settings.VEO_MODEL_NAME,
-            prompt=prompt,
-            image=image_input,
-            config=config
-        )
-
-        # 완료될 때까지 polling
-        while not operation.done:
-            time.sleep(5)
-            operation = client.operations.get(operation)
-
-        # 결과 확인
-        final_response = getattr(operation, "result", None) or getattr(operation, "response", None)
-
-        if not final_response or not final_response.generated_videos:
-            reason = "알 수 없는 이유"
-            if hasattr(final_response, "rai_media_filtered_reasons") and final_response.rai_media_filtered_reasons:
-                reason = f"콘텐츠 필터링됨: {final_response.rai_media_filtered_reasons}"
-                raise VeoContentFilterError(reason)
-            raise VeoGenerationError(f"영상 생성 실패. {reason}")
-
-        video_uri = _extract_download_uri(final_response.generated_videos[0])
-        logger.info(f"[{video_id}] 영상 URI 획득: {video_uri[:50]}...")
-
-        # 영상 다운로드
-        temp_dir = tempfile.gettempdir()
-        output_path = os.path.join(temp_dir, f"{video_id}_raw.mp4")
-
-        req = urllib.request.Request(
-            video_uri,
-            headers={"x-goog-api-key": settings.GEMINI_API_KEY}
-        )
-        with urllib.request.urlopen(req) as response:
-            with open(output_path, "wb") as f:
-                f.write(response.read())
-
-        logger.info(f"[{video_id}] 영상 다운로드 완료: {output_path}")
-        return output_path
-
-    except VeoGenerationError:
-        raise
+        img_bytes = download_image(image_url)
+    except httpx.HTTPError as e:
+        raise VeoGenerationError(f"이미지 다운로드 실패: {e}")
     except Exception as e:
-        error_msg = str(e)
-        if "429" in error_msg or "ResourceExhausted" in error_msg:
-            raise VeoQuotaExceededError("API 사용 한도를 초과했습니다.")
-        raise VeoGenerationError(f"Veo 서비스 내부 오류: {e}")
+        raise VeoGenerationError(f"이미지 처리 실패: {e}")
+
+    # 사용할 모델 목록 가져오기
+    models = settings.get_models()
+    logger.info(f"[{video_id}] 사용 가능한 모델: {models}")
+
+    last_error = None
+
+    for model_idx, model_name in enumerate(models):
+        try:
+            logger.info(
+                f"[{video_id}] 모델 {model_idx + 1}/{len(models)} 시도: {model_name}"
+            )
+
+            # 다음 모델 시도 전에 키 매니저의 cooldown 초기화
+            if model_idx > 0:
+                api_key_manager.reset_cooldowns()
+                logger.info(f"[{video_id}] API 키 cooldown 초기화 (새 모델 시도)")
+
+            return _try_with_model(model_name, prompt, img_bytes, video_id)
+
+        except VeoQuotaExceededError as e:
+            # 이 모델의 모든 키가 실패 → 다음 모델로 전환
+            last_error = e
+            logger.warning(
+                f"[{video_id}] 모델 '{model_name}' 실패, "
+                f"다음 모델로 전환 시도"
+            )
+            continue
+
+        except VeoContentFilterError:
+            # 콘텐츠 필터링은 모델 문제가 아니므로 바로 전파
+            raise
+
+        except VeoGenerationError:
+            # 일반 생성 오류도 바로 전파
+            raise
+
+    # 모든 모델, 모든 키 실패
+    raise VeoQuotaExceededError(
+        f"모든 모델({len(models)}개)의 모든 API 키가 한도를 초과했습니다."
+    )

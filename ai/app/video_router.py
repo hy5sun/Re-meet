@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.schemas import VideoGenerateRequest
 from app import veo3_client, video_splitter, gcp_storage, spring_callback
+from app.api_key_manager import get_manager
 
 # 상위 디렉토리의 remove_bg 임포트
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -114,3 +115,18 @@ async def process_video(video_id: str, prompt: str, image_url: str):
                     logger.error(f"[{video_id}] 임시 파일 삭제 실패 {path}: {e}")
         if cleaned_files:
             logger.info(f"[{video_id}] 다음 임시 파일 정리 완료: {', '.join(cleaned_files)}")
+
+
+@router.get("/ai/api-keys/status")
+async def get_api_key_status():
+    """
+    API 키 상태를 확인하는 엔드포인트.
+    - 전체 키 개수
+    - 사용 가능한 키 개수
+    - Cooldown 중인 키 목록 (마스킹됨)
+    """
+    try:
+        manager = get_manager()
+        return manager.get_status()
+    except RuntimeError as e:
+        return {"error": str(e)}
