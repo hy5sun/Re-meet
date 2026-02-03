@@ -1,3 +1,52 @@
+// ===================== 신규 시그널링 프로토콜 타입 =====================
+
+/**
+ * join ack 응답 객체
+ */
+export interface JoinAckResponse {
+  success: boolean;
+  reason?: string; // 예: "room-full", "already-joined", "invalid-room", "not-waiting", "unauthorized"
+  message?: string;
+  participants?: UserJoinedEvent[];
+  hostId?: string;
+}
+
+/**
+ * user-joined 이벤트 payload (roomCode 제거)
+ */
+export interface UserJoinedEvent {
+  userId: string;
+  nickname: string;
+}
+
+/**
+ * user-disconnected 이벤트 payload
+ */
+export interface UserDisconnectedEvent {
+  userId: string;
+  nickname: string;
+  reason?: string; // "left", "timeout", "kicked", "error" 등
+}
+
+/**
+ * user-reconnected 이벤트 payload
+ */
+export interface UserReconnectedEvent {
+  userId: string;
+  nickname: string;
+}
+
+/**
+ * user-kicked 이벤트 payload
+ */
+export interface UserKickedEvent {
+  userId: string; // 강퇴된 유저 id
+  nickname: string;
+  by: string; // 방장 id
+  reason?: string;
+}
+import type { Socket } from "socket.io-client";
+
 /**
  * 시그널링 메시지 타입 정의
  */
@@ -5,7 +54,7 @@ export interface SignalingMessage {
   type: "offer" | "answer" | "ice-candidate" | "join" | "leave" | "peer-list";
   senderId: string;
   targetId?: string;
-  payload: any;
+  payload: unknown;
   timestamp?: number;
 }
 
@@ -73,7 +122,7 @@ export interface SignalMessage {
   roomCode: string;
   senderId: string;
   targetId: string;
-  payload: any;
+  payload: unknown;
 }
 
 /**
@@ -110,13 +159,18 @@ export interface PeerListPayload {
  * - 백엔드 명세와 무관하게 프론트엔드 개발 가능
  */
 export interface ISignalingService {
+  socket?: Socket;
   /**
    * 시그널링 서버에 연결 (Socket.IO join)
    * @param roomCode - 참가할 방 코드 (6자리)
    * @param userId - 사용자 UUID
    * @param nickname - 사용자 닉네임
    */
-  connect(roomCode: string, userId: string, nickname: string): Promise<void>;
+  connect(
+    roomCode: string,
+    userId: string,
+    nickname: string,
+  ): Promise<JoinAckResponse>;
 
   /**
    * 시그널링 서버 연결 종료
@@ -164,6 +218,25 @@ export interface ISignalingService {
   sendZIndex(layers: LayerInfo[]): void;
 
   /**
+   * 강퇴 (방장만)
+   */
+  sendKick(
+    targetUserId: string,
+    callback?: (ack: {
+      success: boolean;
+      reason?: string;
+      message?: string;
+    }) => void,
+  ): void;
+
+  /**
+   * 신규 이벤트 리스너 등록
+   */
+  onUserDisconnected(callback: (data: UserDisconnectedEvent) => void): void;
+  onUserReconnected(callback: (data: UserReconnectedEvent) => void): void;
+  onUserKicked(callback: (data: UserKickedEvent) => void): void;
+
+  /**
    * 시그널링 메시지 수신 시 콜백 등록
    * @param callback - 메시지 처리 콜백
    */
@@ -200,4 +273,27 @@ export interface ISignalingService {
    * 연결 상태 확인
    */
   isConnected(): boolean;
+
+  /**
+   * 범용 이벤트
+   */
+  sendToAll(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void;
+  sendToOthers(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void;
+  sendToUser(
+    targetId: string,
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void;
 }

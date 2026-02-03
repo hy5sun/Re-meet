@@ -1,8 +1,12 @@
+// src/stores/useWebRTCStore.ts (기존 파일 수정)
 import { create } from "zustand";
 import type { ISignalingService } from "@/services/signaling";
 import { SignalingFactory } from "@/services/signaling";
 import { PeerConnection } from "@/utils/webrtc/PeerConnection";
 import type { LayerInfo } from "@/services/signaling/types";
+import { useRoomStore } from "./useRoomStore";
+import { useAuthStore } from "./useAuthStore";
+import { useSessionStore } from "./useSessionStore";
 
 interface PeerState {
   id: string;
@@ -27,7 +31,7 @@ interface WebRTCState {
   isConnected: boolean;
   signalingService: ISignalingService | null;
 
-  // 미디어 상태
+  // 미디어 상태 (내 것만)
   isAudioEnabled: boolean;
   isVideoEnabled: boolean;
 
@@ -76,6 +80,11 @@ interface WebRTCState {
   sendMove: (x: number, y: number) => void;
   sendReady: (ready: boolean) => void;
   updateLayers: (layers: LayerInfo[]) => void;
+
+  // 범용 이벤트
+  sendToAll: (eventType: string, payload: unknown) => void;
+  sendToOthers: (eventType: string, payload: unknown) => void;
+  sendToUser: (targetId: string, eventType: string, payload: unknown) => void;
 }
 
 export const useWebRTCStore = create<WebRTCState>((set, get) => ({
@@ -91,69 +100,273 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   isVideoEnabled: true,
   layers: [],
 
-  setMyStream: (stream) => set({ myStream: stream }),
+  setMyStream: (stream) => {
+    set({ myStream: stream });
+
+    // RoomStore에도 반영
+    const myUserId = get().myUserId;
+    if (myUserId) {
+      useRoomStore.getState().setParticipantStream(myUserId, stream);
+    }
+  },
 
   setUserInfo: (userId, nickname) =>
     set({ myUserId: userId, myNickname: nickname }),
 
   /**
-   * 방 입장
+   * 방 입장(에러 처리 추가)
    */
   joinRoom: async (roomCode: string, userId: string, nickname: string) => {
+    //로그인 체크
+    const { isAuthenticated, user } = useAuthStore.getState();
+    if (!isAuthenticated || !user) {
+      throw new Error("로그인이 필요합니다.");
+    }
+
+    const actualUserId = userId || user.id;
+    const actualNickname = nickname || user.nickname;
+
     const service = SignalingFactory.create();
 
+    // ============================================
     // 시그널링 이벤트 리스너 등록
+    // ============================================
+
+    /**
+     * 에러 핸들러
+     */
+    service.socket?.on("join-error", (data) => {
+      console.error("❌ [join-error]:", data);
+
+      // RoomStore에 에러 설정
+      useRoomStore.getState().setError(data.message);
+
+      // 에러 타입별 처리
+      switch (data.reason) {
+        case "ROOM_FULL":
+          // 모달 띄우기 위한 상태 설정
+          alert("방 인원이 가득 찼습니다. (3/3명)");
+          window.location.href = "/";
+          break;
+
+        case "ROOM_NOT_FOUND":
+          alert("존재하지 않는 방입니다.");
+          window.location.href = "/";
+          break;
+
+        case "INVALID_ROOM_STATUS":
+          alert(
+            `현재 입장할 수 없는 방 상태입니다. (상태: ${data.currentStatus})`,
+          );
+          window.location.href = "/";
+          break;
+
+        default:
+          alert("방 입장에 실패했습니다.");
+      }
+    });
+
+    // user-disconnected 이벤트 처리 (신규 타입)
+    service.onUserDisconnected((data) => {
+      console.log(
+        `❌ [user-disconnected] ${data.nickname} (${data.userId})`,
+        data,
+      );
+      // Peer 제거
+      get().removePeer(data.userId);
+      // Room Store에서도 제거
+      useRoomStore.getState().removeParticipant(data.userId);
+      // TODO: UI에 연결 끊김 안내 등 표시 (data.reason 활용 가능)
+    });
+
+    // user-reconnected 이벤트 처리 (신규)
+    service.onUserReconnected((data) => {
+      console.log(
+        `🔄 [user-reconnected] ${data.nickname} (${data.userId})`,
+        data,
+      );
+      // 기존 PeerConnection 정리 후 Offer 재생성
+      get().removePeer(data.userId);
+      get().addPeer(data.userId, data.nickname);
+      // Offer 재생성
+      get().createPeerConnection(data.userId);
+      // TODO: UI에 재접속 안내 등 표시
+    });
+
+    // user-kicked 이벤트 처리 (신규)
+    service.onUserKicked((data) => {
+      console.log(
+        `⛔ [user-kicked] ${data.nickname} (${data.userId}) by ${data.by}`,
+        data,
+      );
+      const { myUserId } = get();
+      if (data.userId === myUserId) {
+        // 내가 강퇴당함: 홈으로 이동
+        alert("방장에 의해 강퇴되었습니다. 홈으로 이동합니다.");
+        window.location.href = "/";
+      } else {
+        // 다른 유저 강퇴: Peer/참가자 제거
+        get().removePeer(data.userId);
+        useRoomStore.getState().removeParticipant(data.userId);
+        // TODO: UI에 강퇴 안내 등 표시
+      }
+    });
+
+    /**
+     * stage-change: 스테이지 변경
+     */
+    service.socket?.on("stage-change", (data) => {
+      console.log("[stage-change]", data);
+      const { stage } = data.payload;
+
+      // Session Store 업데이트
+      useSessionStore.getState().setStage(stage);
+
+      // 페이지 이동은 각 컴포넌트에서 useEffect로 감지
+    });
+
+    /**
+     * user-joined: 새 유저 입장
+     */
     service.onPeerJoin((peerId, peerNickname) => {
-      console.log(`✅ Peer 참가: ${peerId} (${peerNickname})`);
+      console.log(`✅ [user-joined] ${peerNickname} (${peerId})`);
+
+      // WebRTC Store에 Peer 추가
       get().addPeer(peerId, peerNickname);
+
+      // Room Store에도 추가
+      useRoomStore.getState().addParticipant({
+        id: peerId,
+        nickname: peerNickname,
+        isHost: false, // 새로 들어온 사람은 호스트 아님
+        ready: false,
+        connected: true,
+        audioEnabled: true, // 기본값
+        videoEnabled: true, // 기본값
+      });
 
       // 새로운 Peer에게 Offer 전송
       get().createPeerConnection(peerId);
     });
 
+    /**
+     * user-left: 유저 퇴장
+     */
     service.onPeerLeave((peerId) => {
-      console.log(`❌ Peer 퇴장: ${peerId}`);
+      console.log(`❌ [user-left] ${peerId}`);
+
+      // WebRTC Store에서 Peer 제거
       get().removePeer(peerId);
+
+      // Room Store에서도 제거
+      useRoomStore.getState().removeParticipant(peerId);
     });
 
+    /**
+     * WebRTC 시그널링 (offer, answer, ice-candidate)
+     */
     service.onMessage((message) => {
       const { type, senderId, payload } = message;
 
       if (type === "offer") {
-        get().handleOffer(senderId, payload);
+        get().handleOffer(senderId, payload as RTCSessionDescriptionInit);
       } else if (type === "answer") {
-        get().handleAnswer(senderId, payload);
+        get().handleAnswer(senderId, payload as RTCSessionDescriptionInit);
       } else if (type === "ice-candidate") {
-        get().handleIceCandidate(senderId, payload);
+        get().handleIceCandidate(senderId, payload as RTCIceCandidateInit);
       }
     });
 
+    /**
+     * move-updated: 위치 이동
+     */
     service.onMove((data) => {
       if (data.userId !== userId) {
         get().updatePeerPosition(data.userId, data.x, data.y);
+        useRoomStore
+          .getState()
+          .setParticipantPosition(data.userId, data.x, data.y);
       }
     });
 
+    /**
+     * ready-updated: 준비 상태 변경
+     */
     service.onReady((data) => {
+      console.log(`✅ [ready-updated] ${data.userId}: ${data.ready}`);
+
       if (data.userId !== userId) {
         get().updatePeerReady(data.userId, data.ready);
+        useRoomStore.getState().setParticipantReady(data.userId, data.ready);
       }
     });
 
+    /**
+     * z-index-updated: 레이어 순서 변경
+     */
     service.onZIndex((data) => {
       set({ layers: data.layers });
     });
 
-    // 시그널링 서버 연결
-    await service.connect(roomCode, userId, nickname);
+    // ============================================
+    // 시그널링 서버 연결 (ACK 처리, 신규 프로토콜)
+    // ============================================
+    const ack = await service.connect(roomCode, actualUserId, actualNickname);
+    if (!ack.success) {
+      // RoomStore에 에러 설정
+      useRoomStore
+        .getState()
+        .setError(ack.message || ack.reason || "방 입장 실패");
+      switch (ack.reason) {
+        case "room-full":
+          alert("방 인원이 가득 찼습니다. (3/3명)");
+          window.location.href = "/";
+          break;
+        case "already-joined":
+          alert("이미 참여 중인 방입니다.");
+          window.location.href = "/";
+          break;
+        case "invalid-room":
+          alert("존재하지 않는 방입니다.");
+          window.location.href = "/";
+          break;
+        case "not-waiting":
+          alert("현재 입장할 수 없는 방 상태입니다.");
+          window.location.href = "/";
+          break;
+        case "unauthorized":
+          alert("인증이 필요합니다.");
+          window.location.href = "/";
+          break;
+        default:
+          alert("방 입장에 실패했습니다.");
+      }
+      throw new Error(ack.message || ack.reason || "방 입장 실패");
+    }
 
     set({
       roomCode,
-      myUserId: userId,
-      myNickname: nickname,
+      myUserId: actualUserId,
+      myNickname: actualNickname,
       signalingService: service,
       isConnected: true,
     });
+
+    // Room Store에 내 정보 설정
+    const roomStore = useRoomStore.getState();
+    // 내 userId는 setRoomInfo에서 hostId로 동기화됨. 닉네임만 저장
+    roomStore.setMyNickname(actualNickname);
+
+    // 방 생성자면 강제로 roomInfo 업데이트
+    if (roomStore.roomInfo && !roomStore.roomInfo.hostId) {
+      console.warn("[패치] hostId가 없어서 자동 설정");
+      roomStore.setRoomInfo({
+        ...roomStore.roomInfo,
+        hostId: actualUserId,
+      });
+    }
+
+    // 내 participant가 participants에 없으면 직접 추가
   },
 
   /**
@@ -176,6 +389,9 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       signalingService: null,
       roomCode: "",
     });
+
+    // Room Store 초기화
+    useRoomStore.getState().reset();
   },
 
   /**
@@ -219,6 +435,9 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         [id]: { ...state.peers[id], stream },
       },
     }));
+
+    // Room Store에도 반영
+    useRoomStore.getState().setParticipantStream(id, stream);
   },
 
   /**
@@ -249,7 +468,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * Peer Connection 생성 및 Offer 전송
    */
   createPeerConnection: async (peerId: string) => {
-    const { myStream, signalingService, peers } = get();
+    const { myStream, signalingService } = get();
 
     if (!myStream || !signalingService) {
       console.error("❌ Stream 또는 Signaling Service가 없습니다.");
@@ -371,13 +590,16 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 오디오 토글
    */
   toggleAudio: () => {
-    const { myStream, isAudioEnabled } = get();
+    const { myStream, isAudioEnabled, myUserId } = get();
 
     if (myStream) {
       myStream.getAudioTracks().forEach((track) => {
         track.enabled = !isAudioEnabled;
       });
       set({ isAudioEnabled: !isAudioEnabled });
+
+      // Room Store에도 반영
+      useRoomStore.getState().toggleParticipantAudio(myUserId);
     }
   },
 
@@ -385,13 +607,16 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 비디오 토글
    */
   toggleVideo: () => {
-    const { myStream, isVideoEnabled } = get();
+    const { myStream, isVideoEnabled, myUserId } = get();
 
     if (myStream) {
       myStream.getVideoTracks().forEach((track) => {
         track.enabled = !isVideoEnabled;
       });
       set({ isVideoEnabled: !isVideoEnabled });
+
+      // Room Store에도 반영
+      useRoomStore.getState().toggleParticipantVideo(myUserId);
     }
   },
 
@@ -407,8 +632,11 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 준비 상태 전송
    */
   sendReady: (ready) => {
-    const { signalingService } = get();
+    const { signalingService, myUserId } = get();
     signalingService?.sendReady(ready);
+
+    // Room Store에도 즉시 반영 (Optimistic Update)
+    useRoomStore.getState().setParticipantReady(myUserId, ready);
   },
 
   /**
@@ -418,5 +646,66 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     const { signalingService } = get();
     signalingService?.sendZIndex(layers);
     set({ layers });
+  },
+
+  /**
+   * 범용 이벤트 - 모든 참가자에게 전송 (본인 포함)
+   */
+  sendToAll: (eventType: string, payload: unknown) => {
+    const { signalingService, roomCode, myUserId } = get();
+
+    if (!signalingService) {
+      console.error("❌ Signaling service not connected");
+      return;
+    }
+
+    // send-all 이벤트 사용
+    signalingService.socket?.emit("send-all", {
+      roomCode,
+      senderId: myUserId,
+      eventType,
+      payload,
+    });
+  },
+
+  /**
+   * 범용 이벤트 - 다른 참가자에게만 전송 (본인 제외)
+   */
+  sendToOthers: (eventType: string, payload: unknown) => {
+    const { signalingService, roomCode, myUserId } = get();
+
+    if (!signalingService) {
+      console.error("❌ Signaling service not connected");
+      return;
+    }
+
+    // send-others 이벤트 사용
+    signalingService.socket?.emit("send-others", {
+      roomCode,
+      senderId: myUserId,
+      eventType,
+      payload,
+    });
+  },
+
+  /**
+   * 범용 이벤트 - 특정 유저에게만 전송 (1:1)
+   */
+  sendToUser: (targetId: string, eventType: string, payload: unknown) => {
+    const { signalingService, roomCode, myUserId } = get();
+
+    if (!signalingService) {
+      console.error("❌ Signaling service not connected");
+      return;
+    }
+
+    // send-to 이벤트 사용
+    signalingService.socket?.emit("send-to", {
+      roomCode,
+      senderId: myUserId,
+      targetId,
+      eventType,
+      payload,
+    });
   },
 }));

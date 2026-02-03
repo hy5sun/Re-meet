@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Home, CheckCircle, Music, User, Loader2, ListChecks } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import { useUIStore } from "@/stores/uiStore";
-import axiosInstance from "@/api/instance";
+import { apiClient } from "@/api/instance";
 import { SURVEY_QUESTIONS } from "@/constants/surveyData"; // [1] 공통 데이터 import
 
 const ResultPage = () => {
@@ -83,7 +83,7 @@ const ResultPage = () => {
       formData.append("data", new Blob([jsonPayload], { type: "application/json" }));
 
       console.log("📤 전송 시작...");
-      await axiosInstance.post("/avatars", formData, {
+      await apiClient.post("/avatars", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
@@ -237,7 +237,7 @@ const ResultPage = () => {
             이전으로
           </Button>
             <Button variant="primary" className="flex-[1.5] shadow-xl" 
-            onClick={() => navigate('/pre-photo/select-ai')} 
+            onClick={handleSubmit} 
             disabled={isSubmitting}>
               {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> 생성 중...</> : "생성하기"}
             </Button>
