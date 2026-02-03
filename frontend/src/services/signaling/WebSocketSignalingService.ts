@@ -6,6 +6,7 @@
  * 네임스페이스: /ws-signaling
  */
 import { io, Socket } from "socket.io-client";
+import { useSessionStore } from "@/stores/useSessionStore";
 import type {
   ISignalingService,
   SignalingMessage,
@@ -75,16 +76,18 @@ export class WebSocketSignalingService implements ISignalingService {
           // ✅ 강제로 HTTP/HTTPS 프로토콜 사용
           forceNew: true,
 
-          reconnection: true,
-          reconnectionAttempts: 5,
-          reconnectionDelay: 1000,
-
           // ✅ 타임아웃 추가
           timeout: 10000,
 
           // ✅ CORS 및 추가 옵션
           withCredentials: false,
           autoConnect: true,
+        });
+
+        // 범용 이벤트 핸들러 등록 (stage-change 등)
+        this._socket?.on("stage-change", (data) => {
+                const { stage } = data.payload;
+                useSessionStore.getState().setStage(stage);
         });
 
         // ✅ 에러 핸들러 추가 (connect 이벤트 전에 등록)
@@ -103,9 +106,7 @@ export class WebSocketSignalingService implements ISignalingService {
         });
         // 연결 이벤트
         this._socket.on("connect", () => {
-          console.log(
-            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this._socket?.id})`,
-          );
+          console.log('[진단] 소켓 연결 성공:', this._socket?.id);
           this.connected = true;
 
           // 방 입장 (join emit 시 콜백으로 ack 객체 처리)
@@ -114,10 +115,14 @@ export class WebSocketSignalingService implements ISignalingService {
             userId: this.userId,
             nickname: this.nickname,
           };
-          console.log(`📤 [Socket.IO] join 전송:`, joinData);
+          console.log('[진단] join emit 전송:', joinData);
           this._socket?.emit("join", joinData, (ack: JoinAckResponse) => {
-            console.log("📥 [Socket.IO] join ack:", ack);
+            console.log('[진단] join ack 수신:', ack);
             if (ack.success) {
+              // 범용 이벤트 핸들러 등록 (stage-change 등)
+              this._socket?.on("stage-change", (data) => {
+                console.log('[진단] stage-change 이벤트 수신:', data);
+              });
               resolve(ack);
             }
             // user-disconnected 이벤트 (신규)

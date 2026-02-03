@@ -31,6 +31,7 @@ interface SessionState {
   reset: () => void;
 }
 
+// ✅ waiting-room부터 시작 (select-avatar는 방장 전용)
 const STAGE_ORDER: SessionStage[] = [
   'select-avatar',
   'waiting-room',
@@ -50,25 +51,35 @@ export const useSessionStore = create<SessionState>()(
         capturedPhotos: [],
 
         setStage: (stage) => {
-          console.log(`📍 Stage changed: ${get().currentStage} → ${stage}`);
+          console.log(`[SessionStore][setStage 호출] 현재: ${get().currentStage}, 변경: ${stage}`);
           set({ currentStage: stage });
+          console.log(`[SessionStore][setStage 완료] 변경 후: ${stage}, 실제값: ${get().currentStage}`);
         },
-        
+
         setRoomCode: (code) => {
           console.log(`🏠 Room code set: ${code}`);
           set({ roomCode: code });
         },
 
         nextStage: () => {
-          const currentIndex = STAGE_ORDER.indexOf(get().currentStage);
-          if (currentIndex < STAGE_ORDER.length - 1) {
+          const current = get().currentStage;
+          console.log(`[SessionStore][nextStage] 현재 스테이지: ${current}`);
+          
+          // ✅ waiting-room에서 이미 대기실에 있으니 다음은 select-bg
+          const currentIndex = STAGE_ORDER.indexOf(current);
+          if (currentIndex !== -1 && currentIndex < STAGE_ORDER.length - 1) {
             const nextStage = STAGE_ORDER[currentIndex + 1];
+            console.log(`[SessionStore][nextStage] 다음 스테이지: ${nextStage}`);
             get().setStage(nextStage);
+          } else {
+            console.warn(`[SessionStore][nextStage] 현재 스테이지가 STAGE_ORDER에 없거나 마지막입니다: ${current}`);
           }
         },
 
         previousStage: () => {
-          const currentIndex = STAGE_ORDER.indexOf(get().currentStage);
+          const current = get().currentStage;
+          
+          const currentIndex = STAGE_ORDER.indexOf(current);
           if (currentIndex > 0) {
             const prevStage = STAGE_ORDER[currentIndex - 1];
             get().setStage(prevStage);

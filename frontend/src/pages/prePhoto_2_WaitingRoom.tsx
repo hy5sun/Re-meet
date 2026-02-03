@@ -16,22 +16,7 @@ import { useMediaStream } from "@/hooks/useMediaStream";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { getRoomInfo } from "@/api/roomService";
 
-export default function PrePhotoWaitingRoom() {
-    // 진단용: participants, peers, myStream, 내 connected 상태 추적
-    useEffect(() => {
-      // participants, peers, 내 stream, 내 connected 상태
-      const roomStore = useRoomStore.getState();
-      const webrtcStore = useWebRTCStore.getState();
-      const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
-      const myParticipant = roomStore.roomInfo?.participants.find(p => p.id === myUserId);
-      console.log('[WaitingRoom][DIAG] participants:', roomStore.roomInfo?.participants);
-      console.log('[WaitingRoom][DIAG] peers:', webrtcStore.peers);
-      console.log('[WaitingRoom][DIAG] myStream:', webrtcStore.myStream);
-      console.log('[WaitingRoom][DIAG] 내 participant:', myParticipant);
-      if (myParticipant) {
-        console.log('[WaitingRoom][DIAG] 내 connected:', myParticipant.connected);
-      }
-    });
+export default function PrePhotoWaitingRoom() {  
   const navigate = useNavigate();
 
   // Auth
@@ -76,6 +61,7 @@ export default function PrePhotoWaitingRoom() {
   const [isInviteModalOpen, setInviteModalOpen] = useState(false);
   const [myReady, setMyReady] = useState(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  
   // myUserId 우선순위
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
 
@@ -104,19 +90,16 @@ export default function PrePhotoWaitingRoom() {
    */
   useEffect(() => {
     if (hasJoined) {
-      console.log('[WaitingRoom] 이미 hasJoined=true, 초기화 스킵');
       return;
     }
 
     if (!isAuthenticated || !user) {
-      console.warn('[WaitingRoom] 인증 실패: user', user);
       alert("로그인이 필요합니다.");
       navigate("/login", { replace: true });
       return;
     }
 
     if (!roomCode) {
-      console.warn('[WaitingRoom] roomCode 없음');
       alert("방 정보가 없습니다.");
       navigate("/pre-photo/select-ai", { replace: true });
       return;
@@ -125,12 +108,16 @@ export default function PrePhotoWaitingRoom() {
     // ✅ 반드시 내 userId를 store에 먼저 세팅
     useRoomStore.getState().setMyUserId(user.id);
 
+    // 참가자라면 currentStage를 'waiting-room'으로 초기화
+    if (!isHostMemo) {
+      useSessionStore.getState().setStage('waiting-room');
+    }
+
+
     let cancelled = false;
 
     const initialize = async () => {
       try {
-        console.log("🔧 초기화 시작", { user, roomCode });
-
         // ✅ 1. RoomStore 설정
         const roomStore = useRoomStore.getState();
         roomStore.setMyNickname(user.nickname);
@@ -148,28 +135,22 @@ export default function PrePhotoWaitingRoom() {
 
         // ✅ 5. RoomInfo가 없으면 REST로 강제 fetch (참가자 코드입장 케이스)
         const afterJoinRoomInfo = useRoomStore.getState().roomInfo;
-        console.log('[WaitingRoom] joinRoom 후 roomInfo:', afterJoinRoomInfo);
         if (!afterJoinRoomInfo) {
           try {
             let info = await getRoomInfo(roomCode);
-            console.log('[WaitingRoom] getRoomInfo API 결과:', info);
             // 게스트가 입장할 때는 무조건 대기실로 상태를 맞춘다
             if (info.status !== 'WAITING') {
               info = { ...info, status: 'WAITING' };
-              console.log('[WaitingRoom] RoomInfo.status 강제 WAITING으로 변경');
             }
             useRoomStore.getState().setRoomInfo(info);
-            console.log("[WaitingRoom] RoomInfo fetched after joinRoom", info);
           } catch (e) {
-            console.error("[WaitingRoom] RoomInfo fetch failed after joinRoom", e);
+            // ...existing code...
           }
         }
 
         setHasJoined(true);
-        console.log("✅ 대기실 초기화 완료", useRoomStore.getState().roomInfo);
       } catch (error) {
         if (cancelled) return;
-        console.error("❌ 대기실 초기화 실패:", error);
         alert("방 입장에 실패했습니다.");
       }
     };
@@ -199,9 +180,7 @@ export default function PrePhotoWaitingRoom() {
     const myParticipant = roomStore.roomInfo?.participants.find(p => p.id === myUserId);
     if (myParticipant && !myParticipant.connected) {
       roomStore.updateParticipant(myUserId, { connected: true });
-      console.log('[WaitingRoom][useEffect-myStream] 내 participant.connected를 true로 업데이트');
     }
-    console.log('[WaitingRoom][useEffect-myStream] myUserId:', myUserId, 'myStream:', myStream, 'videoEl:', videoEl);
   }, [myStream, myUserId]);
 
   /**
@@ -213,7 +192,7 @@ export default function PrePhotoWaitingRoom() {
       if (videoEl && peer.stream && videoEl.srcObject !== peer.stream) {
         videoEl.srcObject = peer.stream;
       }
-      console.log('[WaitingRoom][useEffect-peers] peerId:', peerId, 'peer:', peer, 'videoEl:', videoEl);
+      // ...existing code...
     });
   }, [peers]);
 
@@ -247,21 +226,24 @@ export default function PrePhotoWaitingRoom() {
   };
 
   /**
-   * 게임 시작 (방장 전용)
+   * 게임 시작 (방장 전용, 모든 참가자 ready 시에만)
    */
-  const handleStart = () => {
-    const canStart = isHostMemo && myReady;
-    if (!canStart) {
-      if (!isHostMemo) {
-        alert("방장만 시작할 수 있습니다.");
-      } else if (!myReady) {
-        alert("준비를 먼저 완료해주세요.");
-      }
+  const handleStart = async () => {
+    if (!isHostMemo) {
+      alert("방장만 시작할 수 있습니다.");
       return;
     }
+    
+    // 모든 참가자가 ready 상태인지 확인
+    const allReady = roomInfo!.participants.length > 0 && roomInfo!.participants.every((p) => p.ready);
+    if (!allReady) {
+      alert("모든 참가자가 준비 완료해야 다음 단계로 넘어갈 수 있습니다.");
+      return;
+    }
+    
+    // ✅ 1. 먼저 모든 참가자에게 메시지 전송 (방장 본인 포함)
     useWebRTCStore.getState().sendToAll("stage-change", { stage: "select-bg" });
-    nextStage();
-    navigate("/pre-photo/select-bg");
+    // ...existing code...
   };
 
   // 로딩 화면
@@ -508,12 +490,12 @@ export default function PrePhotoWaitingRoom() {
           {isHostMemo && (
             <Button
               className={`px-8 py-3 rounded-full text-lg font-black shadow-xl transition-all ${
-                myReady
+                roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
                   ? "bg-[#3b82f6] hover:bg-blue-500 text-white active:scale-95 animate-pulse"
                   : "bg-zinc-700 text-zinc-500 cursor-not-allowed"
               }`}
               onClick={handleStart}
-              disabled={!myReady}
+              disabled={!(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
             >
               다음 단계로 넘어가기
             </Button>
