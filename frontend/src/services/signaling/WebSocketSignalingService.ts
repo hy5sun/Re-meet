@@ -18,10 +18,15 @@ import type {
   ZIndexRequest,
   ZIndexUpdated,
   LayerInfo,
+  JoinAckResponse,
+  UserJoinedEvent,
+  UserDisconnectedEvent,
+  UserReconnectedEvent,
+  UserKickedEvent,
 } from "./types";
 
 export class WebSocketSignalingService implements ISignalingService {
-  private socket: Socket | null = null;
+  private _socket: Socket | null = null;
   private connected: boolean = false;
   private roomCode: string = "";
   private userId: string = "";
@@ -30,15 +35,27 @@ export class WebSocketSignalingService implements ISignalingService {
   private messageCallbacks: ((msg: SignalingMessage) => void)[] = [];
   private joinCallbacks: ((peerId: string, nickname: string) => void)[] = [];
   private leaveCallbacks: ((peerId: string) => void)[] = [];
+  private userDisconnectedCallbacks: ((data: UserDisconnectedEvent) => void)[] =
+    [];
+  private userReconnectedCallbacks: ((data: UserReconnectedEvent) => void)[] =
+    [];
+  private userKickedCallbacks: ((data: UserKickedEvent) => void)[] = [];
   private moveCallbacks: ((data: MoveUpdated) => void)[] = [];
   private readyCallbacks: ((data: ReadyUpdated) => void)[] = [];
   private zIndexCallbacks: ((data: ZIndexUpdated) => void)[] = [];
 
+  get socket(): Socket | undefined {
+    return this._socket ?? undefined;
+  }
+
+  /**
+   * connect: join emit 시 콜백(ack) 객체 처리, 신규 이벤트 리스너 추가
+   */
   async connect(
     roomCode: string,
     userId: string,
     nickname: string,
-  ): Promise<void> {
+  ): Promise<JoinAckResponse> {
     this.roomCode = roomCode;
     this.userId = userId;
     this.nickname = nickname;
@@ -47,136 +64,167 @@ export class WebSocketSignalingService implements ISignalingService {
       try {
         const signalingUrl =
           import.meta.env.VITE_SIGNALING_URL ||
-           `${window.location.origin}/ws-signaling`;
+          `${window.location.origin}/ws-signaling`;
+
         console.log(`🔌 [Socket.IO] 연결 시도: ${signalingUrl}`);
 
-        this.socket = io(signalingUrl, {
-          transports: ["websocket", "polling"],
+        this._socket = io(signalingUrl, {
+          // ✅ 중요: polling부터 시도 (websocket 나중에)
+          transports: ["polling", "websocket"],
+
+          // ✅ 강제로 HTTP/HTTPS 프로토콜 사용
+          forceNew: true,
+
           reconnection: true,
           reconnectionAttempts: 5,
           reconnectionDelay: 1000,
+
+          // ✅ 타임아웃 추가
+          timeout: 10000,
+
+          // ✅ CORS 및 추가 옵션
+          withCredentials: false,
+          autoConnect: true,
         });
 
+        // ✅ 에러 핸들러 추가 (connect 이벤트 전에 등록)
+        this._socket.on("connect_error", (error) => {
+          console.error(`❌ [Socket.IO] 연결 에러:`, error);
+          reject(new Error(`WebSocket 연결 실패: ${error.message}`));
+        });
+
+        this._socket.on("connect_timeout", () => {
+          console.error(`⏰ [Socket.IO] 연결 타임아웃`);
+          reject(new Error("WebSocket 연결 타임아웃"));
+        });
+
+        this._socket.on("error", (error) => {
+          console.error(`❌ [Socket.IO] 일반 에러:`, error);
+        });
         // 연결 이벤트
-        this.socket.on("connect", () => {
+        this._socket.on("connect", () => {
           console.log(
-            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this.socket?.id})`,
+            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this._socket?.id})`,
           );
           this.connected = true;
 
-          // 방 입장
+          // 방 입장 (join emit 시 콜백으로 ack 객체 처리)
           const joinData: JoinRoomRequest = {
             roomCode: this.roomCode,
             userId: this.userId,
             nickname: this.nickname,
           };
           console.log(`📤 [Socket.IO] join 전송:`, joinData);
-          this.socket?.emit("join", joinData);
+          this._socket?.emit("join", joinData, (ack: JoinAckResponse) => {
+            console.log("📥 [Socket.IO] join ack:", ack);
+            if (ack.success) {
+              resolve(ack);
+            }
+            // user-disconnected 이벤트 (신규)
+            this._socket?.on(
+              "user-disconnected",
+              (data: UserDisconnectedEvent) => {
+                console.log(`📨 [Socket.IO] user-disconnected:`, data);
+                this.userDisconnectedCallbacks.forEach((cb) => cb(data));
+              },
+            );
+
+            // user-reconnected 이벤트 (신규)
+            this._socket?.on(
+              "user-reconnected",
+              (data: UserReconnectedEvent) => {
+                console.log(`📨 [Socket.IO] user-reconnected:`, data);
+                this.userReconnectedCallbacks.forEach((cb) => cb(data));
+              },
+            );
+
+            // user-kicked 이벤트 (신규)
+            this._socket?.on("user-kicked", (data: UserKickedEvent) => {
+              console.log(`📨 [Socket.IO] user-kicked:`, data);
+              this.userKickedCallbacks.forEach((cb) => cb(data));
+            });
+
+            // Offer 수신
+            this._socket?.on("offer", (data: SignalMessage) => {
+              console.log(`📨 [Socket.IO] offer 수신:`, data);
+
+              if (data.targetId === this.userId) {
+                const message: SignalingMessage = {
+                  type: "offer",
+                  senderId: data.senderId,
+                  targetId: data.targetId,
+                  payload: data.payload,
+                };
+                this.messageCallbacks.forEach((cb) => cb(message));
+              }
+            });
+
+            // Answer 수신
+            this._socket?.on("answer", (data: SignalMessage) => {
+              console.log(`📨 [Socket.IO] answer 수신:`, data);
+
+              if (data.targetId === this.userId) {
+                const message: SignalingMessage = {
+                  type: "answer",
+                  senderId: data.senderId,
+                  targetId: data.targetId,
+                  payload: data.payload,
+                };
+                this.messageCallbacks.forEach((cb) => cb(message));
+              }
+            });
+
+            // ICE Candidate 수신
+            this._socket?.on("ice-candidate", (data: SignalMessage) => {
+              console.log(`📨 [Socket.IO] ice-candidate 수신:`, data);
+
+              if (data.targetId === this.userId) {
+                const message: SignalingMessage = {
+                  type: "ice-candidate",
+                  senderId: data.senderId,
+                  targetId: data.targetId,
+                  payload: data.payload,
+                };
+                this.messageCallbacks.forEach((cb) => cb(message));
+              }
+            });
+
+            // Move 수신
+            this._socket?.on("move-updated", (data: MoveUpdated) => {
+              console.log(`📨 [Socket.IO] move-updated:`, data);
+              this.moveCallbacks.forEach((cb) => cb(data));
+            });
+
+            // Ready 수신
+            this._socket?.on("ready-updated", (data: ReadyUpdated) => {
+              console.log(`📨 [Socket.IO] ready-updated:`, data);
+              this.readyCallbacks.forEach((cb) => cb(data));
+            });
+
+            // Z-Index 수신
+            this._socket?.on("z-index-updated", (data: ZIndexUpdated) => {
+              console.log(`📨 [Socket.IO] z-index-updated:`, data);
+              this.zIndexCallbacks.forEach((cb) => cb(data));
+            });
+
+            // 타임아웃 설정 (10초)
+            setTimeout(() => {
+              if (!this.connected) {
+                reject(new Error("Socket.IO 연결 타임아웃"));
+              }
+            }, 10000);
+          });
         });
-
-        this.socket.on("disconnect", (reason) => {
-          console.log(`🔌 [Socket.IO] 연결 종료:`, reason);
-          this.connected = false;
-        });
-
-        this.socket.on("connect_error", (error) => {
-          console.error(`❌ [Socket.IO] 연결 에러:`, error);
-          reject(error);
-        });
-
-        // user-joined 이벤트 (새 유저 입장)
-        this.socket.on("user-joined", (data: JoinRoomRequest) => {
-          console.log(`📨 [Socket.IO] user-joined:`, data);
-
-          // 자신이 아닌 경우만 처리
-          if (data.userId !== this.userId) {
-            this.joinCallbacks.forEach((cb) => cb(data.userId, data.nickname));
-          } else {
-            // 자신의 join 성공 시 resolve
-            resolve();
-          }
-        });
-
-        // Offer 수신
-        this.socket.on("offer", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] offer 수신:`, data);
-
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "offer",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // Answer 수신
-        this.socket.on("answer", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] answer 수신:`, data);
-
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "answer",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // ICE Candidate 수신
-        this.socket.on("ice-candidate", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] ice-candidate 수신:`, data);
-
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "ice-candidate",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // Move 수신
-        this.socket.on("move-updated", (data: MoveUpdated) => {
-          console.log(`📨 [Socket.IO] move-updated:`, data);
-          this.moveCallbacks.forEach((cb) => cb(data));
-        });
-
-        // Ready 수신
-        this.socket.on("ready-updated", (data: ReadyUpdated) => {
-          console.log(`📨 [Socket.IO] ready-updated:`, data);
-          this.readyCallbacks.forEach((cb) => cb(data));
-        });
-
-        // Z-Index 수신
-        this.socket.on("z-index-updated", (data: ZIndexUpdated) => {
-          console.log(`📨 [Socket.IO] z-index-updated:`, data);
-          this.zIndexCallbacks.forEach((cb) => cb(data));
-        });
-
-        // 타임아웃 설정 (10초)
-        setTimeout(() => {
-          if (!this.connected) {
-            reject(new Error("Socket.IO 연결 타임아웃"));
-          }
-        }, 10000);
       } catch (error) {
         console.error(`❌ [Socket.IO] 연결 실패:`, error);
         reject(error);
       }
     });
   }
-
   disconnect(): void {
-    if (this.socket) {
-      this.socket.disconnect();
-      this.socket = null;
+    if (this._socket) {
+      this._socket.disconnect();
+      this._socket = null;
     }
     this.connected = false;
     this.messageCallbacks = [];
@@ -185,6 +233,69 @@ export class WebSocketSignalingService implements ISignalingService {
     this.moveCallbacks = [];
     this.readyCallbacks = [];
     this.zIndexCallbacks = [];
+    this.userDisconnectedCallbacks = [];
+    this.userReconnectedCallbacks = [];
+    this.userKickedCallbacks = [];
+  }
+
+  // 범용 이벤트 메서드 (no-op, 프로토콜 미지원)
+  sendToAll(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    // Not implemented for this protocol
+  }
+  sendToOthers(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    // Not implemented for this protocol
+  }
+  sendToUser(
+    targetId: string,
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    // Not implemented for this protocol
+  }
+
+  /**
+   * 방장만 kick emit 가능, ack로 성공/실패 처리
+   */
+  sendKick(
+    targetUserId: string,
+    callback?: (ack: {
+      success: boolean;
+      reason?: string;
+      message?: string;
+    }) => void,
+  ): void {
+    if (!this._socket) return;
+    this._socket.emit(
+      "kick",
+      { roomCode: this.roomCode, targetUserId },
+      (ack: { success: boolean; reason?: string; message?: string }) => {
+        if (callback) callback(ack);
+      },
+    );
+  }
+
+  onUserDisconnected(callback: (data: UserDisconnectedEvent) => void): void {
+    this.userDisconnectedCallbacks.push(callback);
+  }
+
+  onUserReconnected(callback: (data: UserReconnectedEvent) => void): void {
+    this.userReconnectedCallbacks.push(callback);
+  }
+
+  onUserKicked(callback: (data: UserKickedEvent) => void): void {
+    this.userKickedCallbacks.push(callback);
   }
 
   sendOffer(targetId: string, offer: RTCSessionDescriptionInit): void {

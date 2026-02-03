@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import LandingHeader from "@/stores/LandingHeader";
+import LandingHeader from "@/components/common/LandingHeader";
 
 type AlbumItem = {
   id: string;

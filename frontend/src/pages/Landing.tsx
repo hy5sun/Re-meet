@@ -1,9 +1,13 @@
 ﻿import { useState } from "react";
+import Input from "@/components/common/Input";
+import Button from "@/components/common/Button";
+import { useAuthStore } from "@/stores/useAuthStore";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
 import { Camera, LogIn } from "lucide-react";
-import LandingHeader from "@/stores/LandingHeader";
+import LandingHeader from "@/components/common/LandingHeader";
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -22,10 +26,38 @@ export default function Landing() {
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [roomCode, setRoomCode] = useState("");
 
+  // 로그인 UI 상태 (이메일/비밀번호)
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { isAuthenticated, user, login, logout, isLoading, error } =
+    useAuthStore();
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const handleLogin = async () => {
+    if (!email.trim() || !password.trim()) {
+      setLoginError("이메일과 비밀번호를 입력하세요");
+      return;
+    }
+    setLoginError(null);
+    try {
+      await login(email.trim(), password);
+      setEmail("");
+      setPassword("");
+    } catch (err: any) {
+      setLoginError(err?.response?.data?.message || error || "로그인 실패");
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+  };
+
+  const { joinRoom } = useWebRTCStore();
+
   return (
     <div className="relative min-h-[250vh] overflow-x-hidden bg-[#f0f9ff] text-slate-900">
       <div
-        className="pointer-events-none fixed inset-0 z-[60] opacity-[0.018] mix-blend-overlay"
+        className="pointer-events-none fixed inset-0 z-60 opacity-[0.018] mix-blend-overlay"
         style={{
           backgroundImage:
             "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")",
@@ -55,7 +87,11 @@ export default function Landing() {
           }}
         />
         <motion.div
-          animate={{ x: [60, -60, 60], y: [50, -50, 50], scale: [1.1, 0.9, 1.1] }}
+          animate={{
+            x: [60, -60, 60],
+            y: [50, -50, 50],
+            scale: [1.1, 0.9, 1.1],
+          }}
           transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
           className="absolute h-[60vw] w-[60vw] rounded-full blur-[80px]"
           style={{
@@ -78,7 +114,10 @@ export default function Landing() {
       <LandingHeader />
 
       <section className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
-        <motion.div style={{ opacity: heroOpacity, y: heroY }} className="text-center">
+        <motion.div
+          style={{ opacity: heroOpacity, y: heroY }}
+          className="text-center"
+        >
           <span className="mb-2 block text-xs font-bold uppercase tracking-[0.5em] text-sky-600">
             NO Limit,
           </span>
@@ -113,7 +152,7 @@ export default function Landing() {
             혼자 찍기, 함께 찍기 모두 자연스럽게 이어집니다.
           </p>
 
-          <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-3xl border border-white/60 bg-gradient-to-tr from-sky-400/20 to-white/50">
+          <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-3xl border border-white/60 bg-linear-to-tr from-sky-400/20 to-white/50">
             <span className="pl-[1.5em] text-xs font-bold uppercase tracking-[1.5em] text-sky-400">
               Deep Sky Fluid
             </span>
@@ -123,8 +162,70 @@ export default function Landing() {
 
       <div className="fixed bottom-12 left-0 z-50 flex w-full justify-center px-6">
         <div className="flex flex-col items-center gap-4 sm:flex-row">
+          {/* 로그인 UI */}
+          {!isAuthenticated ? (
+            <div className="flex flex-col sm:flex-row items-center gap-2 bg-white/60 rounded-2xl px-6 py-4 shadow-lg border border-white/70">
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleLogin();
+                }}
+                placeholder="이메일 입력"
+                className="min-w-30"
+                disabled={isLoading}
+                error={loginError || undefined}
+                style={{ maxWidth: 180 }}
+              />
+              <Input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleLogin();
+                }}
+                placeholder="비밀번호 입력"
+                className="min-w-30"
+                disabled={isLoading}
+                error={loginError || undefined}
+                style={{ maxWidth: 180 }}
+              />
+              <Button
+                onClick={handleLogin}
+                disabled={isLoading || !email.trim() || !password.trim()}
+                variant="primary"
+                className="ml-0 sm:ml-2"
+              >
+                로그인
+              </Button>
+              {/* 로그인 성공 시 닉네임 표시 */}
+              {user?.nickname && (
+                <span className="ml-4 text-sky-700 font-bold">
+                  닉네임: {user.nickname}
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 bg-white/60 rounded-2xl px-6 py-4 shadow-lg border border-white/70">
+              <span className="font-bold text-sky-700 text-base">
+                {user?.nickname} 님
+              </span>
+              <Button onClick={handleLogout} variant="outline">
+                로그아웃
+              </Button>
+            </div>
+          )}
+
+          {/* 기존 주요 버튼들 */}
           <motion.button
-            onClick={() => navigate("/pre-photo/select-ai")}
+            onClick={() => {
+              if (!isAuthenticated) {
+                alert("로그인이 필요합니다.");
+                return;
+              }
+              navigate("/pre-photo/select-ai");
+            }}
             whileHover={{
               scale: 1.05,
               y: -8,
@@ -134,7 +235,7 @@ export default function Landing() {
             }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "tween", duration: 0.15 }}
-            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-[40px] backdrop-saturate-[1.3]"
+            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-2xl backdrop-saturate-[1.3]"
             style={{
               boxShadow:
                 "0 10px 48px -20px rgba(15, 23, 42, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.5)",
@@ -150,7 +251,13 @@ export default function Landing() {
           </motion.button>
 
           <motion.button
-            onClick={() => setIsJoinModalOpen(true)}
+            onClick={() => {
+              if (!isAuthenticated) {
+                alert("로그인이 필요합니다.");
+                return;
+              }
+              setIsJoinModalOpen(true);
+            }}
             whileHover={{
               scale: 1.05,
               y: -8,
@@ -160,7 +267,7 @@ export default function Landing() {
             }}
             whileTap={{ scale: 0.98 }}
             transition={{ type: "tween", duration: 0.15 }}
-            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-[40px] backdrop-saturate-[1.3]"
+            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-2xl backdrop-saturate-[1.3]"
             style={{
               boxShadow:
                 "0 10px 48px -20px rgba(15, 23, 42, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.5)",
@@ -185,11 +292,22 @@ export default function Landing() {
         }}
         value={roomCode}
         onChange={setRoomCode}
-        onConfirm={() => {
-          // TODO: connect room join logic
-          console.log("join room code:", roomCode);
-          setIsJoinModalOpen(false);
-          setRoomCode(""); // 확인 후 입력값 초기화
+        onConfirm={async () => {
+          // 방 입장 로직 연결
+          if (!roomCode.trim()) return;
+          if (!isAuthenticated || !user) {
+            alert("로그인이 필요합니다.");
+            return;
+          }
+          try {
+            await joinRoom(roomCode.trim(), user.id, user.nickname);
+            setIsJoinModalOpen(false);
+            setRoomCode("");
+            // 입장 성공 시 대기실 등으로 이동 (예시)
+            navigate("/pre-photo/waiting-room");
+          } catch (err: any) {
+            alert(err?.message || "방 입장에 실패했습니다.");
+          }
         }}
       />
 
@@ -199,4 +317,3 @@ export default function Landing() {
     </div>
   );
 }
-

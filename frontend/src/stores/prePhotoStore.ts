@@ -1,18 +1,13 @@
+// src/stores/prePhotoStore.ts (삭제 예정)
+// 또는 AI Partner, Frame, Background만 남기고 나머지 삭제
+
 import { create } from 'zustand';
 
-// Mock 데이터 타입 정의
+// ✅ 유지 (아직 백엔드 API 없는 기능들)
 export interface PrePhotoAIPartner {
   id: number;
   name: string;
   description: string;
-  imageUrl: string;
-}
-
-export interface PrePhotoUser {
-  id: string;
-  name: string;
-  isReady: boolean;
-  isHost: boolean;
   imageUrl: string;
 }
 
@@ -28,43 +23,41 @@ export interface PhotoBackground {
   value: string;
 }
 
+// ❌ 삭제 (useRoomStore의 Participant와 중복)
+// export interface PrePhotoUser { ... }
+
 interface PrePhotoState {
+  // AI Partner (백엔드 연동 전까지 유지)
   selectedAI: PrePhotoAIPartner | null;
-  users: PrePhotoUser[];
-  selectedFrame: PhotoFrame | null;
-  selectedBg: PhotoBackground | null;
   selectAI: (ai: PrePhotoAIPartner) => void;
-  setUsers: (users: PrePhotoUser[]) => void;
-  addUser: (user: PrePhotoUser) => void;
-  removeUser: (userId: string) => void;
-  setUserReady: (userId: string, isReady: boolean) => void;
+  
+  // Frame (백엔드 연동 전까지 유지)
+  selectedFrame: PhotoFrame | null;
   setFrame: (frame: PhotoFrame) => void;
+  
+  // Background (백엔드 연동 전까지 유지)
+  selectedBg: PhotoBackground | null;
   setBg: (bg: PhotoBackground) => void;
+  
+  // ❌ 삭제 (useRoomStore로 대체)
+  // users: PrePhotoUser[];
+  // setUsers, addUser, removeUser, setUserReady 등
+  
   reset: () => void;
 }
 
 export const usePrePhotoStore = create<PrePhotoState>((set) => ({
   selectedAI: null,
-  users: [],
   selectedFrame: null,
   selectedBg: null,
+  
   selectAI: (ai) => set({ selectedAI: ai }),
-  setUsers: (users) => set({ users }),
-  addUser: (user) =>
-    set((state) => ({
-      users: [...state.users, user],
-    })),
-  removeUser: (userId) =>
-    set((state) => ({
-      users: state.users.filter((user) => user.id !== userId),
-    })),
-  setUserReady: (userId, isReady) =>
-    set((state) => ({
-      users: state.users.map((user) =>
-        user.id === userId ? { ...user, isReady } : user
-      ),
-    })),
   setFrame: (frame) => set({ selectedFrame: frame }),
   setBg: (bg) => set({ selectedBg: bg }),
-  reset: () => set({ selectedAI: null, users: [], selectedFrame: null, selectedBg: null }),
+  
+  reset: () => set({ 
+    selectedAI: null, 
+    selectedFrame: null, 
+    selectedBg: null 
+  }),
 }));

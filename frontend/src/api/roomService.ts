@@ -1,31 +1,146 @@
-import axiosInstance from "./instance";
-import type { CreateRoomRequest, CreateRoomResponse } from "@/types/room";
-
 /**
- * 방 생성 API
- * @param totalCuts 총 컷 수
- * @returns roomCode (6자리 방 코드)
+ * 단색 배경 설정
  */
-export const createRoom = async (totalCuts: number): Promise<string> => {
-  const response = await axiosInstance.post<CreateRoomResponse>(
-    "/api/v1/rooms",
-    {
-      totalCuts,
-    } as CreateRoomRequest,
-  );
-
-  console.log("📡 [Room API] 전체 응답:", response);
-  console.log("📡 [Room API] 응답 데이터:", response.data);
-  console.log("📡 [Room API] 실제 데이터:", response.data.data);
-  console.log("📡 [Room API] roomCode:", response.data.data.roomCode);
-
-  return response.data.data.roomCode;
+export const setRoomBackgroundColor = async (
+  roomCode: string,
+  colorCode: string,
+) => {
+  try {
+    const response = await apiClient.post(
+      `/rooms/${roomCode}/backgrounds/color`,
+      { colorCode },
+    );
+    return response.data.data;
+  } catch (error) {
+    // 예외 처리: 색상 코드 누락, 방 없음 등
+    if (typeof error === "object" && error !== null && "response" in error) {
+      const errorData = (error as any).response?.data;
+      if (errorData) throw new Error(errorData.message || "배경 설정 실패");
+    }
+    throw error;
+  }
 };
 
 /**
- * 방 정보 조회 (필요 시 추가)
+ * 이미지 배경 업로드
  */
-// export const getRoomInfo = async (roomCode: string): Promise<RoomInfo> => {
-//   const response = await axiosInstance.get<RoomInfo>(`/rooms/${roomCode}`);
-//   return response.data;
-// };
+export const uploadRoomBackgroundImage = async (
+  roomCode: string,
+  file: File,
+) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  try {
+    const response = await apiClient.post(
+      `/rooms/${roomCode}/backgrounds/upload`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    return response.data.data;
+  } catch (error) {
+    // 예외 처리: 파일 크기, 타입, 방 없음 등
+    if (typeof error === "object" && error !== null && "response" in error) {
+      const errorData = (error as any).response?.data;
+      if (errorData) throw new Error(errorData.message || "배경 업로드 실패");
+    }
+    throw error;
+  }
+};
+
+/**
+ * 배경 목록 조회
+ */
+export const getRoomBackgrounds = async (roomCode: string) => {
+  try {
+    const response = await apiClient.get(`/rooms/${roomCode}/backgrounds`);
+    return response.data.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+/**
+ * 현재(최신) 배경 조회
+ */
+export const getLatestRoomBackground = async (roomCode: string) => {
+  try {
+    const response = await apiClient.get(
+      `/rooms/${roomCode}/backgrounds/latest`,
+    );
+    return response.data.data;
+  } catch (error) {
+    throw error;
+  }
+};
+import { apiClient } from "./instance";
+
+/**
+ * 방 생성
+ */
+export const createRoom = async (data: {
+  avatarVideoId: string | null;
+  backgroundPreviewId?: string | null;
+  totalCuts: number;
+}) => {
+  try {
+    const response = await apiClient.post("/rooms", data);
+    return response.data.data.roomCode; // "ABC123"
+  } catch (error) {
+    console.error("방 생성 실패:", error);
+    throw error;
+  }
+};
+
+/**
+ * 방 정보 조회
+ */
+export const getRoomInfo = async (roomCode: string) => {
+  try {
+    const response = await apiClient.get(`/rooms/${roomCode}`);
+    return response.data.data;
+  } catch (error) {
+    console.error("방 정보 조회 실패:", error);
+    throw error;
+  }
+};
+
+/**
+ * 초대 보내기
+ */
+export const sendInvitation = async (
+  roomCode: string,
+  targetMemberId: string,
+) => {
+  try {
+    const response = await apiClient.post(`/rooms/${roomCode}/invitations`, {
+      targetMemberId,
+    });
+    return response.data.data; // { invitationId, expiresAt }
+  } catch (error) {
+    console.error("초대 보내기 실패:", error);
+
+    // 에러 메시지 파싱
+    if (typeof error === "object" && error !== null && "response" in error) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const errorData = (error as any).response?.data;
+      if (errorData) {
+        switch (errorData.message) {
+          case "이미 초대를 보냈습니다.":
+            throw new Error("DUPLICATE_INVITATION");
+          case "이미 참여 중인 사용자입니다.":
+            throw new Error("ALREADY_PARTICIPANT");
+          case "방 인원이 초과되었습니다.":
+            throw new Error("ROOM_FULL");
+          case "권한이 없습니다.":
+            throw new Error("UNAUTHORIZED");
+          default:
+            throw new Error(errorData.message);
+        }
+      }
+    }
+
+    throw error;
+  }
+};

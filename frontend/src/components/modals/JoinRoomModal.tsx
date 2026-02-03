@@ -27,7 +27,7 @@ export default function JoinRoomModal({ isOpen, onClose, value, onChange, onConf
 
   return (
     <div
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-900/35 px-6"
+      className="fixed inset-0 z-130 flex items-center justify-center bg-slate-900/35 px-6"
       onClick={onClose}
     >
       {/* 모달 내부 클릭 시 오버레이 닫힘 이벤트 전파 방지 */}
