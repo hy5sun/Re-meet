@@ -101,12 +101,15 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   layers: [],
 
   setMyStream: (stream) => {
+    console.log('[WebRTCStore][setMyStream] called', stream);
     set({ myStream: stream });
 
-    // RoomStore에도 반영
+    // RoomStore에도 반영 (connected: true로 명시)
     const myUserId = get().myUserId;
     if (myUserId) {
+      console.log('[WebRTCStore][setMyStream] setParticipantStream & updateParticipant', myUserId);
       useRoomStore.getState().setParticipantStream(myUserId, stream);
+      useRoomStore.getState().updateParticipant(myUserId, { connected: true });
     }
   },
 
@@ -188,6 +191,19 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       // 기존 PeerConnection 정리 후 Offer 재생성
       get().removePeer(data.userId);
       get().addPeer(data.userId, data.nickname);
+      // Room Store에도 추가 (중복 방지)
+      const roomStore = useRoomStore.getState();
+      if (!roomStore.roomInfo?.participants.some(p => p.id === data.userId)) {
+        roomStore.addParticipant({
+          id: data.userId,
+          nickname: data.nickname,
+          isHost: false,
+          ready: false,
+          connected: true,
+          audioEnabled: true,
+          videoEnabled: true,
+        });
+      }
       // Offer 재생성
       get().createPeerConnection(data.userId);
       // TODO: UI에 재접속 안내 등 표시
@@ -228,22 +244,36 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     /**
      * user-joined: 새 유저 입장
      */
-    service.onPeerJoin((peerId, peerNickname) => {
+    service.onPeerJoin(async (peerId, peerNickname) => {
       console.log(`✅ [user-joined] ${peerNickname} (${peerId})`);
 
       // WebRTC Store에 Peer 추가
       get().addPeer(peerId, peerNickname);
 
-      // Room Store에도 추가
-      useRoomStore.getState().addParticipant({
-        id: peerId,
-        nickname: peerNickname,
-        isHost: false, // 새로 들어온 사람은 호스트 아님
-        ready: false,
-        connected: true,
-        audioEnabled: true, // 기본값
-        videoEnabled: true, // 기본값
-      });
+      // RoomInfo를 강제로 fetch/set 하여 항상 최신 상태로 동기화
+      try {
+        const info = await import("@/api/roomService").then(m => m.getRoomInfo(get().roomCode));
+        if (info) {
+          useRoomStore.getState().setRoomInfo(info);
+          console.log("[WebRTCStore] onPeerJoin RoomInfo 강제 fetch 및 set", info);
+        }
+      } catch (e) {
+        console.error("[WebRTCStore] onPeerJoin RoomInfo fetch 실패", e);
+      }
+
+      // Room Store에도 추가 (중복 방지)
+      const roomStore = useRoomStore.getState();
+      if (!roomStore.roomInfo?.participants.some(p => p.id === peerId)) {
+        roomStore.addParticipant({
+          id: peerId,
+          nickname: peerNickname,
+          isHost: false, // 새로 들어온 사람은 호스트 아님
+          ready: false,
+          connected: true,
+          audioEnabled: true, // 기본값
+          videoEnabled: true, // 기본값
+        });
+      }
 
       // 새로운 Peer에게 Offer 전송
       get().createPeerConnection(peerId);
@@ -429,6 +459,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * Peer 스트림 업데이트
    */
   updatePeerStream: (id, stream) => {
+    console.log('[WebRTCStore][updatePeerStream] called', id, stream);
     set((state) => ({
       peers: {
         ...state.peers,
@@ -436,8 +467,10 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       },
     }));
 
-    // Room Store에도 반영
+    // Room Store에도 반영 (connected: true로 명시)
+    console.log('[WebRTCStore][updatePeerStream] setParticipantStream & updateParticipant', id);
     useRoomStore.getState().setParticipantStream(id, stream);
+    useRoomStore.getState().updateParticipant(id, { connected: true });
   },
 
   /**

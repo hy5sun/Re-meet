@@ -1,4 +1,5 @@
 ﻿import { useState } from "react";
+import { useSessionStore } from "@/stores/useSessionStore";
 import Input from "@/components/common/Input";
 import Button from "@/components/common/Button";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -25,6 +26,7 @@ export default function Landing() {
 
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [roomCode, setRoomCode] = useState("");
+  const setSessionRoomCode = useSessionStore((s) => s.setRoomCode);
 
   // 로그인 UI 상태 (이메일/비밀번호)
   const [email, setEmail] = useState("");
@@ -294,16 +296,17 @@ export default function Landing() {
         onChange={setRoomCode}
         onConfirm={async () => {
           // 방 입장 로직 연결
-          if (!roomCode.trim()) return;
+          const trimmedCode = roomCode.trim();
+          if (!trimmedCode) return;
           if (!isAuthenticated || !user) {
             alert("로그인이 필요합니다.");
             return;
           }
           try {
-            await joinRoom(roomCode.trim(), user.id, user.nickname);
+            setSessionRoomCode(trimmedCode); // store에 방 코드 저장
+            await joinRoom(trimmedCode, user.id, user.nickname);
             setIsJoinModalOpen(false);
             setRoomCode("");
-            // 입장 성공 시 대기실 등으로 이동 (예시)
             navigate("/pre-photo/waiting-room");
           } catch (err: any) {
             alert(err?.message || "방 입장에 실패했습니다.");
