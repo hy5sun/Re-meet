@@ -15,6 +15,8 @@ public interface RoomParticipantJpaRepository extends JpaRepository<RoomParticip
 
 	Optional<RoomParticipant> findByRoomIdAndMemberId(UUID roomId, UUID memberId);
 
+	List<RoomParticipant> findAllByMemberId(UUID memberId);
+
 	long countByRoomId(UUID roomId);
 
 	void deleteByRoomIdAndMemberId(UUID roomId, UUID memberId);

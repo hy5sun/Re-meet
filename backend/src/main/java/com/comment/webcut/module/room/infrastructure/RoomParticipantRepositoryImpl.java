@@ -32,6 +32,11 @@ public class RoomParticipantRepositoryImpl implements RoomParticipantRepository 
 	}
 
 	@Override
+	public List<RoomParticipant> findAllByMemberId(UUID memberId) {
+		return jpaRepository.findAllByMemberId(memberId);
+	}
+
+	@Override
 	public long countByRoomId(UUID roomId) {
 		return jpaRepository.countByRoomId(roomId);
 	}

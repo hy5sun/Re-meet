@@ -42,6 +42,10 @@ public enum ErrorCode {
 	// room
 	ROOM_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "ROOM_NOT_FOUND", "존재하지 않는 방입니다."),
 
+	// shoot
+	CAPTURE_CUT_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "CAPTURE_CUT_NOT_FOUND", "촬영된 이미지가 없습니다."),
+	SHOOT_RESULT_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "SHOOT_RESULT_NOT_FOUND", "최종 결과물이 없습니다."),
+
 	// background
 	BACKGROUND_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "BACKGROUND_NOT_FOUND", "존재하지 않는 배경입니다."),
 

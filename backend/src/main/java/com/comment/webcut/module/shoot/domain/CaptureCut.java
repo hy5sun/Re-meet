@@ -27,7 +27,7 @@ public class CaptureCut extends BaseCreatedTimeEntity {
 	@Column(nullable = false, columnDefinition = "BINARY(16)")
 	private UUID roomId;
 
-	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	@Column(columnDefinition = "BINARY(16)")
 	private UUID backgroundPreviewId;
 
 	@Column(nullable = false)
