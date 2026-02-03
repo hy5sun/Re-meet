@@ -59,6 +59,7 @@ public class SecurityConfig {
 			.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin))
 			.securityContext(context -> context.requireExplicitSave(false))
 			.authorizeHttpRequests(auth -> auth
+				.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // CORS preflight 요청 허용
 				.requestMatchers(
 					"/swagger-ui/**", // Swagger UI
 					"/v3/api-docs/**", // Swagger API Docs
@@ -70,6 +71,8 @@ public class SecurityConfig {
 					"/api/v1/files/**", // 파일 서빙
 					"/h2-console/**", // H2 Console 접속 허용 추가
 					"/test-client.html", // WebRTC 테스트 클라이언트
+					"/api/v1/videos/*/complete", // FastAPI 콜백 (영상 생성 완료)
+					"/api/v1/videos/*/fail", // FastAPI 콜백 (영상 생성 실패)
 					"/error")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/rooms/*") // 방 조회는 비인증 허용
