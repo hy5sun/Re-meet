@@ -1,20 +1,21 @@
-import { useState, useRef, useEffect } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
+import isEqual from "lodash/isEqual";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Home, Volume2 } from "lucide-react";
+import { Home, ChevronRight, Volume2 } from "lucide-react";
 import IconButton from "@/components/common/IconButton";
 import { useBackgroundRemoval } from "@/hooks/useBackgroundRemoval";
 import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
+import { useAuthStore } from "@/stores/useAuthStore";
 import {
   setRoomBackgroundColor,
   uploadRoomBackgroundImage,
   getLatestRoomBackground,
 } from "@/api/roomService";
 
-// 음성 감지 hook 예시 (실제 구현 필요)
+// 음성 감지 hook 예시
 function useSpeakingUser(roomInfo: any) {
-  // 실제로는 오디오 분석 등으로 구현해야 함. 여기선 예시로 첫 참가자만 말하는 것으로 처리
   if (!roomInfo || !roomInfo.participants) return null;
   return roomInfo.participants[0];
 }
@@ -23,6 +24,7 @@ export default function PrePhotoSelectBg() {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  
   const {
     inputCanvasRef,
     maskCanvasRef,
@@ -31,21 +33,54 @@ export default function PrePhotoSelectBg() {
     reset: resetBgRemoval,
     isReady,
   } = useBackgroundRemoval();
+  
   const rafIdRef = useRef<number | null>(null);
 
-  // 상태 관리
-  const { roomInfo, isHost } = useRoomStore();
-  const { roomCode, currentStage, nextStage, previousStage } =
-    useSessionStore();
-  // 방 정보 실시간 동기화 (2초마다)
+  // Auth
+  const { user, isAuthenticated } = useAuthStore();
+
+  // Room
+  const {
+    roomInfo,
+    myUserId: storeMyUserId,
+    setMyUserId,
+    myNickname,
+    setMyNickname,
+    isHost: isHostStore,
+  } = useRoomStore();
+
+  // Session
+  const { roomCode, currentStage, nextStage, previousStage } = useSessionStore();
+
+  const myUserId = storeMyUserId || user?.id || null;
+
+  const isHostMemo = useMemo(() => {
+    if (!roomInfo || !myUserId) return false;
+    if (roomInfo.hostId === myUserId) return true;
+    const me = roomInfo.participants?.find((p: any) => p.id === myUserId);
+    if (me?.isHost) return true;
+    if (
+      roomInfo.participants?.length === 1 &&
+      roomInfo.participants[0].id === myUserId
+    )
+      return true;
+    return false;
+  }, [roomInfo, myUserId]);
+
   useRoomInfo(roomCode, 2000);
-  // 음성 감지 (실제 구현 필요)
+
   const speakingUser = useSpeakingUser(roomInfo);
   const [isRunning, setIsRunning] = useState(false);
-  // 불필요한 미사용 상태 제거 (bgType, selectedColor, uploadedImage)
   const [latestBg, setLatestBg] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    if (!myUserId) return;
+    setMyUserId(myUserId);
+    setMyNickname(user.nickname);
+  }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
 
   const colorPalette = [
     { id: "white", value: "#ffffff" },
@@ -55,39 +90,63 @@ export default function PrePhotoSelectBg() {
     { id: "gray", value: "#d1d5db" },
   ];
 
-  // 최신 배경 fetch 및 동기화
+  // 최신 배경 fetch
   useEffect(() => {
     if (!roomCode) return;
     let mounted = true;
     const fetchBg = async () => {
       try {
-        setLoading(true);
         const bg = await getLatestRoomBackground(roomCode);
-        if (mounted) setLatestBg(bg);
+        if (mounted) {
+          setLatestBg((prev: any) => {
+            if (!isEqual(prev, bg)) return bg;
+            return prev;
+          });
+        }
       } catch (e) {
         if (mounted) setLatestBg(null);
-      } finally {
-        setLoading(false);
       }
     };
     fetchBg();
-    const interval = setInterval(fetchBg, 2000); // 2초마다 동기화
+    const interval = setInterval(fetchBg, 2000);
     return () => {
       mounted = false;
       clearInterval(interval);
     };
   }, [roomCode]);
 
+  // 카메라 시작 및 해상도 설정
   useEffect(() => {
     const startCamera = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 1280, height: 720 },
+          video: { width: 1280, height: 720 }, // HD 해상도 요청
           audio: false,
         });
+        
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          
           videoRef.current.onloadedmetadata = () => {
+            if (videoRef.current && outputCanvasRef.current) {
+              // 중요: 비디오 원본 해상도와 캔버스 내부 해상도를 일치시켜 늘어짐 방지
+              const vWidth = videoRef.current.videoWidth;
+              const vHeight = videoRef.current.videoHeight;
+              
+              videoRef.current.width = vWidth;
+              videoRef.current.height = vHeight;
+              
+              if (inputCanvasRef.current) {
+                inputCanvasRef.current.width = vWidth;
+                inputCanvasRef.current.height = vHeight;
+              }
+              if (maskCanvasRef.current) {
+                maskCanvasRef.current.width = vWidth;
+                maskCanvasRef.current.height = vHeight;
+              }
+              outputCanvasRef.current.width = vWidth;
+              outputCanvasRef.current.height = vHeight;
+            }
             setIsRunning(true);
             videoRef.current?.play().catch(console.error);
           };
@@ -104,7 +163,7 @@ export default function PrePhotoSelectBg() {
           .forEach((track) => track.stop());
       }
     };
-  }, []);
+  }, [inputCanvasRef, maskCanvasRef, outputCanvasRef]);
 
   // 배경제거 프레임 처리 루프
   useEffect(() => {
@@ -132,14 +191,13 @@ export default function PrePhotoSelectBg() {
     };
   }, [isRunning, isReady, processFrame, resetBgRemoval]);
 
-  // 방장: 단색 선택
+  // 방장 기능: 배경 변경
   const handleColorSelect = async (color: string) => {
-    if (!isHost()) return;
+    if (!isHostMemo) return;
     setLoading(true);
     setError(null);
     try {
       await setRoomBackgroundColor(roomCode!, color);
-      // setBgType, setSelectedColor 제거
     } catch (e: any) {
       setError(e.message || "배경 설정 실패");
     } finally {
@@ -147,15 +205,13 @@ export default function PrePhotoSelectBg() {
     }
   };
 
-  // 방장: 이미지 업로드
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !isHost()) return;
+    if (!file || !isHostMemo) return;
     setLoading(true);
     setError(null);
     try {
       await uploadRoomBackgroundImage(roomCode!, file);
-      // setBgType, setUploadedImage 제거
     } catch (e: any) {
       setError(e.message || "배경 업로드 실패");
     } finally {
@@ -163,25 +219,18 @@ export default function PrePhotoSelectBg() {
     }
   };
 
-  // 단계 이동 (방장만 가능, 게스트는 자동 이동)
   useEffect(() => {
-    if (!isHost() && currentStage === "waiting-booth") {
+    if (!isHostMemo && currentStage === "waiting-booth") {
       navigate("/pre-photo/waiting");
     }
-  }, [isHost, currentStage, navigate]);
+  }, [isHostMemo, currentStage, navigate]);
 
-  const handlePrev = () => {
-    if (!isHost()) return;
-    previousStage();
-    navigate(-1); // 또는 단계별 라우팅
-  };
   const handleNext = () => {
-    if (!isHost()) return;
+    if (!isHostMemo) return;
     nextStage();
     navigate("/pre-photo/waiting");
   };
 
-  // 배경 적용 정보
   const renderBg = () => {
     if (loading) {
       return (
@@ -220,9 +269,8 @@ export default function PrePhotoSelectBg() {
   return (
     <div className="h-screen w-screen bg-[#1a1c23] text-white flex flex-col font-spoqa overflow-hidden select-none">
       {/* 상단 헤더 */}
-      <div className="relative w-full pt-16 px-16 flex justify-between items-start shrink-0">
+      <div className="relative w-full pt-16 px-16 flex justify-between items-start shrink-0 z-50">
         <div className="flex items-center gap-3">
-          {/* 음성 UI - 말하는 사람 표시 */}
           {speakingUser ? (
             <>
               <span className="text-2xl font-bold">
@@ -234,25 +282,31 @@ export default function PrePhotoSelectBg() {
             <span className="text-2xl font-bold text-zinc-400">대기 중</span>
           )}
         </div>
-        <h1 className="text-3xl font-bold tracking-tight">
+        <h1 className="text-3xl font-bold tracking-tight absolute left-1/2 -translate-x-1/2">
           배경을 선택해 주세요
         </h1>
-        <IconButton onClick={() => navigate("/")}>
+        <IconButton
+          onClick={() => {
+            if (window.confirm("정말 홈으로 이동하시겠습니까? 현재 방에서 나가게 됩니다.")) {
+              if (typeof useRoomStore.getState().reset === "function") {
+                useRoomStore.getState().reset();
+              }
+              navigate("/");
+            }
+          }}
+        >
           <Home className="w-10 h-10 text-[#3b82f6]" />
         </IconButton>
       </div>
 
-      <main className="flex-1 flex items-center justify-between px-12">
-        <button
-          onClick={handlePrev}
-          className={`hover:scale-110 transition-transform ${!isHost() ? "opacity-50 cursor-not-allowed" : ""}`}
-          disabled={!isHost()}
-        >
-          <ChevronLeft className="w-32 h-32 text-white/20 stroke-[1px]" />
-        </button>
+      {/* 메인 콘텐츠 영역: 3단 구조 (좌측Spacer - 중앙콘텐츠 - 우측버튼) */}
+      <main className="flex-1 flex items-center w-full px-12">
+        {/* 1. 좌측 여백 (우측 버튼과 균형을 맞추기 위한 Spacer) */}
+        <div className="flex-1 min-w-32"></div>
 
-        <div className="flex items-center gap-12">
-          {/* 단색 선택 (방장만 활성화) */}
+        {/* 2. 중앙 콘텐츠 (단색선택 - 프리뷰 - 사진업로드) */}
+        <div className="flex-none flex items-center gap-12 justify-center">
+          {/* 단색 선택 */}
           <div className="flex flex-col gap-5 items-center z-30">
             <span className="text-lg font-bold text-zinc-500">단색</span>
             {colorPalette.map((color) => (
@@ -264,37 +318,38 @@ export default function PrePhotoSelectBg() {
                   latestBg.detail.colorCode === color.value
                     ? "border-blue-500 scale-110"
                     : "border-transparent"
-                } ${!isHost() ? "opacity-50 cursor-not-allowed" : ""}`}
+                } ${!isHostMemo ? "opacity-50 cursor-not-allowed" : ""}`}
                 style={{ backgroundColor: color.value }}
-                disabled={!isHost()}
+                disabled={!isHostMemo}
               />
             ))}
           </div>
 
-          {/* 중앙 프리뷰 박스 (850x478) */}
-          <div className="relative w-212.5 aspect-video rounded-3xl overflow-hidden shadow-2xl border border-white/5 bg-black">
+          {/* 중앙 프리뷰 박스 */}
+          <div className="relative w-212.5 aspect-video rounded-3xl overflow-hidden shadow-2xl border border-white/5 bg-black flex items-center justify-center">
             {renderBg()}
 
             <video
               ref={videoRef}
-              style={{ display: "none" }}
+              className="hidden" // 비디오 요소는 숨김 (캔버스에 그리기 때문)
               autoPlay
               playsInline
               muted
             />
-            <canvas ref={inputCanvasRef} style={{ display: "none" }} />
-            <canvas ref={maskCanvasRef} style={{ display: "none" }} />
+            {/* 내부 처리용 캔버스 (숨김) */}
+            <canvas ref={inputCanvasRef} className="hidden" />
+            <canvas ref={maskCanvasRef} className="hidden" />
 
-            {/* 인물 레이어 (배경제거 캔버스) */}
+            {/* 최종 출력 캔버스 (object-cover로 비율 유지하며 꽉 채우기) */}
             <div className="absolute inset-0 z-10 w-full h-full">
               <canvas
                 ref={outputCanvasRef}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover scale-x-[-1]" // 좌우 반전(거울모드) + object-cover
               />
             </div>
           </div>
 
-          {/* 사진 업로드 (방장만 활성화) */}
+          {/* 사진 업로드 */}
           <div className="flex flex-col gap-5 items-center z-30">
             <span className="text-lg font-bold text-zinc-500">사진</span>
             <input
@@ -303,16 +358,16 @@ export default function PrePhotoSelectBg() {
               className="hidden"
               accept="image/*"
               onChange={handleImageUpload}
-              disabled={!isHost()}
+              disabled={!isHostMemo}
             />
             <button
-              onClick={() => isHost() && fileInputRef.current?.click()}
+              onClick={() => isHostMemo && fileInputRef.current?.click()}
               className={`w-16 h-16 rounded-2xl flex items-center justify-center border-2 transition-all ${
                 latestBg?.backgroundType === "UPLOAD"
                   ? "border-blue-500 bg-blue-500/20"
                   : "border-dashed border-zinc-700 bg-zinc-800"
-              } ${!isHost() ? "opacity-50 cursor-not-allowed" : ""}`}
-              disabled={!isHost()}
+              } ${!isHostMemo ? "opacity-50 cursor-not-allowed" : ""}`}
+              disabled={!isHostMemo}
             >
               {latestBg?.backgroundType === "UPLOAD" ? (
                 <div
@@ -328,13 +383,16 @@ export default function PrePhotoSelectBg() {
           </div>
         </div>
 
-        <button
-          onClick={handleNext}
-          className={`hover:scale-110 transition-transform ${!isHost() ? "opacity-50 cursor-not-allowed" : ""}`}
-          disabled={!isHost()}
-        >
-          <ChevronRight className="w-32 h-32 text-white/20 stroke-[1px]" />
-        </button>
+        {/* 3. 우측 Next 버튼 영역 (좌측 여백과 동일한 flex-1로 대칭) */}
+        <div className="flex-1 flex justify-end min-w-32">
+          <button
+            onClick={handleNext}
+            className={`hover:scale-110 transition-transform ${!isHostMemo ? "opacity-50 cursor-not-allowed" : ""}`}
+            disabled={!isHostMemo}
+          >
+            <ChevronRight className="w-32 h-32 text-white/20 stroke-[1px]" />
+          </button>
+        </div>
       </main>
 
       {error && (

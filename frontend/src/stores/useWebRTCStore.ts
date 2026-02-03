@@ -158,14 +158,8 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
           break;
 
         case "INVALID_ROOM_STATUS":
-          alert(
-            `현재 입장할 수 없는 방 상태입니다. (상태: ${data.currentStatus})`,
-          );
-          window.location.href = "/";
+          alert(`현재 입장할 수 없는 방 상태입니다. (상태: ${data.currentStatus})`);
           break;
-
-        default:
-          alert("방 입장에 실패했습니다.");
       }
     });
 
@@ -229,16 +223,15 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     });
 
     /**
-     * stage-change: 스테이지 변경
+     * ✅ stage-change: 스테이지 변경 (정상 위치, 중복 제거)
      */
     service.socket?.on("stage-change", (data) => {
-      console.log("[stage-change]", data);
+      console.log("[WebRTCStore][stage-change 이벤트 수신]", data);
       const { stage } = data.payload;
-
+      console.log("[WebRTCStore][stage-change] setStage 호출 직전, stage:", stage);
       // Session Store 업데이트
       useSessionStore.getState().setStage(stage);
-
-      // 페이지 이동은 각 컴포넌트에서 useEffect로 감지
+      console.log("[WebRTCStore][stage-change] setStage 호출 완료");
     });
 
     /**
