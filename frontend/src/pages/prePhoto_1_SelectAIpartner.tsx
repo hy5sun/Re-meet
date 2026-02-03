@@ -40,8 +40,10 @@ const PRE_PHOTO_STEPS = ["동반자 선택", "대기실", "배경 선택", "촬�
 
 export default function PrePhotoSelectAIpartner() {
   const navigate = useNavigate();
+  // Avatar selection is host-local only: store in PrePhotoStore and/or SessionStore, never in RoomInfo or backend
   const { selectAI } = usePrePhotoStore();
   const setRoomCode = useSessionStore((s) => s.setRoomCode);
+  const setSelectedAvatar = useSessionStore((s) => s.setSelectedAvatar);
   const user = useAuthStore((s) => s.user);
   const [selected, setSelected] = useState<PrePhotoAIPartner | null>(null);
 
@@ -52,11 +54,13 @@ export default function PrePhotoSelectAIpartner() {
   const handleNext = async () => {
     console.log("[DEBUG] handleNext user:", user, "selected:", selected);
     if (selected && user) {
-      selectAI(selected);
-      // 방 생성 (avatarVideoId, backgroundPreviewId를 null로 전달)
+      // Store avatar selection locally (host-only)
+      selectAI(selected); // PrePhotoStore (UI only)
+      setSelectedAvatar(selected.id.toString()); // SessionStore (host-only, not shared)
+      // 방 생성: avatarVideoId, backgroundPreviewId는 null로 전달 (avatar is not shared)
       try {
         const roomCode = await createRoom({
-          avatarVideoId: null,
+          avatarVideoId: null, // never send avatar to backend
           backgroundPreviewId: null,
           totalCuts: 4,
         });
@@ -103,7 +107,7 @@ export default function PrePhotoSelectAIpartner() {
           {mockAIPartners.map((partner) => (
             <div
               key={partner.id}
-              className={`relative flex flex-col w-64 shrink-0 rounded-[1.5rem] overflow-hidden transition-all cursor-pointer shadow-2xl ${
+              className={`relative flex flex-col w-64 shrink-0 rounded-3xl overflow-hidden transition-all cursor-pointer shadow-2xl ${
                 selected?.id === partner.id
                   ? "ring-4 ring-[#3b82f6] scale-105"
                   : "opacity-90 hover:opacity-100"
@@ -117,7 +121,7 @@ export default function PrePhotoSelectAIpartner() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="bg-white/95 p-4 min-h-[90px]">
+              <div className="bg-white/95 p-4 min-h-22.5">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-zinc-900 font-bold text-lg">
                     {partner.name}
@@ -132,7 +136,7 @@ export default function PrePhotoSelectAIpartner() {
 
           {/* 아바타 생성 카드 */}
           <div
-            className="w-64 shrink-0 rounded-[1.5rem] border-2 border-dashed border-zinc-400 flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+            className="w-64 shrink-0 rounded-3xl border-2 border-dashed border-zinc-400 flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
             onClick={() => navigate("/upload/image")}
           >
             <div className="w-14 h-14 rounded-full border-2 border-white flex items-center justify-center mb-4">
