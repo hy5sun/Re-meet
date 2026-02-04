@@ -13,10 +13,34 @@
  * - 응답 파싱: response.data → response.data.data (중첩된 data 구조 반영)
  * - 필드 매핑: memberId → id (프론트엔드 User 인터페이스와 일치시킴)
  */
-import { apiClient } from "./instance";
+import { apiClient, publicApiClient } from "./instance";
 
 export const fetchMe = async () => {
   const response = await apiClient.get("/members/me");
   const { memberId, ...rest } = response.data.data;
   return { id: memberId, ...rest };
+};
+
+
+// 닉네임 중복 체크
+// 명세서: GET /members/nickname-check?nickname={nickname}
+export const checkNicknameDuplicate = async (nickname: string) => {
+  const response = await publicApiClient.get("/members/nickname-check", {
+    params: { nickname },
+  });
+  return response.data;
+};
+
+// 내 정보 수정 (닉네임 등)
+// 명세서: PATCH /members/me
+export const updateMyProfile = async (data: { nickname: string }) => {
+  const response = await apiClient.patch("/members/me", data);
+  return response.data;
+};
+
+// 회원 탈퇴
+// 명세서: DELETE /auth/withdraw
+export const withdrawMember = async () => {
+  const response = await apiClient.delete("/auth/withdraw");
+  return response.data;
 };

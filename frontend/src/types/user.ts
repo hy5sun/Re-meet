@@ -1,7 +1,7 @@
 // src/types/user.ts
 
 export interface UserProfile {
-  userEmail: string;
+  email: string;
   nickname: string;
 }
 

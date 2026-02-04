@@ -4,7 +4,7 @@
  * 변경 전 문제:
  * 1. js-cookie로 accessToken/refreshToken을 state에 저장하고 읽으려 했으나,
  *    서버가 HttpOnly 쿠키(access_token, refresh_token)로 토큰을 설정하기 때문에
- *    JavaScript에서 읽을 수 없음 → 항상 undefined
+ *    JavaScript에서 읽을 수 없음 → 항상 undefined  
  * 2. 새로고침 시 zustand state가 초기화되어 isAuthenticated=false로 돌아감
  *    → 로그인 상태가 유지되지 않음
  * 3. 쿠키 이름도 불일치: 프론트(accessToken, camelCase) vs 서버(access_token, snake_case)
@@ -21,6 +21,7 @@ import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 import { logout as logoutApi } from "../api/logoutService";
 import { login } from "../api/authService";
+import { updateMyProfile, withdrawMember } from "../api/meService"; // [추가]
 
 interface User {
   id: string; // UUID
@@ -41,13 +42,16 @@ interface AuthState {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   login: (email: string, password: string) => Promise<void>;
+
+  updateProfile: (data: { nickname: string }) => Promise<void>;
+  withdraw: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
   devtools(
     // [FIX] persist 미들웨어: 새로고침해도 localStorage에서 인증 상태 복원
     persist(
-      (set) => ({
+      (set, get) => ({
         isAuthenticated: false,
         user: null,
         isLoading: false,
@@ -64,6 +68,7 @@ export const useAuthStore = create<AuthState>()(
             user: null,
             error: null,
           });
+
           import("./useRoomStore").then(({ useRoomStore }) => {
             useRoomStore.getState().reset();
           });
@@ -102,6 +107,37 @@ export const useAuthStore = create<AuthState>()(
             throw error;
           }
         },
+        // 마이페이지 회원 정보 수정 액션
+        updateProfile: async (data) => {
+          set({ isLoading: true, error: null });
+          try {
+            const response = await updateMyProfile(data);
+            // 서버에서 반환된 최신 유저 정보로 상태 업데이트
+            const updatedUser = response.data; 
+            
+            set({ user: updatedUser, isLoading: false });
+          } catch (error: any) {
+            set({ isLoading: false, error: error?.response?.data?.message || "정보 수정 실패" });
+            throw error;
+          }
+        },
+        
+        // 마이페이지 회원 탈퇴 액션
+        // 회원 탈퇴 액션
+        withdraw: async () => {
+          set({ isLoading: true, error: null });
+          try {
+            await withdrawMember();
+
+            await get().logout();
+
+            window.location.href = "/";
+  
+          } catch (error: any) {
+            set({ isLoading: false, error: error?.response?.data?.message || "회원 탈퇴 실패" });
+            throw error;
+          }
+        },
       }),
       {
         name: "auth-storage", // localStorage key 이름
@@ -110,7 +146,7 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: state.isAuthenticated,
           user: state.user,
         }),
-      },
+      }
     ),
     { name: "AuthStore" },
   ),

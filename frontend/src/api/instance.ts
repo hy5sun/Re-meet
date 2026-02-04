@@ -26,6 +26,13 @@ export const apiClient = axios.create({
   withCredentials: true, // [FIX] HttpOnly 쿠키 자동 전송 (Authorization 헤더 대신)
 });
 
+// 인증이 필요 없는(익명) 요청용 인스턴스
+export const publicApiClient = axios.create({
+  baseURL: `${API_BASE_URL}/api/v1`,
+  headers: { "Content-Type": "application/json" },
+  timeout: 10000,
+});
+
 // [FIX] 토큰 갱신 전용 인스턴스 (인터셉터 없음 → 401 무한루프 방지)
 const refreshClient = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
