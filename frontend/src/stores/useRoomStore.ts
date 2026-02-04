@@ -134,6 +134,15 @@ export const useRoomStore = create<RoomState>()(
           let participants = info.participants || [];
           let myUserId = state.myUserId;
           const myNickname = state.myNickname;
+
+          // ✅ 기존 참가자들의 connected/stream 상태를 보존하기 위해 맵 생성
+          const existingParticipantsMap = new Map<string, Participant>();
+          if (state.roomInfo?.participants) {
+            state.roomInfo.participants.forEach((p) => {
+              existingParticipantsMap.set(p.id, p);
+            });
+          }
+
           // hostId가 있고 내 userId가 없으면 (즉, 최초 방 생성자만) hostId를 내 userId로 동기화
           if ((!myUserId || myUserId === '') && info.hostId && participants.length === 0) {
             myUserId = info.hostId;
@@ -155,39 +164,48 @@ export const useRoomStore = create<RoomState>()(
           }
           // 내 정보가 participants에 없으면 추가 (중복 방지)
           if (typeof myUserId === 'string' && myUserId && !participants.some((p) => p.id === myUserId)) {
+            // 기존에 내 정보가 있었으면 connected 상태 유지
+            const existingMe = existingParticipantsMap.get(myUserId);
             participants = [
               ...participants,
               {
                 id: myUserId,
                 nickname: typeof myNickname === 'string' ? myNickname : '',
                 isHost: info.hostId === myUserId,
-                ready: false,
-                connected: false, // 연결은 WebRTC 이벤트에서만 true로 변경
-                audioEnabled: true,
-                videoEnabled: true,
+                ready: existingMe?.ready ?? false,
+                connected: existingMe?.connected ?? false, // 기존 상태 유지
+                audioEnabled: existingMe?.audioEnabled ?? true,
+                videoEnabled: existingMe?.videoEnabled ?? true,
+                stream: existingMe?.stream, // 기존 스트림 유지
               },
             ];
             console.log('[RoomStore] setRoomInfo: 내 participant 자동 추가');
           }
-          // 모든 참가자의 isHost 값을 hostId 기준으로 동기화, connected는 서버/초기값만 반영
+          // 모든 참가자의 isHost 값을 hostId 기준으로 동기화
+          // ✅ connected는 기존에 true였으면 유지 (WebRTC 연결 상태 보존)
           participants = participants.map((p) => {
-            // 내 participant라면 connected가 이미 true면 유지, 아니면 false
+            const existing = existingParticipantsMap.get(p.id);
+            // 기존에 connected가 true였으면 유지, 서버에서 true가 왔어도 유지
+            const preservedConnected = existing?.connected === true || p.connected === true;
+
             if (p.id === myUserId) {
-              console.log('[RoomStore][setRoomInfo] 내 participant 처리:', p);
+              console.log('[RoomStore][setRoomInfo] 내 participant 처리:', p, 'existing:', existing);
               return {
                 ...p,
                 isHost: info.hostId === p.id,
-                connected: p.connected === true ? true : false,
-                audioEnabled: p.audioEnabled === undefined ? true : p.audioEnabled,
-                videoEnabled: p.videoEnabled === undefined ? true : p.videoEnabled,
+                connected: preservedConnected,
+                audioEnabled: existing?.audioEnabled ?? (p.audioEnabled === undefined ? true : p.audioEnabled),
+                videoEnabled: existing?.videoEnabled ?? (p.videoEnabled === undefined ? true : p.videoEnabled),
+                stream: existing?.stream ?? p.stream, // 기존 스트림 유지
               };
             }
             return {
               ...p,
               isHost: info.hostId === p.id,
-              connected: p.connected === undefined ? false : p.connected,
-              audioEnabled: p.audioEnabled === undefined ? true : p.audioEnabled,
-              videoEnabled: p.videoEnabled === undefined ? true : p.videoEnabled,
+              connected: preservedConnected,
+              audioEnabled: existing?.audioEnabled ?? (p.audioEnabled === undefined ? true : p.audioEnabled),
+              videoEnabled: existing?.videoEnabled ?? (p.videoEnabled === undefined ? true : p.videoEnabled),
+              stream: existing?.stream ?? p.stream, // 기존 스트림 유지
             };
           });
           console.log('[RoomStore][setRoomInfo] participants(after):', participants);

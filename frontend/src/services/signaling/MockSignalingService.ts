@@ -11,6 +11,10 @@ import type {
   ReadyUpdated,
   ZIndexUpdated,
   LayerInfo,
+  JoinAckResponse,
+  UserDisconnectedEvent,
+  UserReconnectedEvent,
+  UserKickedEvent,
 } from "./types";
 
 export class MockSignalingService implements ISignalingService {
@@ -22,12 +26,15 @@ export class MockSignalingService implements ISignalingService {
   private moveCallbacks: ((data: MoveUpdated) => void)[] = [];
   private readyCallbacks: ((data: ReadyUpdated) => void)[] = [];
   private zIndexCallbacks: ((data: ZIndexUpdated) => void)[] = [];
+  private userDisconnectedCallbacks: ((data: UserDisconnectedEvent) => void)[] = [];
+  private userReconnectedCallbacks: ((data: UserReconnectedEvent) => void)[] = [];
+  private userKickedCallbacks: ((data: UserKickedEvent) => void)[] = [];
 
   async connect(
     roomCode: string,
     userId: string,
     nickname: string,
-  ): Promise<void> {
+  ): Promise<JoinAckResponse> {
     console.log(`🔌 [Mock Signaling] 연결 중...`);
     console.log(`   Room: ${roomCode}, User: ${userId}, Nickname: ${nickname}`);
 
@@ -54,6 +61,12 @@ export class MockSignalingService implements ISignalingService {
       );
       this.joinCallbacks.forEach((cb) => cb(mockPeerId, mockNickname));
     }, 5000);
+
+    return {
+      success: true,
+      message: "Mock 연결 성공",
+      participants: [],
+    };
   }
 
   disconnect(): void {
@@ -146,5 +159,60 @@ export class MockSignalingService implements ISignalingService {
   simulatePeerLeave(peerId: string): void {
     console.log(`👋 [Mock Signaling] 가상 Peer 퇴장: ${peerId}`);
     this.leaveCallbacks.forEach((cb) => cb(peerId));
+  }
+
+  // ==================== 신규 필수 메서드 구현 ====================
+
+  sendKick(
+    targetUserId: string,
+    callback?: (ack: { success: boolean; reason?: string; message?: string }) => void,
+  ): void {
+    console.log(`📤 [Mock Signaling] Kick 전송: ${targetUserId}`);
+    if (callback) {
+      callback({ success: true, message: "Mock kick 성공" });
+    }
+  }
+
+  onUserDisconnected(callback: (data: UserDisconnectedEvent) => void): void {
+    this.userDisconnectedCallbacks.push(callback);
+    console.log(`📨 [Mock Signaling] UserDisconnected 콜백 등록됨`);
+  }
+
+  onUserReconnected(callback: (data: UserReconnectedEvent) => void): void {
+    this.userReconnectedCallbacks.push(callback);
+    console.log(`📨 [Mock Signaling] UserReconnected 콜백 등록됨`);
+  }
+
+  onUserKicked(callback: (data: UserKickedEvent) => void): void {
+    this.userKickedCallbacks.push(callback);
+    console.log(`📨 [Mock Signaling] UserKicked 콜백 등록됨`);
+  }
+
+  sendToAll(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    console.log(`📤 [Mock Signaling] SendToAll: ${eventType}`, { roomCode, senderId, payload });
+  }
+
+  sendToOthers(
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    console.log(`📤 [Mock Signaling] SendToOthers: ${eventType}`, { roomCode, senderId, payload });
+  }
+
+  sendToUser(
+    targetId: string,
+    eventType: string,
+    payload: unknown,
+    roomCode: string,
+    senderId: string,
+  ): void {
+    console.log(`📤 [Mock Signaling] SendToUser: ${eventType} -> ${targetId}`, { roomCode, senderId, payload });
   }
 }
