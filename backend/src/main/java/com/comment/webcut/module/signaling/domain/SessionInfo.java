@@ -22,6 +22,12 @@ public class SessionInfo {
 	@Setter
 	private Double y = 0.0;
 
+	@Setter
+	private Double width = 1.0;
+
+	@Setter
+	private Double height = 1.0;
+
 	public SessionInfo(String userId, String sessionId, String nickname, SocketIOClient client) {
 		this.userId = userId;
 		this.sessionId = sessionId;
@@ -31,6 +37,11 @@ public class SessionInfo {
 
 	public SessionInfo(String userId, String sessionId, String nickname, SocketIOClient client,
 		Boolean ready, Double x, Double y) {
+		this(userId, sessionId, nickname, client, ready, x, y, 1.0, 1.0);
+	}
+
+	public SessionInfo(String userId, String sessionId, String nickname, SocketIOClient client,
+		Boolean ready, Double x, Double y, Double width, Double height) {
 		this.userId = userId;
 		this.sessionId = sessionId;
 		this.nickname = nickname;
@@ -38,5 +49,7 @@ public class SessionInfo {
 		this.ready = ready != null ? ready : false;
 		this.x = x != null ? x : 0.0;
 		this.y = y != null ? y : 0.0;
+		this.width = width != null ? width : 1.0;
+		this.height = height != null ? height : 1.0;
 	}
 }

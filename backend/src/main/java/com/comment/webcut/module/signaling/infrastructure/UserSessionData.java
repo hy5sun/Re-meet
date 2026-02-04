@@ -20,6 +20,8 @@ public class UserSessionData implements Serializable {
 	private Boolean ready;
 	private Double x;
 	private Double y;
+	private Double width;
+	private Double height;
 
 	public static UserSessionData create(String userId, String sessionId, String nickname) {
 		return UserSessionData.builder()
@@ -29,6 +31,8 @@ public class UserSessionData implements Serializable {
 			.ready(false)
 			.x(0.0)
 			.y(0.0)
+			.width(1.0)
+			.height(1.0)
 			.build();
 	}
 }

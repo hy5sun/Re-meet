@@ -25,6 +25,7 @@ import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
 import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
+import com.comment.webcut.module.signaling.dto.response.RoomSessionResponse;
 import com.comment.webcut.module.signaling.infrastructure.UserSessionData;
 import com.corundumstudio.socketio.SocketIOClient;
 
@@ -171,6 +172,8 @@ public class SignalingService {
 					.connected(p.getConnected())
 					.x(redisData != null ? redisData.getX() : 0.0)
 					.y(redisData != null ? redisData.getY() : 0.0)
+					.width(redisData != null ? redisData.getWidth() : 1.0)
+					.height(redisData != null ? redisData.getHeight() : 1.0)
 					.build();
 			})
 			.toList();
@@ -268,12 +271,54 @@ public class SignalingService {
 			request.getY());
 	}
 
+	public void updateSize(String roomCode, String userId, Double width, Double height) {
+		roomSessionManager.updateSize(roomCode, userId, width, height);
+	}
+
 	public void updateLayerOrder(ZIndexUpdateRequest request) {
 		roomSessionManager.updateLayerOrder(request.getRoomCode(), request.getLayers());
 	}
 
 	public int getRoomParticipantCount(String roomCode) {
 		return roomSessionManager.getRoomParticipantCount(roomCode);
+	}
+
+	public RoomSessionResponse getRoomSessionInfo(String roomCode) {
+		// 방 존재 여부 확인 (DB)
+		Optional<Room> roomOpt = roomService.findRoomByCode(roomCode);
+		if (roomOpt.isEmpty()) {
+			return null;
+		}
+		Room room = roomOpt.get();
+
+		// Redis에서 실시간 상태 조회
+		String hostId = roomSessionManager.getHostId(roomCode);
+		String currentStage = roomSessionManager.getRoomStage(roomCode);
+		List<LayerInfo> layers = roomSessionManager.getLayerOrder(roomCode);
+		Map<String, UserSessionData> redisSessions = roomSessionManager.getAllUserSessions(roomCode);
+
+		// Redis 세션 데이터로 참가자 목록 생성 (웹소켓 연결된 참가자만)
+		String finalHostId = hostId != null ? hostId : room.getHostId().toString();
+		List<RoomSessionResponse.ParticipantInfo> participants = redisSessions.values().stream()
+			.map(redisData -> RoomSessionResponse.ParticipantInfo.builder()
+				.userId(redisData.getUserId())
+				.nickname(redisData.getNickname())
+				.host(redisData.getUserId().equals(finalHostId))
+				.ready(redisData.getReady())
+				.connected(true)
+				.x(redisData.getX())
+				.y(redisData.getY())
+				.width(redisData.getWidth())
+				.height(redisData.getHeight())
+				.build())
+			.toList();
+
+		return RoomSessionResponse.builder()
+			.hostId(finalHostId)
+			.currentStage(currentStage)
+			.participants(participants)
+			.layers(layers)
+			.build();
 	}
 
 	public void forwardGenericEvent(GenericEventRequest request) {

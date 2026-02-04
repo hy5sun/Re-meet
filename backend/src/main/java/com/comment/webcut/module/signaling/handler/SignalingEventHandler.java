@@ -14,6 +14,7 @@ import com.comment.webcut.module.signaling.dto.request.JoinRoomRequest;
 import com.comment.webcut.module.signaling.dto.request.KickParticipantRequest;
 import com.comment.webcut.module.signaling.dto.request.MoveCoordinateRequest;
 import com.comment.webcut.module.signaling.dto.request.ReadyStatusRequest;
+import com.comment.webcut.module.signaling.dto.request.ResizeDimensionRequest;
 import com.comment.webcut.module.signaling.dto.request.SignalMessage;
 import com.comment.webcut.module.signaling.dto.request.ZIndexUpdateRequest;
 import com.comment.webcut.module.signaling.dto.response.JoinAckResponse;
@@ -214,6 +215,25 @@ public class SignalingEventHandler {
 			sendAck(ackRequest, true);
 		} catch (Exception e) {
 			log.error("Error in MOVE event: {}", e.getMessage(), e);
+			sendAck(ackRequest, false);
+		}
+	}
+
+	@OnEvent("resize")
+	public void onResize(SocketIOClient client, ResizeDimensionRequest request, AckRequest ackRequest) {
+		log.debug("RESIZE event: roomCode={}, userId={}, width={}, height={}",
+			request.getRoomCode(), request.getUserId(), request.getWidth(), request.getHeight());
+
+		try {
+			signalingService.updateSize(
+				request.getRoomCode(),
+				request.getUserId(),
+				request.getWidth(),
+				request.getHeight());
+			broadcastToRoomExcept(request.getRoomCode(), "resize-updated", request, client);
+			sendAck(ackRequest, true);
+		} catch (Exception e) {
+			log.error("Error in RESIZE event: {}", e.getMessage(), e);
 			sendAck(ackRequest, false);
 		}
 	}
