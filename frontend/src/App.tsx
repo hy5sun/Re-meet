@@ -26,27 +26,43 @@ function App() {
   const setUser = useAuthStore((s) => s.setUser);
   const setLoading = useAuthStore((s) => s.setLoading);
   const setError = useAuthStore((s) => s.setError);
-  const clearUser = useAuthStore((s) => s.logout); // logout이 상태 초기화 역할
 
+  /**
+   * [FIX] 앱 초기화 시 인증 상태 검증 로직 수정
+   *
+   * 변경 전 문제:
+   * - 새로고침 시 무조건 서버에 /auth/me 요청 → 404 또는 500 에러
+   * - 에러 발생 시 무조건 로그아웃 처리 → 새로고침 = 로그아웃
+   *
+   * 변경 내용:
+   * - localStorage(persist)에 인증 상태가 없으면 서버 요청 자체를 스킵
+   * - 401(인증 만료)일 때만 로그아웃, 500(서버 에러) 등은 기존 세션 유지
+   *   → 서버 일시적 장애 시에도 사용자가 로그아웃되지 않음
+   */
   useEffect(() => {
     const initAuth = async () => {
+      if (!useAuthStore.getState().isAuthenticated) return;
+
       setLoading(true);
       try {
         const user = await fetchMe();
         setUser(user);
         setError(null);
-      } catch (e) {
-        clearUser();
+      } catch (e: any) {
+        // 401만 로그아웃 (토큰 갱신까지 실패한 경우)
+        // 500 등 서버 에러 → persist에서 복원된 세션 유지
+        if (e?.response?.status === 401) {
+          useAuthStore.setState({
+            isAuthenticated: false,
+            user: null,
+            error: null,
+          });
+        }
       } finally {
         setLoading(false);
       }
     };
-    // accessToken 쿠키가 있으면만 시도
-    if (document.cookie.includes("accessToken")) {
-      initAuth();
-    } else {
-      clearUser();
-    }
+    initAuth();
     // eslint-disable-next-line
   }, []);
 

@@ -3,8 +3,6 @@ package com.comment.webcut.module.member.presentation;
 import java.util.Map;
 import java.util.UUID;
 
-import jakarta.validation.Valid;
-
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,12 +39,16 @@ public class MemberController implements MemberControllerDocs {
 		return ResponseEntity.ok().body(Response.ok("회원 정보를 조회했습니다.", response));
 	}
 
+	/*
+	 * [FIX] @Valid 제거 - 인터페이스(MemberControllerDocs)에서만 선언
+	 * 구현체에서 @Valid를 재선언하면 HV000151 에러로 컨트롤러 전체가 동작하지 않음
+	 */
 	@Override
 	@PatchMapping("/me")
 	public ResponseEntity<Response<MemberInfoResponse>> editMemberInfo(
 		@Login
 		UUID memberId,
-		@Valid @RequestBody
+		@RequestBody
 		EditMemberInfoRequest request) {
 		MemberInfoResponse response = memberService.editMemberInfo(memberId, request);
 

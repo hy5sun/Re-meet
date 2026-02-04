@@ -18,7 +18,7 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
-      "/ws-signaling": {
+      "/socket.io": {
         target: "http://i14a706.p.ssafy.io:8092",
         changeOrigin: true,
         secure: false,
