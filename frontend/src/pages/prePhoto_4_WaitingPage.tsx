@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Send, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -6,6 +6,9 @@ import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
+import { getRoomInfo } from "@/api/roomService";
+import { getAvatarVideoStatus } from "@/api/avatarService";
+import type { AvatarVideoStatusResponse } from "@/types/avatar";
 
 export default function PrePhotoWaitingPage() {
   const navigate = useNavigate();
@@ -22,7 +25,7 @@ export default function PrePhotoWaitingPage() {
   } = useRoomStore();
 
   // Session
-  const { roomCode, currentStage } = useSessionStore();
+  const { roomCode, currentStage, selectedAvatarVideoId } = useSessionStore();
 
   // WebRTC
   const {
@@ -36,8 +39,65 @@ export default function PrePhotoWaitingPage() {
   // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
 
+  // AI ?? ??
+  const [videoStatus, setVideoStatus] =
+    useState<AvatarVideoStatusResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   // Room Info (주기적 갱신 X, WebSocket 의존)
   useRoomInfo(roomCode, 0);
+
+  // ? ??? ??? ?? ?? (avatarVideoId ??)
+  useEffect(() => {
+    if (!roomCode || roomInfo) return;
+
+    const fetchRoom = async () => {
+      try {
+        const info = await getRoomInfo(roomCode);
+        setRoomInfo(info);
+      } catch (error) {
+        setErrorMsg("? ??? ???? ?????.");
+      }
+    };
+
+    fetchRoom();
+  }, [roomCode, roomInfo, setRoomInfo]);
+
+  // AI ?? ?? ?? (5? ??)
+  useEffect(() => {
+    const avatarVideoId =
+      roomInfo?.avatarVideoId ?? selectedAvatarVideoId ?? null;
+
+    if (!avatarVideoId) {
+      setErrorMsg("??? ??? ??? ????.");
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchStatus = async () => {
+      try {
+        const data = await getAvatarVideoStatus(avatarVideoId);
+        if (!cancelled) setVideoStatus(data);
+      } catch (error) {
+        if (!cancelled) {
+          setVideoStatus({
+            status: "PROCESSING",
+            idlePoseUrl: null,
+            actionPoseUrl: null,
+          });
+        }
+      }
+    };
+
+    fetchStatus();
+    const timer = setInterval(fetchStatus, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [roomInfo?.avatarVideoId, selectedAvatarVideoId]);
 
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
   useEffect(() => {
@@ -75,10 +135,19 @@ export default function PrePhotoWaitingPage() {
 
   // 스테이지 변경 감지: booth로 이동
   useEffect(() => {
-    if (currentStage === "booth") {
+    if (currentStage !== "booth") return;
+
+    if (videoStatus?.status === "COMPLETED") {
       navigate("/booth");
+      return;
     }
-  }, [currentStage, navigate]);
+
+    if (videoStatus?.status === "FAILED") {
+      setErrorMsg("AI ?? ??? ??????.");
+    } else {
+      setErrorMsg("AI ?? ?? ????. ??? ??????.");
+    }
+  }, [currentStage, videoStatus, navigate]);
 
   // Next 버튼: 반장만 보임, 클릭 시 모든 참가자 booth로 이동
   const [loading, setLoading] = useState(false);

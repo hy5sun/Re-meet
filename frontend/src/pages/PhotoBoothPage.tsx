@@ -12,6 +12,7 @@ import { PosePreview } from "@/components/photobooth/PosePreview";
 import { usePhotoCapture } from "@/hooks/usePhotoCapture";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import { uploadCutOriginal, uploadCutEnhanced, getRoomCuts } from "@/api/roomService";
+import { getAvatarVideo } from "@/api/avatarService";
 
 export const PhotoBoothPage: React.FC = () => {
   // Auth
@@ -26,7 +27,7 @@ export const PhotoBoothPage: React.FC = () => {
   } = useRoomStore();
 
   // Session
-  const { roomCode, nextStage } = useSessionStore();
+  const { roomCode, nextStage, selectedAvatarVideoId } = useSessionStore();
 
   // Layer
   const { peers, sendToAll } = useWebRTCStore();
@@ -43,6 +44,7 @@ export const PhotoBoothPage: React.FC = () => {
     enhancedImageUrl,
     removeCapturedMedia,
     clearEnhancedImage,
+    setVideoUrls,
   } = usePhotoBoothStore();
 
   // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
@@ -142,6 +144,42 @@ export const PhotoBoothPage: React.FC = () => {
   const handleResetLayerReady = (resetFn: (layerId: string) => void) => {
     setResetLayerFn(() => resetFn);
   };
+
+  // AI 영상 URL 가져오기 (idle/action)
+  // 사용자가 선택한 버전 영상(selectedAvatarVideoId)을 우선 사용
+  useEffect(() => {
+    const avatarVideoId = selectedAvatarVideoId ?? roomInfo?.avatarVideoId;
+    if (!avatarVideoId) return;
+
+    let cancelled = false;
+
+    const fetchVideo = async () => {
+      try {
+        const data = await getAvatarVideo(avatarVideoId);
+        if (cancelled) return;
+
+        if (data.status !== "COMPLETED") {
+          setErrorMsg("AI 영상이 아직 준비되지 않았습니다.");
+          return;
+        }
+
+        setVideoUrls({
+          idleVideoUrl: data.idlePoseUrl || "/pre_video.webm",
+          poseVideoUrl: data.actionPoseUrl || "/pose_video.webm",
+        });
+      } catch (error) {
+        if (!cancelled) {
+          setErrorMsg("AI 영상 정보를 불러오지 못했습니다.");
+        }
+      }
+    };
+
+    fetchVideo();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAvatarVideoId, roomInfo?.avatarVideoId, setVideoUrls]);
 
   // ✅ 공통 촬영 함수 (에러/로딩 안내 포함 + 카운트다운 동기화)
   // 방장만 촬영 가능

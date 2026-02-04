@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿﻿﻿import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, Home, Plus } from "lucide-react";
 
@@ -6,88 +6,131 @@ import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import ImageDisplay from "@/components/common/ImageDisplay";
-import {
-  usePrePhotoStore,
-  type PrePhotoAIPartner,
-} from "@/stores/prePhotoStore";
+import AvatarVersionModal from "@/components/modals/AvatarVersionModal";
+import { getAvatars } from "@/api/avatarService";
 import { createRoom } from "@/api/roomService";
+import { usePrePhotoStore } from "@/stores/prePhotoStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useAuthStore } from "@/stores/useAuthStore";
-
-// Mock 데이터 (시안 1의 내용으로 업데이트)
-const mockAIPartners: PrePhotoAIPartner[] = [
-  {
-    id: 1,
-    name: "푸들이",
-    description: "기분 안 좋을 때 말\n안 해도 알아주는 00이",
-    imageUrl: "/mock/poodle.jpg",
-  },
-  {
-    id: 2,
-    name: "인절미",
-    description: "말없어도 같이 있으면\n마음이 좀 편해지는 친구",
-    imageUrl: "/mock/gold_retriever.jpg",
-  },
-  {
-    id: 3,
-    name: "000",
-    description: "내가\n우리 할아버지",
-    imageUrl: "/mock/grandpa.jpg",
-  },
-];
+import type { AvatarVideoItem, AvatarSummary } from "@/types/avatar";
 
 const PRE_PHOTO_STEPS = ["동반자 선택", "대기실", "배경 선택", "촬영 준비"];
 
 export default function PrePhotoSelectAIpartner() {
   const navigate = useNavigate();
-  // Avatar selection is host-local only: store in PrePhotoStore and/or SessionStore, never in RoomInfo or backend
-  const { selectAI } = usePrePhotoStore();
+
+  // 전역 저장소 (대기실/촬영에서 아바타 정보를 쓰기 위함)
+  const { selectAI, selectAIVideo } = usePrePhotoStore();
   const setRoomCode = useSessionStore((s) => s.setRoomCode);
   const setSelectedAvatar = useSessionStore((s) => s.setSelectedAvatar);
+  const setSelectedAvatarVideo = useSessionStore((s) => s.setSelectedAvatarVideo);
   const user = useAuthStore((s) => s.user);
-  const [selected, setSelected] = useState<PrePhotoAIPartner | null>(null);
 
-  const handleSelect = (partner: PrePhotoAIPartner) => {
-    setSelected(partner);
+  // 화면 상태
+  const [partners, setPartners] = useState<AvatarSummary[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedPartner, setSelectedPartner] = useState<AvatarSummary | null>(
+    null
+  );
+  const [selectedVideo, setSelectedVideo] = useState<AvatarVideoItem | null>(
+    null
+  );
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  // 아바타 목록 조회
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchAvatars = async () => {
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const data = await getAvatars(1, 8);
+        if (!cancelled) setPartners(data.avatars);
+      } catch (error) {
+        if (!cancelled) {
+          setPartners([]);
+          setErrorMsg("아바타 목록을 불러오지 못했습니다.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    fetchAvatars();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 아바타 카드 클릭 시 모달 열기 (영상 선택)
+  const handlePartnerClick = (partner: AvatarSummary) => {
+    // 다른 아바타를 고르면 이전 선택 영상은 초기화
+    setSelectedPartner(partner);
+    setSelectedVideo(null);
+    setIsModalOpen(true);
   };
 
+  // 버전 영상 선택 완료
+  const handleVideoSelect = (video: AvatarVideoItem) => {
+    if (!selectedPartner) return;
+
+    // 로컬 상태 업데이트
+    setSelectedVideo(video);
+    setIsModalOpen(false);
+
+    // 전역 상태 업데이트 (대기실/촬영에서 재사용)
+    selectAI({
+      id: selectedPartner.avatarId,
+      name: selectedPartner.name,
+      description: selectedPartner.description,
+      imageUrl: selectedPartner.imageUrl,
+    });
+    selectAIVideo({
+      videoId: video.videoId,
+      status: video.status,
+      idlePoseUrl: video.idlePoseUrl,
+      actionPoseUrl: video.actionPoseUrl,
+    });
+
+    // 세션 저장 (새로고침 시 복구)
+    setSelectedAvatar(selectedPartner.avatarId);
+    setSelectedAvatarVideo(video.videoId);
+  };
+
+  // 다음 단계 이동
   const handleNext = async () => {
-    console.log("[DEBUG] handleNext user:", user, "selected:", selected);
-    if (selected && user) {
-      // Store avatar selection locally (host-only)
-      selectAI(selected); // PrePhotoStore (UI only)
-      setSelectedAvatar(selected.id.toString()); // SessionStore (host-only, not shared)
-      // 방 생성: avatarVideoId, backgroundPreviewId는 null로 전달 (avatar is not shared)
-      try {
-        const roomCode = await createRoom({
-          avatarVideoId: null, // never send avatar to backend
-          backgroundPreviewId: null,
-          totalCuts: 4,
-        });
-        setRoomCode(roomCode);
-        navigate("/pre-photo/waiting-room");
-      } catch (error: unknown) {
-        console.error("방 생성 실패:", error);
-        alert("방 생성에 실패했습니다.");
-      }
-    } else {
-      if (!user) {
-        console.warn("[DEBUG] handleNext: user가 null입니다. (로그인 필요)");
-      }
-      if (!selected) {
-        console.warn("[DEBUG] handleNext: 아바타가 선택되지 않았습니다.");
-      }
+    if (!selectedPartner || !selectedVideo) {
+      alert("아바타와 버전을 먼저 선택해주세요.");
+      return;
+    }
+    if (!user) {
+      alert("로그인이 필요합니다.");
+      return;
+    }
+
+    try {
+      // 방 생성 시 선택한 아바타 영상 ID 전달
+      const roomCode = await createRoom({
+        avatarVideoId: selectedVideo.videoId,
+        backgroundPreviewId: null,
+        totalCuts: 4,
+      });
+      setRoomCode(roomCode);
+      navigate("/pre-photo/waiting-room");
+    } catch (error) {
+      alert("방 생성에 실패했습니다.");
     }
   };
 
   return (
-    // 시안 배경색 적용 (#23262d)
     <div className="min-h-screen bg-[#23262d] text-white flex flex-col overflow-hidden">
       <header className="flex items-center justify-between px-6 py-6 shrink-0">
         <IconButton onClick={() => navigate(-1)}>
           <ChevronLeft className="w-6 h-6 text-white" />
         </IconButton>
-        {/* StepIndicator는 유지하되 디자인 흐름상 방해되면 나중에 위치를 조정해도 됩니다. */}
         <div className="opacity-0 md:opacity-100">
           <StepIndicator steps={PRE_PHOTO_STEPS} currentStep={0} />
         </div>
@@ -97,22 +140,28 @@ export default function PrePhotoSelectAIpartner() {
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center p-6 w-full max-w-7xl mx-auto">
-        {/* 타이틀 */}
         <h1 className="text-3xl font-bold mb-12 text-center">
           사진을 같이 찍을 동반자를 선택해주세요
         </h1>
 
-        {/* 카드 리스트 영역 */}
+        {loading && (
+          <p className="mb-6 text-sm text-zinc-400">아바타 목록 로딩 중...</p>
+        )}
+        {errorMsg && (
+          <p className="mb-6 text-sm text-red-400">{errorMsg}</p>
+        )}
+
+        {/* 아바타 카드 목록 */}
         <div className="flex gap-6 items-stretch mb-16 overflow-x-auto w-full pb-4 justify-center">
-          {mockAIPartners.map((partner) => (
+          {partners.map((partner) => (
             <div
-              key={partner.id}
+              key={partner.avatarId}
               className={`relative flex flex-col w-64 shrink-0 rounded-3xl overflow-hidden transition-all cursor-pointer shadow-2xl ${
-                selected?.id === partner.id
+                selectedPartner?.avatarId === partner.avatarId
                   ? "ring-4 ring-[#3b82f6] scale-105"
                   : "opacity-90 hover:opacity-100"
               }`}
-              onClick={() => handleSelect(partner)}
+              onClick={() => handlePartnerClick(partner)}
             >
               <div className="h-72 w-full">
                 <ImageDisplay
@@ -148,22 +197,32 @@ export default function PrePhotoSelectAIpartner() {
           </div>
         </div>
 
-        {/* 하단 다음 버튼 */}
+        {/* 다음 버튼 */}
         <div className="flex justify-center w-full">
           <Button
             variant="primary"
             className={`px-16 py-4 rounded-full text-lg font-bold transition-all ${
-              selected
+              selectedPartner && selectedVideo
                 ? "bg-[#3b82f6] hover:bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.4)]"
                 : "bg-zinc-700 opacity-50"
             }`}
-            disabled={!selected}
+            disabled={!selectedPartner || !selectedVideo}
             onClick={handleNext}
           >
             다음으로 넘어가기
           </Button>
         </div>
       </main>
+
+      {/* 아바타 버전 선택 모달 */}
+      <AvatarVersionModal
+        isOpen={isModalOpen}
+        avatarId={selectedPartner?.avatarId ?? null}
+        avatarName={selectedPartner?.name}
+        avatarImageUrl={selectedPartner?.imageUrl}
+        onClose={() => setIsModalOpen(false)}
+        onSelect={handleVideoSelect}
+      />
     </div>
   );
 }
