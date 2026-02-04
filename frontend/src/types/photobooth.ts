@@ -9,7 +9,12 @@
 export interface Layer {
   id: string;
   name: string;
+  type: 'user' | 'background';
   zIndex: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
 }
 
 /**

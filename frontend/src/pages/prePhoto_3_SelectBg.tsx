@@ -8,6 +8,7 @@ import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { useAuthStore } from "@/stores/useAuthStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import {
   setRoomBackgroundColor,
   uploadRoomBackgroundImage,
@@ -44,15 +45,21 @@ export default function PrePhotoSelectBg() {
     roomInfo,
     myUserId: storeMyUserId,
     setMyUserId,
-    myNickname,
     setMyNickname,
-    isHost: isHostStore,
   } = useRoomStore();
 
   // Session
-  const { roomCode, currentStage, nextStage, previousStage } = useSessionStore();
+  const { roomCode, currentStage, nextStage } = useSessionStore();
 
   const myUserId = storeMyUserId || user?.id || null;
+
+  // WebRTC
+  const {
+    isConnected,
+    signalingService,
+    joinRoom,
+    sendToAll,
+  } = useWebRTCStore();
 
   const isHostMemo = useMemo(() => {
     if (!roomInfo || !myUserId) return false;
@@ -68,12 +75,27 @@ export default function PrePhotoSelectBg() {
   }, [roomInfo, myUserId]);
 
   useRoomInfo(roomCode, 2000);
+  
+  // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
+  useEffect(() => {
+    if (!roomCode || !myUserId || !user || !user.nickname) return;
+    if (!isConnected) {
+      // joinRoom은 idempotent하게 설계되어 있음
+      joinRoom(roomCode, myUserId, user.nickname).catch(() => {
+        // 연결 실패 시 사용자에게 안내
+        alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+      });
+    }
+  }, [roomCode, myUserId, user, isConnected, joinRoom]);
 
   const speakingUser = useSpeakingUser(roomInfo);
   const [isRunning, setIsRunning] = useState(false);
   const [latestBg, setLatestBg] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // [수정] 비디오 비율 관리를 위한 state 추가 (기본값 16:9)
+  const [videoRatio, setVideoRatio] = useState<number>(16 / 9);
 
   useEffect(() => {
     if (!isAuthenticated || !user) return;
@@ -129,10 +151,14 @@ export default function PrePhotoSelectBg() {
           
           videoRef.current.onloadedmetadata = () => {
             if (videoRef.current && outputCanvasRef.current) {
-              // 중요: 비디오 원본 해상도와 캔버스 내부 해상도를 일치시켜 늘어짐 방지
               const vWidth = videoRef.current.videoWidth;
               const vHeight = videoRef.current.videoHeight;
               
+              // [수정] 실제 비디오 비율 계산하여 state 업데이트
+              if (vHeight > 0) {
+                setVideoRatio(vWidth / vHeight);
+              }
+
               videoRef.current.width = vWidth;
               videoRef.current.height = vHeight;
               
@@ -225,8 +251,24 @@ export default function PrePhotoSelectBg() {
     }
   }, [isHostMemo, currentStage, navigate]);
 
-  const handleNext = () => {
+  // Next 버튼: 연결 상태 체크 후 stage-change 전파
+  const handleNext = async () => {
     if (!isHostMemo) return;
+    if (!roomCode || !myUserId || !user || !user.nickname) {
+      alert("유저 정보 또는 방 코드가 올바르지 않습니다.\n새로고침 후 다시 시도해 주세요.");
+      return;
+    }
+    if (!isConnected || !signalingService) {
+      // 연결이 끊겨 있으면 재시도
+      try {
+        await joinRoom(roomCode, myUserId, user.nickname);
+      } catch {
+        alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+        return;
+      }
+    }
+    // 모든 참가자에게 stage-change 전파
+    sendToAll("stage-change", { stage: "waiting-booth" });
     nextStage();
     navigate("/pre-photo/waiting");
   };
@@ -301,7 +343,7 @@ export default function PrePhotoSelectBg() {
 
       {/* 메인 콘텐츠 영역: 3단 구조 (좌측Spacer - 중앙콘텐츠 - 우측버튼) */}
       <main className="flex-1 flex items-center w-full px-12">
-        {/* 1. 좌측 여백 (우측 버튼과 균형을 맞추기 위한 Spacer) */}
+        {/* 1. 좌측 여백 */}
         <div className="flex-1 min-w-32"></div>
 
         {/* 2. 중앙 콘텐츠 (단색선택 - 프리뷰 - 사진업로드) */}
@@ -325,8 +367,11 @@ export default function PrePhotoSelectBg() {
             ))}
           </div>
 
-          {/* 중앙 프리뷰 박스 */}
-          <div className="relative w-212.5 aspect-video rounded-3xl overflow-hidden shadow-2xl border border-white/5 bg-black flex items-center justify-center">
+          {/* 중앙 프리뷰 박스 (수정됨: aspect-video 제거 및 동적 비율 적용) */}
+          <div 
+            className="relative w-212.5 max-w-full rounded-3xl overflow-hidden shadow-2xl border border-white/5 bg-black flex items-center justify-center"
+            style={{ aspectRatio: videoRatio }}
+          >
             {renderBg()}
 
             <video
@@ -340,11 +385,11 @@ export default function PrePhotoSelectBg() {
             <canvas ref={inputCanvasRef} className="hidden" />
             <canvas ref={maskCanvasRef} className="hidden" />
 
-            {/* 최종 출력 캔버스 (object-cover로 비율 유지하며 꽉 채우기) */}
+            {/* 최종 출력 캔버스 */}
             <div className="absolute inset-0 z-10 w-full h-full">
               <canvas
                 ref={outputCanvasRef}
-                className="w-full h-full object-cover scale-x-[-1]" // 좌우 반전(거울모드) + object-cover
+                className="w-full h-full object-contain scale-x-[-1]" // object-contain으로 변경하여 늘어짐 방지
               />
             </div>
           </div>
@@ -383,7 +428,7 @@ export default function PrePhotoSelectBg() {
           </div>
         </div>
 
-        {/* 3. 우측 Next 버튼 영역 (좌측 여백과 동일한 flex-1로 대칭) */}
+        {/* 3. 우측 Next 버튼 영역 */}
         <div className="flex-1 flex justify-end min-w-32">
           <button
             onClick={handleNext}

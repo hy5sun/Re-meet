@@ -1,278 +1,303 @@
-/**
- * CompositionCanvas Component
- * 실시간 배경 제거 + AI 동반자 영상 합성
- *
- * VideoComposition 로직을 재사용하되, PhotoBooth용으로 최적화
- */
-
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect } from "react";
 import { useBackgroundRemoval } from "@/hooks/useBackgroundRemoval";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useRoomStore } from "@/stores/useRoomStore";
+
 
 interface VideoLayer {
   id: string;
   name: string;
-  type: "background" | "user";
+  type: "ai" | "user";
   x: number;
   y: number;
   width: number;
   height: number;
   draggable: boolean;
+  isAI?: boolean;
+  zIndex: number;
 }
 
 interface CompositionCanvasProps {
+  className?: string;
+  videoUrls: {
+    idleVideoUrl: string;
+    poseVideoUrl: string;
+  };
+  compositionConfig: {
+    canvasWidth: number;
+    canvasHeight: number;
+    userWidth: number;
+    userHeight: number;
+    userX: number;
+    userY: number;
+    companionWidth: number;
+    companionHeight: number;
+    companionX: number;
+    companionY: number;
+    targetFps: number;
+  };
+  countdown: {
+    isActive: boolean;
+    onComplete?: () => void;
+  };
+  isCapturing: boolean;
   onCanvasReady?: (canvas: HTMLCanvasElement) => void;
   onBgRemovalReady?: (ready: boolean) => void;
   onResetLayerReady?: (resetFn: (layerId: string) => void) => void;
-  className?: string;
 }
 
-export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
+const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
+  className = "",
+  videoUrls,
+  compositionConfig,
+  countdown,
+  isCapturing,
   onCanvasReady,
   onBgRemovalReady,
-  onResetLayerReady,
-  className = "",
 }) => {
+  // Store hooks
+  const { setLayers } = usePhotoBoothStore();
+  const myUserId = useAuthStore((state) => state.user?.id);
+  const { peers, sendMove, sendResize } = useWebRTCStore();
+  const isHost = useRoomStore((state) => state.isHost());
+  const participants = useRoomStore((state) => state.roomInfo?.participants || []);
+
+  // Video refs
+  const idleVideoRef = useRef<HTMLVideoElement>(null);
+  const poseVideoRef = useRef<HTMLVideoElement>(null);
+  const userVideoRef = useRef<HTMLVideoElement>(null);
+  const participantVideoRefs = useRef<{ [key: string]: HTMLVideoElement }>({});
+
+  // Canvas refs
+  const outputCanvasRef = useRef<HTMLCanvasElement>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const lastValidForegroundRef = useRef<HTMLCanvasElement | null>(null);
+
+  // useBackgroundRemoval hook (내 스트림용)
   const {
-    compositionConfig,
-    countdown,
-    layers,
-    setLayers,
-    isCapturing,
-    videoUrls,
-  } = usePhotoBoothStore();
+    isReady: isBgRemovalReady,
+    processFrame: bgRemovalProcessFrame,
+    outputCanvasRef: bgRemovalOutputRef,
+    inputCanvasRef,
+    maskCanvasRef,
+  } = useBackgroundRemoval();
+
+  // WebRTC processed stream 전송: outputCanvasRef의 captureStream을 myStream으로 등록
+  const { setMyStream } = useWebRTCStore();
+  useEffect(() => {
+    if (bgRemovalOutputRef.current) {
+      const processedStream = bgRemovalOutputRef.current.captureStream(30); // 30fps
+      setMyStream(processedStream);
+    }
+  }, [bgRemovalOutputRef.current, setMyStream]);
+
+  // (peer별 background removal hook 오용 코드 제거됨)
+
+  // State
   const [isActive, setIsActive] = useState(false);
   const [fps, setFps] = useState(0);
-  const [countdownValue, setCountdownValue] = useState(3);
-  const onCompleteRef = useRef<(() => void) | undefined>(undefined);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
-
-  // 초기 레이어 위치 저장
-  const initialVideoLayers: VideoLayer[] = [
-    {
-      id: "bg",
-      name: "AI 영상",
-      type: "background",
-      x: 50,
-      y: 50,
-      width: 270,
-      height: 480,
-      draggable: true,
-    },
-    {
-      id: "user",
-      name: "내 스트림",
-      type: "user",
-      x: 400,
-      y: 150,
-      width: 400,
-      height: 300,
-      draggable: true,
-    },
-  ];
-
-  // 드래그 앤 드롭 상태
-  const [videoLayers, setVideoLayers] =
-    useState<VideoLayer[]>(initialVideoLayers);
-  const [selectedLayer, setSelectedLayer] = useState<VideoLayer | null>(null);
-  const [resizingLayer, setResizingLayer] = useState<VideoLayer | null>(null);
-  const [resizeHandle, setResizeHandle] = useState<string | null>(null); // 'nw', 'ne', 'sw', 'se'
-  const [hoverHandle, setHoverHandle] = useState<string | null>(null); // hover 중인 핸들
-  const [hoverLayer, setHoverLayer] = useState<VideoLayer | null>(null); // hover 중인 레이어
-  const tempHiddenSelectionRef = useRef(false); // 캡처 시 임시로 선택 숨김 (ref로 즉시 반영)
-  const selectedLayerRef = useRef<VideoLayer | null>(null);
-  const resizingLayerRef = useRef<VideoLayer | null>(null);
-  const resizeHandleRef = useRef<string | null>(null);
-  const resizeStartSizeRef = useRef({ width: 0, height: 0, x: 0, y: 0 });
-  const resizeStartMouseRef = useRef({ x: 0, y: 0 });
-
-  // 개별 레이어 리셋 함수
-  const resetLayer = useCallback((layerId: string) => {
-    const initialLayer = initialVideoLayers.find(
-      (layer) => layer.id === layerId,
-    );
-    if (!initialLayer) return;
-
-    setVideoLayers((prev) =>
-      prev.map((layer) => (layer.id === layerId ? { ...initialLayer } : layer)),
-    );
-  }, []);
-
-  const videoLayersRef = useRef(videoLayers);
-  const [draggedLayer, setDraggedLayer] = useState<VideoLayer | null>(null);
-  const draggedLayerRef = useRef<VideoLayer | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const isDraggingRef = useRef(false);
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
-  const shouldReorderRef = useRef(false);
-
-  // videoLayers가 변경될 때 selectedLayer 동기화
+  const [videoLayers, setVideoLayers] = useState<VideoLayer[]>([]);
+  // Always generate layers from participants (roomInfo.participants)
   useEffect(() => {
-    if (selectedLayer) {
-      const updatedLayer = videoLayers.find((l) => l.id === selectedLayer.id);
-      if (updatedLayer) {
-        setSelectedLayer(updatedLayer);
-      }
+    if (!participants || participants.length === 0 || !myUserId) {
+      setVideoLayers([]);
+      return;
     }
-  }, [videoLayers]);
+    // My layer first
+    const userLayer: VideoLayer | null = participants.find(p => p.id === myUserId)
+      ? {
+          id: myUserId,
+          name: '내 스트림',
+          type: 'user',
+          x: peers[myUserId]?.position?.x ?? compositionConfig.userX,
+          y: peers[myUserId]?.position?.y ?? compositionConfig.userY,
+          width: peers[myUserId]?.width ?? compositionConfig.userWidth,
+          height: peers[myUserId]?.height ?? compositionConfig.userHeight,
+          draggable: true,
+          zIndex: 1,
+        }
+      : null;
+    // Peers (all except me)
+    const peerLayers: VideoLayer[] = participants
+      .filter(p => p.id !== myUserId)
+      .map((p, idx) => {
+        const peer = peers[p.id];
+        return {
+          id: p.id,
+          name: p.nickname,
+          type: 'user',
+          x: peer?.position?.x ?? (compositionConfig.userX + 60 * (idx + 1)),
+          y: peer?.position?.y ?? (compositionConfig.userY + 60 * (idx + 1)),
+          width: peer?.width ?? compositionConfig.userWidth,
+          height: peer?.height ?? compositionConfig.userHeight,
+          draggable: true,
+          zIndex: 2 + idx,
+        };
+      });
+    // AI video as a peer-like layer (host only can move/resize)
+    const aiLayer: VideoLayer = {
+      id: 'ai-video',
+      name: 'AI 영상',
+      type: 'ai',
+      x: compositionConfig.companionX,
+      y: compositionConfig.companionY,
+      width: compositionConfig.companionWidth,
+      height: compositionConfig.companionHeight,
+      draggable: !!isHost,
+      isAI: true,
+      zIndex: 100,
+    };
+    const layers: VideoLayer[] = [
+      ...(userLayer ? [userLayer] : []),
+      ...peerLayers,
+      aiLayer,
+    ];
+    setVideoLayers(layers);
+  }, [participants, peers, compositionConfig, isHost, myUserId]);
+  const [selectedLayer, setSelectedLayer] = useState<VideoLayer | null>(null);
+  const [draggedLayer, setDraggedLayer] = useState<VideoLayer | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [resizingLayer, setResizingLayer] = useState<VideoLayer | null>(null);
+  const [resizeHandle, setResizeHandle] = useState<string | null>(null);
+  const [hoverLayer, setHoverLayer] = useState<VideoLayer | null>(null);
+  const [hoverHandle, setHoverHandle] = useState<string | null>(null);
+  const [countdownValue, setCountdownValue] = useState(3);
 
-  // ref 동기화
+  // Refs for performance
+  const videoLayersRef = useRef(videoLayers);
+  // Keep videoLayersRef in sync with videoLayers state
   useEffect(() => {
     videoLayersRef.current = videoLayers;
+    console.log('[CompositionCanvas] videoLayersRef updated', videoLayers);
   }, [videoLayers]);
+  const selectedLayerRef = useRef<VideoLayer | null>(null);
+  const resizingLayerRef = useRef<VideoLayer | null>(null);
+  // const resizeHandleRef = useRef<string | null>(null); // unused
+  const draggedLayerRef = useRef<VideoLayer | null>(null);
+  const isDraggingRef = useRef(false);
+  const dragOffsetRef = useRef({ x: 0, y: 0 });
+  const resizeStartSizeRef = useRef({ width: 0, height: 0, x: 0, y: 0 });
+  const resizeStartMouseRef = useRef({ x: 0, y: 0 });
+  const shouldReorderRef = useRef(false);
+  const tempHiddenSelectionRef = useRef(false);
+  const onCompleteRef = useRef(countdown.onComplete);
+  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // photoBoothStore의 layers 순서와 동기화
-  useEffect(() => {
-    setVideoLayers((prev) => {
-      // layers의 순서대로 videoLayers를 재정렬
-      const orderedLayers = [...prev].sort((a, b) => {
-        const aIndex = layers.findIndex((l) => l.id === a.id);
-        const bIndex = layers.findIndex((l) => l.id === b.id);
-        return aIndex - bIndex;
-      });
-      return orderedLayers;
-    });
-  }, [layers]);
-
-  useEffect(() => {
-    isDraggingRef.current = isDragging;
-  }, [isDragging]);
-
-  useEffect(() => {
-    draggedLayerRef.current = draggedLayer;
-  }, [draggedLayer]);
-
-  useEffect(() => {
-    selectedLayerRef.current = selectedLayer;
-  }, [selectedLayer]);
-
-  useEffect(() => {
-    resizingLayerRef.current = resizingLayer;
-  }, [resizingLayer]);
-
-  useEffect(() => {
-    resizeHandleRef.current = resizeHandle;
-  }, [resizeHandle]);
-
-  // Refs
-  const idleVideoRef = useRef<HTMLVideoElement>(null); // 준비 자세 영상
-  const poseVideoRef = useRef<HTMLVideoElement>(null); // 포즈 영상
-  const userVideoRef = useRef<HTMLVideoElement>(null);
-  const outputCanvasRef = useRef<HTMLCanvasElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // 렌더링 상태
-  const animationIdRef = useRef<number>(0);
+  // Animation refs
+  const animationIdRef = useRef(0);
   const lastFrameTimeRef = useRef(0);
   const fpsHistoryRef = useRef<number[]>([]);
   const lastMetricsUpdateRef = useRef(0);
   const isProcessingFrameRef = useRef(false);
 
-  // 더블 버퍼링
-  const lastValidForegroundRef = useRef<HTMLCanvasElement | null>(null);
-  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  // Camera functions
+  const startCamera = async () => {
+    try {
+      console.log("Starting camera...");
 
-  // 배경 제거 Hook
-  const {
-    inputCanvasRef,
-    maskCanvasRef,
-    outputCanvasRef: bgRemovalOutputRef,
-    processFrame,
-    reset: resetBgRemoval,
-    isReady: isBgRemovalReady,
-  } = useBackgroundRemoval();
-
-  // countdown.onComplete를 ref에 저장
-  useEffect(() => {
-    onCompleteRef.current = countdown.onComplete;
-  }, [countdown.onComplete]);
-
-  // isCapturing 상태에 따라 포즈 영상 제어
-  useEffect(() => {
-    const poseVideo = poseVideoRef.current;
-    if (!poseVideo) return;
-
-    if (isCapturing) {
-      // 촬영 시작: 포즈 영상을 처음부터 재생
-      poseVideo.currentTime = 0;
-      poseVideo.play().catch((err) => {
-        console.error("[CompositionCanvas] 포즈 영상 재생 오류:", err);
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          facingMode: "user",
+        },
+        audio: false,
       });
-    } else {
-      // 촬영 종료: 포즈 영상 일시정지 및 처음으로 되돌림
-      poseVideo.pause();
-      poseVideo.currentTime = 0;
-    }
-  }, [isCapturing]);
 
-  // isBgRemovalReady 변경 시 콜백 호출
+      if (userVideoRef.current) {
+        userVideoRef.current.srcObject = stream;
+        userVideoRef.current.muted = true;
+        await userVideoRef.current.play();
+      }
+    } catch (err) {
+      console.error("Error starting camera:", err);
+    }
+  };
+
+
+
+
+  // Setup participant video elements
+  useEffect(() => {
+    videoLayers.forEach((layer) => {
+      if (layer.type === "user") {
+        if (participantVideoRefs.current[layer.id]) {
+          const video = participantVideoRefs.current[layer.id];
+          const stream =
+            layer.id === myUserId
+              ? useWebRTCStore.getState().myStream
+              : peers[layer.id]?.stream || null;
+
+          if (stream && video.srcObject !== stream) {
+            video.srcObject = stream;
+            video.play().catch((err) => console.warn("Video play failed:", err));
+          }
+          return;
+        }
+
+        const video = document.createElement("video");
+        video.autoplay = true;
+        video.muted = layer.id === myUserId;
+        video.playsInline = true;
+
+        const stream =
+          layer.id === myUserId
+            ? useWebRTCStore.getState().myStream
+            : peers[layer.id]?.stream || null;
+
+        if (stream) {
+          video.srcObject = stream;
+          video.play().catch((err) => console.warn("Video play failed:", err));
+        }
+
+        participantVideoRefs.current[layer.id] = video;
+      }
+    });
+  }, [videoLayers, myUserId, peers]);
+
+  // Listen to peer position updates
+  useEffect(() => {
+    const unsubscribe = useWebRTCStore.subscribe((state) => {
+      const peers = state.peers;
+      setVideoLayers((prev) =>
+        prev.map((layer) => {
+          if (layer.type === "user" && peers[layer.id]?.position) {
+            const { x, y } = peers[layer.id].position;
+            return { ...layer, x, y };
+          }
+          return layer;
+        })
+      );
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Background removal ready callback
   useEffect(() => {
     if (onBgRemovalReady) {
       onBgRemovalReady(isBgRemovalReady);
     }
   }, [isBgRemovalReady, onBgRemovalReady]);
 
-  // resetLayer 함수 전달
+  // Pose video control based on capturing state
   useEffect(() => {
-    if (onResetLayerReady) {
-      onResetLayerReady(resetLayer);
-    }
-  }, [onResetLayerReady, resetLayer]);
+    const poseVideo = poseVideoRef.current;
+    if (!poseVideo) return;
 
-  // 카메라 시작
-  const startCamera = async () => {
-    try {
-      // 기존 스트림이 있으면 먼저 중지
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: "user",
-        },
+    if (isCapturing) {
+      poseVideo.currentTime = 0;
+      poseVideo.play().catch((err) => {
+        console.error("[CompositionCanvas] 포즈 영상 재생 오류:", err);
       });
-
-      streamRef.current = stream;
-
-      if (userVideoRef.current) {
-        userVideoRef.current.srcObject = stream;
-
-        // play() 중복 호출 방지
-        if (userVideoRef.current.paused) {
-          try {
-            await userVideoRef.current.play();
-          } catch (playErr) {
-            // AbortError 무시 (새 로드 요청에 의한 중단)
-            if ((playErr as Error).name !== "AbortError") {
-              throw playErr;
-            }
-          }
-        }
-      }
-    } catch (err) {
-      console.error("[CompositionCanvas] 카메라 오류:", err);
+    } else {
+      poseVideo.pause();
+      poseVideo.currentTime = 0;
     }
-  };
+  }, [isCapturing]);
 
-  // 카메라 중지
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-
-    if (userVideoRef.current) {
-      userVideoRef.current.srcObject = null;
-    }
-  };
-
-  // 마우스 위치를 Canvas 좌표로 변환
+  // Mouse position helpers
   const getCanvasMousePos = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = outputCanvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -287,12 +312,12 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     };
   };
 
-  // 특정 위치의 레이어 찾기 (역순으로 검사 - 위에 그려진 것부터)
   const getLayerAtPos = (x: number, y: number): VideoLayer | null => {
     for (let i = videoLayers.length - 1; i >= 0; i--) {
       const layer = videoLayers[i];
+      // Only allow host to select AI layer
+      if (layer.isAI && !isHost) continue;
       if (!layer.draggable) continue;
-
       if (
         x >= layer.x &&
         x <= layer.x + layer.width &&
@@ -305,65 +330,57 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     return null;
   };
 
-  // 리사이즈 핸들 위치 확인 (모서리 영역)
   const getResizeHandle = (
     layer: VideoLayer,
     x: number,
-    y: number,
+    y: number
   ): string | null => {
-    const handleSize = 20; // 핸들 영역 크기
+    const handleSize = 20;
 
-    // 북서(nw)
     if (
       x >= layer.x - handleSize / 2 &&
       x <= layer.x + handleSize / 2 &&
       y >= layer.y - handleSize / 2 &&
       y <= layer.y + handleSize / 2
-    ) {
+    )
       return "nw";
-    }
-    // 북동(ne)
+
     if (
       x >= layer.x + layer.width - handleSize / 2 &&
       x <= layer.x + layer.width + handleSize / 2 &&
       y >= layer.y - handleSize / 2 &&
       y <= layer.y + handleSize / 2
-    ) {
+    )
       return "ne";
-    }
-    // 남서(sw)
+
     if (
       x >= layer.x - handleSize / 2 &&
       x <= layer.x + handleSize / 2 &&
       y >= layer.y + layer.height - handleSize / 2 &&
       y <= layer.y + layer.height + handleSize / 2
-    ) {
+    )
       return "sw";
-    }
-    // 남동(se)
+
     if (
       x >= layer.x + layer.width - handleSize / 2 &&
       x <= layer.x + layer.width + handleSize / 2 &&
       y >= layer.y + layer.height - handleSize / 2 &&
       y <= layer.y + layer.height + handleSize / 2
-    ) {
+    )
       return "se";
-    }
 
     return null;
   };
 
-  // 마우스 다운: 드래그 또는 리사이즈 시작
+  // Mouse event handlers
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isActive) return;
 
     const pos = getCanvasMousePos(e);
 
-    // 먼저 선택된 레이어가 있으면 리사이즈 핸들 확인
     if (selectedLayer) {
       const handle = getResizeHandle(selectedLayer, pos.x, pos.y);
       if (handle) {
-        // 리사이즈 시작
         setResizingLayer(selectedLayer);
         setResizeHandle(handle);
         resizeStartSizeRef.current = {
@@ -377,36 +394,31 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       }
     }
 
-    // 리사이즈 핸들이 아니면 레이어 찾기
     const layer = getLayerAtPos(pos.x, pos.y);
-
     if (layer) {
-      // 레이어 선택
+      // Only host can drag/resize AI layer
+      if (layer.isAI && !isHost) return;
       setSelectedLayer(layer);
-
-      // 드래그 시작
       setIsDragging(true);
       setDraggedLayer(layer);
       dragOffsetRef.current = {
         x: pos.x - layer.x,
         y: pos.y - layer.y,
       };
-
       shouldReorderRef.current = true;
     } else {
-      // 빈 공간 클릭 시 선택 해제
       setSelectedLayer(null);
     }
   };
 
-  // 마우스 이동: 드래그 또는 리사이즈 중 업데이트
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isActive) return;
 
     const pos = getCanvasMousePos(e);
 
     if (resizingLayer && resizeHandle) {
-      // 리사이즈 중
+      // Only host can resize AI layer
+      if (resizingLayer.isAI && !isHost) return;
       const deltaX = pos.x - resizeStartMouseRef.current.x;
       const deltaY = pos.y - resizeStartMouseRef.current.y;
 
@@ -418,61 +430,34 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             let newX = resizeStartSizeRef.current.x;
             let newY = resizeStartSizeRef.current.y;
 
-            const minSize = 50; // 최소 크기
+            const minSize = 50;
 
             switch (resizeHandle) {
-              case "se": // 남동 (오른쪽 아래)
-                newWidth = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.width + deltaX,
-                );
-                newHeight = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.height + deltaY,
-                );
+              case "se":
+                newWidth = Math.max(minSize, resizeStartSizeRef.current.width + deltaX);
+                newHeight = Math.max(minSize, resizeStartSizeRef.current.height + deltaY);
                 break;
-              case "sw": // 남서 (왼쪽 아래)
-                newWidth = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.width - deltaX,
-                );
-                newHeight = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.height + deltaY,
-                );
-                newX =
-                  resizeStartSizeRef.current.x +
-                  (resizeStartSizeRef.current.width - newWidth);
+              case "sw":
+                newWidth = Math.max(minSize, resizeStartSizeRef.current.width - deltaX);
+                newHeight = Math.max(minSize, resizeStartSizeRef.current.height + deltaY);
+                newX = resizeStartSizeRef.current.x + (resizeStartSizeRef.current.width - newWidth);
                 break;
-              case "ne": // 북동 (오른쪽 위)
-                newWidth = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.width + deltaX,
-                );
-                newHeight = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.height - deltaY,
-                );
-                newY =
-                  resizeStartSizeRef.current.y +
-                  (resizeStartSizeRef.current.height - newHeight);
+              case "ne":
+                newWidth = Math.max(minSize, resizeStartSizeRef.current.width + deltaX);
+                newHeight = Math.max(minSize, resizeStartSizeRef.current.height - deltaY);
+                newY = resizeStartSizeRef.current.y + (resizeStartSizeRef.current.height - newHeight);
                 break;
-              case "nw": // 북서 (왼쪽 위)
-                newWidth = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.width - deltaX,
-                );
-                newHeight = Math.max(
-                  minSize,
-                  resizeStartSizeRef.current.height - deltaY,
-                );
-                newX =
-                  resizeStartSizeRef.current.x +
-                  (resizeStartSizeRef.current.width - newWidth);
-                newY =
-                  resizeStartSizeRef.current.y +
-                  (resizeStartSizeRef.current.height - newHeight);
+              case "nw":
+                newWidth = Math.max(minSize, resizeStartSizeRef.current.width - deltaX);
+                newHeight = Math.max(minSize, resizeStartSizeRef.current.height - deltaY);
+                newX = resizeStartSizeRef.current.x + (resizeStartSizeRef.current.width - newWidth);
+                newY = resizeStartSizeRef.current.y + (resizeStartSizeRef.current.height - newHeight);
                 break;
+            }
+
+            if (layer.id === myUserId) {
+              sendMove(newX, newY);
+              sendResize(newWidth, newHeight);
             }
 
             return {
@@ -484,128 +469,105 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             };
           }
           return layer;
-        }),
+        })
       );
+      // peers의 width/height가 변경되면 videoLayers에도 반영 (실시간 크기 동기화)
+      useEffect(() => {
+        setVideoLayers((prev) =>
+          prev.map((layer) => {
+            if (layer.type === "user" && peers[layer.id]) {
+              const peer = peers[layer.id];
+              // peer에 width/height가 있으면 반영
+              if (typeof peer.width === "number" && typeof peer.height === "number") {
+                return {
+                  ...layer,
+                  width: peer.width,
+                  height: peer.height,
+                };
+              }
+            }
+            return layer;
+          })
+        );
+      }, [peers]);
     } else if (isDragging && draggedLayer) {
-      // 드래그 중: 위치 업데이트
+      // Only host can drag AI layer
+      if (draggedLayer.isAI && !isHost) return;
       setVideoLayers((prev) =>
         prev.map((layer) => {
           if (layer.id === draggedLayer.id) {
             const halfWidth = layer.width / 2;
             const halfHeight = layer.height / 2;
-
             const newX = Math.max(
               -halfWidth,
-              Math.min(
-                pos.x - dragOffsetRef.current.x,
-                compositionConfig.canvasWidth - halfWidth,
-              ),
+              Math.min(pos.x - dragOffsetRef.current.x, compositionConfig.canvasWidth - halfWidth)
             );
             const newY = Math.max(
               -halfHeight,
-              Math.min(
-                pos.y - dragOffsetRef.current.y,
-                compositionConfig.canvasHeight - halfHeight,
-              ),
+              Math.min(pos.y - dragOffsetRef.current.y, compositionConfig.canvasHeight - halfHeight)
             );
+
+            if (layer.id === myUserId) {
+              sendMove(newX, newY);
+            }
+
             return { ...layer, x: newX, y: newY };
           }
           return layer;
-        }),
+        })
       );
     } else {
-      // hover 상태 체크
-      if (!isDragging && !resizingLayer) {
-        // 선택된 레이어가 있으면 리사이즈 핸들 확인
-        if (selectedLayer) {
-          const handle = getResizeHandle(selectedLayer, pos.x, pos.y);
-          setHoverHandle(handle);
-        } else {
-          setHoverHandle(null);
-        }
+      const layer = getLayerAtPos(pos.x, pos.y);
+      setHoverLayer(layer);
 
-        // 레이어 위에 마우스가 있는지 확인
-        const layer = getLayerAtPos(pos.x, pos.y);
-        setHoverLayer(layer);
+      if (layer && selectedLayer?.id === layer.id) {
+        const handle = getResizeHandle(layer, pos.x, pos.y);
+        setHoverHandle(handle);
+      } else {
+        setHoverHandle(null);
       }
     }
   };
 
-  // 마우스 업: 드래그 또는 리사이즈 종료
   const handleMouseUp = () => {
-    if (resizingLayer) {
-      // 리사이즈 종료
-      setResizingLayer(null);
-      setResizeHandle(null);
-    } else if (isDragging) {
-      // 드래그 종료 시 레이어를 맨 앞으로 이동
-      if (shouldReorderRef.current && draggedLayer) {
-        setVideoLayers((prev) => {
-          const newLayers = [...prev];
-          const index = newLayers.findIndex((l) => l.id === draggedLayer.id);
-          if (index !== -1) {
-            const [movedLayer] = newLayers.splice(index, 1);
-            newLayers.unshift(movedLayer);
-          }
-          return newLayers;
-        });
-
-        const newStoreLayersOrder = [...layers];
-        const storeIndex = newStoreLayersOrder.findIndex(
-          (l) => l.id === draggedLayer.id,
-        );
-        if (storeIndex !== -1) {
-          const [movedStoreLayer] = newStoreLayersOrder.splice(storeIndex, 1);
-          newStoreLayersOrder.unshift(movedStoreLayer);
-          setLayers(newStoreLayersOrder);
-        }
-
-        shouldReorderRef.current = false;
-      }
-
-      setIsDragging(false);
-      setDraggedLayer(null);
+    if (shouldReorderRef.current && draggedLayer) {
+      const newStoreLayersOrder = videoLayersRef.current
+        .map((l, idx) => ({
+          id: l.id,
+          name: l.name,
+          // For compatibility with Layer type in store, map 'ai' to 'background'
+          type: l.type === 'ai' ? 'background' : 'user',
+          x: l.x,
+          y: l.y,
+          width: l.width,
+          height: l.height,
+          zIndex: idx + 1,
+        })) as any; // Type assertion for Layer[]
+      setLayers(newStoreLayersOrder);
+      shouldReorderRef.current = false;
     }
+
+    setIsDragging(false);
+    setDraggedLayer(null);
+    setResizingLayer(null);
+    setResizeHandle(null);
   };
 
-  // 마우스가 Canvas를 벗어남: 드래그 또는 리사이즈 종료
   const handleMouseLeave = () => {
-    if (resizingLayer) {
-      setResizingLayer(null);
-      setResizeHandle(null);
-    } else if (isDragging) {
-      if (shouldReorderRef.current && draggedLayer) {
-        setVideoLayers((prev) => {
-          const newLayers = [...prev];
-          const index = newLayers.findIndex((l) => l.id === draggedLayer.id);
-          if (index !== -1) {
-            const [movedLayer] = newLayers.splice(index, 1);
-            newLayers.unshift(movedLayer);
-          }
-          return newLayers;
-        });
-
-        const newStoreLayersOrder = [...layers];
-        const storeIndex = newStoreLayersOrder.findIndex(
-          (l) => l.id === draggedLayer.id,
-        );
-        if (storeIndex !== -1) {
-          const [movedStoreLayer] = newStoreLayersOrder.splice(storeIndex, 1);
-          newStoreLayersOrder.unshift(movedStoreLayer);
-          setLayers(newStoreLayersOrder);
-        }
-
-        shouldReorderRef.current = false;
-      }
-
-      setIsDragging(false);
-      setDraggedLayer(null);
-    }
+    setIsDragging(false);
+    setDraggedLayer(null);
+    setResizingLayer(null);
+    setResizeHandle(null);
+    setHoverLayer(null);
+    setHoverHandle(null);
   };
 
-  // 합성 루프
+  // Composition render loop
   useEffect(() => {
-    if (!isActive || !isBgRemovalReady) return;
+    if (!isActive || !isBgRemovalReady) {
+      console.log('[CompositionCanvas] Not active or background removal not ready');
+      return;
+    }
 
     const idleVideo = idleVideoRef.current;
     const poseVideo = poseVideoRef.current;
@@ -613,44 +575,50 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     const outputCanvas = outputCanvasRef.current;
     const bgRemovalCanvas = bgRemovalOutputRef.current;
 
-    if (
-      !idleVideo ||
-      !poseVideo ||
-      !userVideo ||
-      !outputCanvas ||
-      !bgRemovalCanvas
-    ) {
+    console.log('[CompositionCanvas] Video/Canvas refs', {
+      idleVideo, poseVideo, userVideo, outputCanvas, bgRemovalCanvas
+    });
+
+    if (!idleVideo || !poseVideo || !userVideo || !outputCanvas || !bgRemovalCanvas) {
+      console.log('[CompositionCanvas] One or more video/canvas refs are null');
       return;
     }
 
-    // 촬영 상태에 따라 적절한 비디오 선택
     const bgVideo = isCapturing ? poseVideo : idleVideo;
-
     const ctx = outputCanvas.getContext("2d", {
       alpha: false,
       desynchronized: true,
     });
 
-    if (!ctx) return;
+    if (!ctx) {
+      console.log('[CompositionCanvas] Failed to get 2d context');
+      return;
+    }
 
-    // Canvas 크기 설정
-    outputCanvas.width = compositionConfig.canvasWidth;
-    outputCanvas.height = compositionConfig.canvasHeight;
+    if (outputCanvas.width !== compositionConfig.canvasWidth) {
+      outputCanvas.width = compositionConfig.canvasWidth;
+      outputCanvas.height = compositionConfig.canvasHeight;
+      console.log('[CompositionCanvas] Set outputCanvas size', outputCanvas.width, outputCanvas.height);
+    }
 
-    // 오프스크린 Canvas 초기화
     if (!offscreenCanvasRef.current) {
       const offscreen = document.createElement("canvas");
       offscreen.width = compositionConfig.canvasWidth;
       offscreen.height = compositionConfig.canvasHeight;
       offscreenCanvasRef.current = offscreen;
+      console.log('[CompositionCanvas] Created offscreenCanvas');
+    } else if (offscreenCanvasRef.current.width !== compositionConfig.canvasWidth) {
+      offscreenCanvasRef.current.width = compositionConfig.canvasWidth;
+      offscreenCanvasRef.current.height = compositionConfig.canvasHeight;
+      console.log('[CompositionCanvas] Resized offscreenCanvas');
     }
 
-    // 이전 프레임 보존용 Canvas
     if (!lastValidForegroundRef.current) {
       const prevFrame = document.createElement("canvas");
       prevFrame.width = compositionConfig.userWidth;
       prevFrame.height = compositionConfig.userHeight;
       lastValidForegroundRef.current = prevFrame;
+      console.log('[CompositionCanvas] Created lastValidForegroundRef');
     }
 
     lastFrameTimeRef.current = performance.now();
@@ -662,14 +630,12 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       const now = performance.now();
       const delta = now - lastFrameTimeRef.current;
 
-      // FPS 제한
       const frameInterval = 1000 / compositionConfig.targetFps;
       if (delta < frameInterval - 1) {
         animationIdRef.current = requestAnimationFrame(compositionLoop);
         return;
       }
 
-      // FPS 계산 (throttle)
       if (delta > 0) {
         const currentFps = Math.round(1000 / delta);
         fpsHistoryRef.current.push(currentFps);
@@ -677,8 +643,7 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
         if (now - lastMetricsUpdateRef.current > 500) {
           const avgFps =
-            fpsHistoryRef.current.reduce((a, b) => a + b, 0) /
-            fpsHistoryRef.current.length;
+            fpsHistoryRef.current.reduce((a, b) => a + b, 0) / fpsHistoryRef.current.length;
           setFps(Math.round(avgFps));
           lastMetricsUpdateRef.current = now;
         }
@@ -687,31 +652,24 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       lastFrameTimeRef.current = now;
 
       try {
-        // 1. 배경 제거 (비동기)
         if (userVideo.readyState >= 2 && !isProcessingFrameRef.current) {
           isProcessingFrameRef.current = true;
-          processFrame(userVideo)
+          bgRemovalProcessFrame(userVideo)
             .then(() => {
-              // Frame Holding
-              const prevFrameCtx =
-                lastValidForegroundRef.current?.getContext("2d");
-              if (
-                prevFrameCtx &&
-                bgRemovalCanvas &&
-                bgRemovalCanvas.width > 0
-              ) {
+              const prevFrameCtx = lastValidForegroundRef.current?.getContext("2d");
+              if (prevFrameCtx && bgRemovalCanvas && bgRemovalCanvas.width > 0) {
                 prevFrameCtx.clearRect(
                   0,
                   0,
                   compositionConfig.userWidth,
-                  compositionConfig.userHeight,
+                  compositionConfig.userHeight
                 );
                 prevFrameCtx.drawImage(
                   bgRemovalCanvas,
                   0,
                   0,
                   compositionConfig.userWidth,
-                  compositionConfig.userHeight,
+                  compositionConfig.userHeight
                 );
               }
             })
@@ -720,171 +678,155 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             });
         }
 
-        // 2. 합성 렌더링 (레이어 기반)
         if (bgVideo.readyState >= 2 && offscreenCanvasRef.current) {
           const offscreenCtx = offscreenCanvasRef.current.getContext("2d");
-          if (!offscreenCtx) return;
+          if (!offscreenCtx) {
+            console.log('[CompositionCanvas] Failed to get offscreen 2d context');
+            return;
+          }
 
-          // 매 프레임마다 완전히 클리어 (잔상 방지)
           offscreenCtx.fillStyle = "#F3F5FB";
           offscreenCtx.fillRect(
             0,
             0,
             compositionConfig.canvasWidth,
-            compositionConfig.canvasHeight,
+            compositionConfig.canvasHeight
           );
 
-          // 레이어 순서대로 그리기 (index 0이 맨 앞에 오도록 역순으로 그림)
-          [...videoLayersRef.current].reverse().forEach((layer) => {
-            if (layer.type === "background" && bgVideo.readyState >= 2) {
-              // AI 동반자 영상
+          // Render all layers in zIndex order
+          const sortedLayers = [...videoLayersRef.current].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+          console.log('[CompositionCanvas] Rendering layers', sortedLayers);
+
+          sortedLayers.forEach((layer) => {
+            if (layer.type === "ai" && bgVideo.readyState >= 2) {
+              // Draw AI video (host controls position/size)
               offscreenCtx.globalCompositeOperation = "source-over";
               offscreenCtx.drawImage(
                 bgVideo,
+                0,
+                0,
+                bgVideo.videoWidth,
+                bgVideo.videoHeight,
                 layer.x,
                 layer.y,
                 layer.width,
-                layer.height,
+                layer.height
               );
+              console.log('[CompositionCanvas] Drew AI layer', layer);
 
-              // 드래그 또는 리사이즈 중일 때, 또는 선택된 레이어일 때 테두리 및 핸들 표시
-              // 단, 캡처 중에는 숨김
               if (
                 !tempHiddenSelectionRef.current &&
                 layer.draggable &&
-                ((isDraggingRef.current &&
-                  draggedLayerRef.current?.id === layer.id) ||
+                ((isDraggingRef.current && draggedLayerRef.current?.id === layer.id) ||
                   resizingLayerRef.current?.id === layer.id ||
                   selectedLayerRef.current?.id === layer.id)
               ) {
                 offscreenCtx.strokeStyle = "#4CAF50";
                 offscreenCtx.lineWidth = 2;
-                offscreenCtx.strokeRect(
-                  layer.x,
-                  layer.y,
-                  layer.width,
-                  layer.height,
-                );
+                offscreenCtx.strokeRect(layer.x, layer.y, layer.width, layer.height);
 
-                // 리사이즈 핸들 그리기
                 const handleSize = 12;
                 offscreenCtx.fillStyle = "#4CAF50";
-                // 북서
                 offscreenCtx.fillRect(
                   layer.x - handleSize / 2,
                   layer.y - handleSize / 2,
                   handleSize,
-                  handleSize,
+                  handleSize
                 );
-                // 북동
                 offscreenCtx.fillRect(
                   layer.x + layer.width - handleSize / 2,
                   layer.y - handleSize / 2,
                   handleSize,
-                  handleSize,
+                  handleSize
                 );
-                // 남서
                 offscreenCtx.fillRect(
                   layer.x - handleSize / 2,
                   layer.y + layer.height - handleSize / 2,
                   handleSize,
-                  handleSize,
+                  handleSize
                 );
-                // 남동
                 offscreenCtx.fillRect(
                   layer.x + layer.width - handleSize / 2,
                   layer.y + layer.height - handleSize / 2,
                   handleSize,
-                  handleSize,
+                  handleSize
                 );
               }
             } else if (layer.type === "user") {
-              // 사용자 영상 (배경 제거된) - 좌우반전 적용
-              if (
-                lastValidForegroundRef.current &&
-                lastValidForegroundRef.current.width > 0
-              ) {
-                offscreenCtx.save(); // 현재 상태 저장
+              const videoEl =
+                layer.id === myUserId
+                  ? userVideoRef.current
+                  : participantVideoRefs.current[layer.id];
 
-                // 좌우반전을 위한 transform 설정
+              if (videoEl && videoEl.readyState >= 2 && videoEl.srcObject) {
+                offscreenCtx.save();
                 offscreenCtx.translate(layer.x + layer.width, layer.y);
                 offscreenCtx.scale(-1, 1);
-
-                // 배경 제거된 사용자 영상 그리기 (좌우반전)
                 offscreenCtx.globalCompositeOperation = "source-over";
                 offscreenCtx.drawImage(
-                  lastValidForegroundRef.current,
+                  videoEl,
+                  0,
+                  0,
+                  videoEl.videoWidth,
+                  videoEl.videoHeight,
                   0,
                   0,
                   layer.width,
-                  layer.height,
+                  layer.height
                 );
+                offscreenCtx.restore();
+                console.log('[CompositionCanvas] Drew user/peer layer', layer);
+              }
 
-                offscreenCtx.restore(); // 상태 복원
+              if (
+                !tempHiddenSelectionRef.current &&
+                layer.draggable &&
+                ((isDraggingRef.current && draggedLayerRef.current?.id === layer.id) ||
+                  resizingLayerRef.current?.id === layer.id ||
+                  selectedLayerRef.current?.id === layer.id)
+              ) {
+                offscreenCtx.strokeStyle = "#4CAF50";
+                offscreenCtx.lineWidth = 2;
+                offscreenCtx.strokeRect(layer.x, layer.y, layer.width, layer.height);
 
-                // 드래그 또는 리사이즈 중일 때, 또는 선택된 레이어일 때 테두리 및 핸들 표시
-                // 단, 캡처 중에는 숨김
-                if (
-                  !tempHiddenSelectionRef.current &&
-                  layer.draggable &&
-                  ((isDraggingRef.current &&
-                    draggedLayerRef.current?.id === layer.id) ||
-                    resizingLayerRef.current?.id === layer.id ||
-                    selectedLayerRef.current?.id === layer.id)
-                ) {
-                  offscreenCtx.strokeStyle = "#4CAF50";
-                  offscreenCtx.lineWidth = 2;
-                  offscreenCtx.strokeRect(
-                    layer.x,
-                    layer.y,
-                    layer.width,
-                    layer.height,
-                  );
-
-                  // 리사이즈 핸들 그리기
-                  const handleSize = 12;
-                  offscreenCtx.fillStyle = "#4CAF50";
-                  // 북서
-                  offscreenCtx.fillRect(
-                    layer.x - handleSize / 2,
-                    layer.y - handleSize / 2,
-                    handleSize,
-                    handleSize,
-                  );
-                  // 북동
-                  offscreenCtx.fillRect(
-                    layer.x + layer.width - handleSize / 2,
-                    layer.y - handleSize / 2,
-                    handleSize,
-                    handleSize,
-                  );
-                  // 남서
-                  offscreenCtx.fillRect(
-                    layer.x - handleSize / 2,
-                    layer.y + layer.height - handleSize / 2,
-                    handleSize,
-                    handleSize,
-                  );
-                  // 남동
-                  offscreenCtx.fillRect(
-                    layer.x + layer.width - handleSize / 2,
-                    layer.y + layer.height - handleSize / 2,
-                    handleSize,
-                    handleSize,
-                  );
-                }
+                const handleSize = 12;
+                offscreenCtx.fillStyle = "#4CAF50";
+                offscreenCtx.fillRect(
+                  layer.x - handleSize / 2,
+                  layer.y - handleSize / 2,
+                  handleSize,
+                  handleSize
+                );
+                offscreenCtx.fillRect(
+                  layer.x + layer.width - handleSize / 2,
+                  layer.y - handleSize / 2,
+                  handleSize,
+                  handleSize
+                );
+                offscreenCtx.fillRect(
+                  layer.x - handleSize / 2,
+                  layer.y + layer.height - handleSize / 2,
+                  handleSize,
+                  handleSize
+                );
+                offscreenCtx.fillRect(
+                  layer.x + layer.width - handleSize / 2,
+                  layer.y + layer.height - handleSize / 2,
+                  handleSize,
+                  handleSize
+                );
               }
             }
           });
 
-          // 메인 Canvas에 복사
           ctx.clearRect(
             0,
             0,
             compositionConfig.canvasWidth,
-            compositionConfig.canvasHeight,
+            compositionConfig.canvasHeight
           );
           ctx.drawImage(offscreenCanvasRef.current, 0, 0);
+          console.log('[CompositionCanvas] Drew offscreenCanvas to outputCanvas');
         }
       } catch (err) {
         console.error("[CompositionCanvas] 렌더링 오류:", err);
@@ -901,18 +843,10 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         animationIdRef.current = 0;
       }
     };
-  }, [
-    isActive,
-    isBgRemovalReady,
-    compositionConfig,
-    processFrame,
-    bgRemovalOutputRef,
-    isCapturing,
-  ]);
+  }, [isActive, isBgRemovalReady, compositionConfig, isCapturing, myUserId]);
 
-  // 카운트다운 로직
+  // Countdown logic
   useEffect(() => {
-    // 기존 interval 정리
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
       countdownIntervalRef.current = null;
@@ -931,18 +865,14 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           clearInterval(intervalId);
           countdownIntervalRef.current = null;
 
-          // 캡처 직전에 선택 상태 임시로 숨김 (ref로 즉시 반영)
           tempHiddenSelectionRef.current = true;
 
-          // ref에 저장된 콜백 실행
           if (onCompleteRef.current) {
-            // 다음 프레임에서 캡처 (border가 사라진 프레임)
             requestAnimationFrame(() => {
               requestAnimationFrame(() => {
                 if (onCompleteRef.current) {
                   onCompleteRef.current();
                 }
-                // 캡처 후 선택 상태 완전히 해제
                 tempHiddenSelectionRef.current = false;
                 setSelectedLayer(null);
               });
@@ -964,9 +894,9 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     };
   }, [countdown.isActive]);
 
-  // 초기화
+  // Initialization
   useEffect(() => {
-    let isMounted = true; // cleanup 플래그
+    let isMounted = true;
 
     const init = async () => {
       if (!isMounted) return;
@@ -979,21 +909,18 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       const poseVideo = poseVideoRef.current;
       if (!idleVideo || !poseVideo) return;
 
-      // 준비 자세 영상 설정 및 로드
       idleVideo.src = videoUrls.idleVideoUrl;
       idleVideo.loop = true;
       idleVideo.muted = true;
       idleVideo.preload = "auto";
       idleVideo.playsInline = true;
 
-      // 포즈 영상 설정 및 로드
       poseVideo.src = videoUrls.poseVideoUrl;
       poseVideo.loop = true;
       poseVideo.muted = true;
       poseVideo.preload = "auto";
       poseVideo.playsInline = true;
 
-      // 두 비디오 모두 로드 대기
       await Promise.all([
         new Promise<void>((resolve) => {
           if (!isMounted) return resolve();
@@ -1015,7 +942,6 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
       if (!isMounted) return;
 
-      // 준비 영상만 재생 (포즈 영상은 촬영 시작 시 재생)
       try {
         await idleVideo.play();
       } catch (playErr) {
@@ -1039,8 +965,8 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     return () => {
       isMounted = false;
       setIsActive(false);
-      stopCamera();
-      resetBgRemoval();
+        // stopCamera();
+        // resetBgRemoval();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoUrls.idleVideoUrl, videoUrls.poseVideoUrl]); // onCanvasReady, resetBgRemoval 제거
@@ -1133,6 +1059,10 @@ export const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         <canvas ref={maskCanvasRef} />
         <canvas ref={bgRemovalOutputRef} />
       </div>
+
+
     </div>
   );
-};
+}
+
+export default CompositionCanvas;

@@ -1,18 +1,106 @@
-﻿import { useEffect } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Send, Loader2 } from "lucide-react";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useRoomStore } from "@/stores/useRoomStore";
+import { useSessionStore } from "@/stores/useSessionStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { useRoomInfo } from "@/hooks/useRoomInfo";
 
 export default function PrePhotoWaitingPage() {
   const navigate = useNavigate();
 
-  // 5초 뒤 촬영 페이지로 자동 이동 (프로토타입)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      navigate("/booth"); // 최종 촬영 페이지로 이동
-    }, 5000);
+  // Auth
+  const { user, isAuthenticated } = useAuthStore();
 
-    return () => clearTimeout(timer);
-  }, [navigate]);
+  // Room
+  const {
+    roomInfo,
+    myUserId: storeMyUserId,
+    setMyUserId,
+    setMyNickname,
+  } = useRoomStore();
+
+  // Session
+  const { roomCode, currentStage } = useSessionStore();
+
+  // WebRTC
+  const {
+    myUserId: webrtcMyUserId,
+    isConnected,
+    signalingService,
+    joinRoom,
+    sendToAll,
+  } = useWebRTCStore();
+
+  // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
+  const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+
+  // Room Info (주기적 갱신 X, WebSocket 의존)
+  useRoomInfo(roomCode, 0);
+
+  // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
+  useEffect(() => {
+    if (!roomCode || !myUserId || !user || !user.nickname) return;
+    if (!isConnected) {
+      joinRoom(roomCode, myUserId, user.nickname).catch(() => {
+        alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+      });
+    }
+  }, [roomCode, myUserId, user, isConnected, joinRoom]);
+
+  // (중복 선언 제거)
+
+  // isHost를 useMemo로 캐싱
+  const isHostMemo = useMemo(() => {
+    if (!roomInfo || !myUserId) return false;
+    if (roomInfo.hostId === myUserId) return true;
+    const me = roomInfo.participants?.find((p: any) => p.id === myUserId);
+    if (me?.isHost) return true;
+    if (
+      roomInfo.participants?.length === 1 &&
+      roomInfo.participants[0].id === myUserId
+    )
+      return true;
+    return false;
+  }, [roomInfo, myUserId]);
+
+  // 초기화: 내 정보 store에 반영
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    if (!myUserId) return;
+    setMyUserId(myUserId);
+    setMyNickname(user.nickname);
+  }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
+
+  // 스테이지 변경 감지: booth로 이동
+  useEffect(() => {
+    if (currentStage === "booth") {
+      navigate("/booth");
+    }
+  }, [currentStage, navigate]);
+
+  // Next 버튼: 반장만 보임, 클릭 시 모든 참가자 booth로 이동
+  const [loading, setLoading] = useState(false);
+  const handleNext = async () => {
+    if (!isHostMemo) return;
+    if (!roomCode || !myUserId || !user || !user.nickname) {
+      alert("유저 정보 또는 방 코드가 올바르지 않습니다.\n새로고침 후 다시 시도해 주세요.");
+      return;
+    }
+    setLoading(true);
+    if (!isConnected || !signalingService) {
+      try {
+        await joinRoom(roomCode, myUserId, user.nickname);
+      } catch {
+        alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+        setLoading(false);
+        return;
+      }
+    }
+    sendToAll("stage-change", { stage: "booth" });
+    setLoading(false);
+  };
 
   return (
     <div
@@ -31,6 +119,16 @@ export default function PrePhotoWaitingPage() {
         <p className="text-lg text-zinc-300">
           동반자와 함께 즐거운 순간을 남겨보세요!
         </p>
+        {/* 반장만 보이는 Next 버튼 */}
+        {isHostMemo && (
+          <button
+            onClick={handleNext}
+            disabled={loading}
+            className={`mt-6 px-8 py-3 rounded-xl bg-blue-500 text-white font-bold text-xl shadow-lg hover:bg-blue-600 transition-all ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+          >
+            {loading ? "이동 중..." : "촬영 장소로 이동"}
+          </button>
+        )}
       </div>
 
       {/* AI Agent 채팅 UI (오른쪽 하단 고정) */}
