@@ -14,10 +14,10 @@ export class PeerConnection {
   ) => void)[] = [];
 
   constructor(config?: RTCConfiguration) {
-    // STUN 서버 설정 (옵션)
     const defaultConfig: RTCConfiguration = {
       iceServers: [
-        // { urls: 'stun:stun.l.google.com:19302' }  // 필요 시 활성화
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
       ],
     };
 

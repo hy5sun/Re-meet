@@ -6,7 +6,6 @@ import { PeerConnection } from "@/utils/webrtc/PeerConnection";
 import type { LayerInfo } from "@/services/signaling/types";
 import { useRoomStore } from "./useRoomStore";
 import { useAuthStore } from "./useAuthStore";
-import { useSessionStore } from "./useSessionStore";
 
 interface PeerState {
   id: string;
@@ -135,34 +134,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     // 시그널링 이벤트 리스너 등록
     // ============================================
 
-    /**
-     * 에러 핸들러
-     */
-    service.socket?.on("join-error", (data) => {
-      console.error("❌ [join-error]:", data);
-
-      // RoomStore에 에러 설정
-      useRoomStore.getState().setError(data.message);
-
-      // 에러 타입별 처리
-      switch (data.reason) {
-        case "ROOM_FULL":
-          // 모달 띄우기 위한 상태 설정
-          alert("방 인원이 가득 찼습니다. (3/3명)");
-          window.location.href = "/";
-          break;
-
-        case "ROOM_NOT_FOUND":
-          alert("존재하지 않는 방입니다.");
-          window.location.href = "/";
-          break;
-
-        case "INVALID_ROOM_STATUS":
-          alert(`현재 입장할 수 없는 방 상태입니다. (상태: ${data.currentStatus})`);
-          break;
-      }
-    });
-
     // user-disconnected 이벤트 처리 (신규 타입)
     service.onUserDisconnected((data) => {
       console.log(
@@ -220,18 +191,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         useRoomStore.getState().removeParticipant(data.userId);
         // TODO: UI에 강퇴 안내 등 표시
       }
-    });
-
-    /**
-     * ✅ stage-change: 스테이지 변경 (정상 위치, 중복 제거)
-     */
-    service.socket?.on("stage-change", (data) => {
-      console.log("[WebRTCStore][stage-change 이벤트 수신]", data);
-      const { stage } = data.payload;
-      console.log("[WebRTCStore][stage-change] setStage 호출 직전, stage:", stage);
-      // Session Store 업데이트
-      useSessionStore.getState().setStage(stage);
-      console.log("[WebRTCStore][stage-change] setStage 호출 완료");
     });
 
     /**
@@ -523,8 +482,19 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     pc.onConnectionStateChange((state) => {
       console.log(`🔗 Peer ${peerId} 연결 상태: ${state}`);
 
-      if (state === "failed" || state === "disconnected") {
+      if (state === "failed") {
         get().removePeer(peerId);
+      } else if (state === "disconnected") {
+        // disconnected는 일시적 상태 — 5초 대기 후에도 복구 안 되면 제거
+        setTimeout(() => {
+          const peer = get().peers[peerId];
+          if (
+            peer?.connection?.connectionState === "disconnected" ||
+            peer?.connection?.connectionState === "failed"
+          ) {
+            get().removePeer(peerId);
+          }
+        }, 5000);
       }
     });
 
@@ -568,8 +538,20 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       });
 
       pc.onConnectionStateChange((state) => {
-        if (state === "failed" || state === "disconnected") {
+        console.log(`🔗 Peer ${senderId} 연결 상태: ${state}`);
+
+        if (state === "failed") {
           get().removePeer(senderId);
+        } else if (state === "disconnected") {
+          setTimeout(() => {
+            const peer = get().peers[senderId];
+            if (
+              peer?.connection?.connectionState === "disconnected" ||
+              peer?.connection?.connectionState === "failed"
+            ) {
+              get().removePeer(senderId);
+            }
+          }, 5000);
         }
       });
 
