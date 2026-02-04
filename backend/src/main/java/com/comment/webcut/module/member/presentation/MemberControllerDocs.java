@@ -3,6 +3,8 @@ package com.comment.webcut.module.member.presentation;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.ResponseEntity;
 
 import com.comment.webcut.common.web.response.Response;
@@ -167,9 +169,21 @@ public interface MemberControllerDocs {
 			}
 			""")))
 	})
+	/*
+	 * [FIX] @Valid를 MemberController(구현체)가 아닌 여기(인터페이스)에 선언
+	 *
+	 * 원인: Hibernate Validator는 인터페이스에서 정의한 파라미터 제약 조건을
+	 *       구현 클래스에서 재정의(redeclare)하는 것을 금지함 (JSR-380 스펙)
+	 *       → 구현체에 @Valid를 붙이면 ConstraintDeclarationException (HV000151) 발생
+	 *       → MemberController의 모든 엔드포인트가 500 에러를 반환하게 됨
+	 *         (getMemberInfo 포함 - 같은 컨트롤러의 모든 메서드가 영향받음)
+	 *
+	 * 해결: @Valid를 인터페이스(여기)에만 선언하고, 구현체에서는 제거
+	 */
 	ResponseEntity<Response<MemberInfoResponse>> editMemberInfo(
 		@Parameter(description = "로그인한 회원 ID (쿠키의 access_token에서 추출)", hidden = true)
 		UUID memberId,
+		@Valid
 		EditMemberInfoRequest request);
 
 	@Operation(summary = "이메일 중복 확인", description = "회원가입 시 입력한 이메일의 중복 여부를 확인합니다.")
