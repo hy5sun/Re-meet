@@ -5,13 +5,12 @@ import { Settings, LogOut, Plus, X } from 'lucide-react';
 import Button from '@/components/common/Button';
 import ImageDisplay from '@/components/common/ImageDisplay';
 import Input from '@/components/common/Input';
-import { type UserProfile, type CompanionSummary } from '@/types/user';
+import { type CompanionSummary } from '@/types/user';
+import { useAuthStore } from '@/stores/useAuthStore';
+import { checkNicknameDuplicate } from '@/api/meService';
+import LandingHeader from "@/components/common/LandingHeader";
 
-// 마이페이지 Mock 데이터
-const MOCK_USER: UserProfile = {
-  userEmail: 'ssafy1234@ssafy.com',
-  nickname: '김싸피',
-};
+// 마이페이지 Mock 데이터 - 아바타 목록조회
 const MOCK_COMPANIONS: CompanionSummary[] = [
   { id: 1, name: '푸들이', description: '기분 안 좋을 때 말 안 해도\n알아주는 나의 강아지', imageUrl: '/mock/poodle.jpg' },
   { id: 2, name: '인절미', description: '말없어도 같이 있으면\n마음이 좀 편해지는 친', imageUrl: '/mock/gold_retriever.jpg' },
@@ -22,58 +21,83 @@ const MOCK_COMPANIONS: CompanionSummary[] = [
 
 const MyPage = () => {
   const navigate = useNavigate();
-  
-  //------------------- 회원 정보 관리 ------------------
 
-  // 회원 정보 상태
-  const [user, setUser] = useState<UserProfile>(MOCK_USER);
-  const [companions] = useState<CompanionSummary[]>(MOCK_COMPANIONS);
+  //------------------- 회원 정보 관리 ------------------
+  const { user, updateProfile, withdraw, isLoading } = useAuthStore();
 
   // 수정 관련 상태 (모달)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editNickname, setEditNickname] = useState('');
   const [isDuplicateChecked, setIsDuplicateChecked] = useState(false);
-
+  
   // 정보 수정 버튼 클릭시 모달 오픈
   const handleOpenEditModal = () => {
-    setEditNickname(user.nickname); // 현재 닉네임으로 초기화
+    setEditNickname(user.nickname);
     setIsDuplicateChecked(false);
     setIsEditModalOpen(true);
   };
-
+  
   // 모달 닫기 버튼
   const handleCloseModal = () => {
     if (window.confirm('수정사항이 반영되지 않습니다. 정말 닫으시겠습니까?')) {
       setIsEditModalOpen(false);
     }
   };
-
+  
   // 중복 확인 로직 (Mock)
-  const handleCheckDuplicate = () => {
+  const handleCheckDuplicate = async () => {
     if (!editNickname.trim()) return alert('닉네임을 입력해주세요.');
-    alert('사용 가능한 닉네임입니다.'); // 일단은 모두 성공하도록 가정
-    setIsDuplicateChecked(true);
+    // 현재 내 닉네임과 같다면 중복체크 불필요 (또는 통과)
+    if (user && editNickname === user.nickname) {
+      setIsDuplicateChecked(true);
+      return;
+    }
+    try {
+      // 200 OK면 사용 가능
+      await checkNicknameDuplicate(editNickname);
+      alert('사용 가능한 닉네임입니다.');
+      setIsDuplicateChecked(true);
+    } catch (error: any) {
+      // 409 Conflict 등 에러 처리
+      const msg = error.response?.data?.message || '이미 사용 중인 닉네임입니다.';
+      alert(msg);
+      setIsDuplicateChecked(false);
+    }
   };
-
+  
   // 수정 완료
-  const handleUpdateComplete = () => {
-    setUser({ ...user, nickname: editNickname });
-    setIsEditModalOpen(false);
-    alert('정보 수정이 완료되었습니다.');
+  const handleUpdateComplete = async () => {
+    try {
+      await updateProfile({ nickname: editNickname });
+      setIsEditModalOpen(false);
+      alert('정보 수정이 완료되었습니다.');
+    } catch (error) {
+      // 에러 메시지는 store에서 처리 혹은 여기서 추가 처리
+      console.error(error);
+    }
   };
 
   // 회원 탈퇴 핸들러
-  const handleWithdrawal = () => {
+  const handleWithdrawal = async () => {
     const isConfirmed = window.confirm(
       '정말로 회원 탈퇴를 하시겠습니까?\n탈퇴 시 모든 데이터는 삭제되며 복구가 불가능합니다.'
     );
     if (isConfirmed) {
-      navigate('/'); // 랜딩페이지로 이동
-      alert('회원 탈퇴가 완료되었습니다. 그동안 이용해주셔서 감사합니다.');
+      try {
+        await withdraw();
+        alert('회원 탈퇴가 완료되었습니다. 그동안 이용해주셔서 감사합니다.');
+        window.location.href = '/';
+      } catch (error) {
+        console.error(error);
+        alert("탈퇴 처리에 실패했습니다.");
+      }
     }
   };
-
-
+  
+  //------------------- AI 동반자 목록 ------------------
+  // AI 동반자 목록 (Mock)
+  const [companions] = useState<CompanionSummary[]>(MOCK_COMPANIONS);
+  
   const handleCardClick = (id: number) => {
     navigate(`/mypage/companion/${id}`);
   };
@@ -82,10 +106,11 @@ const MyPage = () => {
     navigate('/upload/image');
   };
 
+
   return (
     <div className="min-h-screen bg-[#23262d] text-white flex flex-col font-sans">
+      <LandingHeader />
       <main className="flex-1 w-full max-w-7xl mx-auto px-6 py-10 md:px-10 md:py-16">
-        
         <h1 className="text-3xl md:text-4xl font-bold mb-10 md:mb-14">마이페이지</h1>
 
         {/* ---------------- Section 1: 회원 정보 ---------------- */}
@@ -98,7 +123,7 @@ const MyPage = () => {
                 </div>
 
                 <div className="inline-flex items-center px-4 py-2 border-l-4 border-blue-500 rounded-r-lg">
-                    <span className="text-xl font-bold text-zinc-500">email : {user.userEmail}</span>
+                    <span className="text-xl font-bold text-zinc-500">email : {user.email}</span>
                 </div>
             </div>
 

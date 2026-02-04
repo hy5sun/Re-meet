@@ -92,6 +92,11 @@ export default function LandingHeader() {
           <button type="button" onClick={() => move("/upload/image")} className={menuItemClass}>
             동반자 생성
           </button>
+          
+          {/* 마이페이지 */}
+          <button type="button" onClick={() => move("/mypage")} className={menuItemClass}>
+            마이페이지
+          </button>
         </div>
       </aside>
 
