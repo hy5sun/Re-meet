@@ -36,7 +36,7 @@ jwt:
     expiration: 604800000
   cookie:
     secure: true
-    same-site: Strict
+    same-site: none
 
 # fastapi URL 설정
 fastapi:
