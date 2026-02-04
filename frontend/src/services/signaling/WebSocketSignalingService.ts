@@ -29,6 +29,7 @@ import type {
 export class WebSocketSignalingService implements ISignalingService {
   private _socket: Socket | null = null;
   private connected: boolean = false;
+  private hasJoined: boolean = false; // 중복 join 방지
   private roomCode: string = "";
   private userId: string = "";
   private nickname: string = "";
@@ -70,18 +71,24 @@ export class WebSocketSignalingService implements ISignalingService {
         console.log(`🔌 [Socket.IO] 연결 시도: ${signalingUrl}`);
 
         this._socket = io(signalingUrl, {
-          // ✅ 중요: polling부터 시도 (websocket 나중에)
+          // polling → websocket 순서로 시도
           transports: ["polling", "websocket"],
 
-          // ✅ 강제로 HTTP/HTTPS 프로토콜 사용
-          forceNew: true,
+          // ❌ forceNew 제거: 기존 연결 재사용하여 중복 연결 방지
+          // forceNew: true,
 
-          // ✅ 타임아웃 추가
+          // 타임아웃 설정
           timeout: 10000,
 
-          // ✅ CORS 및 추가 옵션
+          // CORS 설정
           withCredentials: false,
           autoConnect: true,
+
+          // 재연결 설정 추가
+          reconnection: true,
+          reconnectionAttempts: 5,
+          reconnectionDelay: 1000,
+          reconnectionDelayMax: 5000,
         });
 
         // ✅ 에러 핸들러 추가 (connect 이벤트 전에 등록)
@@ -137,6 +144,7 @@ export class WebSocketSignalingService implements ISignalingService {
         // Offer 수신
         this._socket.on("offer", (data: SignalMessage) => {
           console.log(`📨 [Socket.IO] offer 수신:`, data);
+          console.log(`📨 [Socket.IO] offer 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
 
           if (data.targetId === this.userId) {
             const message: SignalingMessage = {
@@ -152,6 +160,7 @@ export class WebSocketSignalingService implements ISignalingService {
         // Answer 수신
         this._socket.on("answer", (data: SignalMessage) => {
           console.log(`📨 [Socket.IO] answer 수신:`, data);
+          console.log(`📨 [Socket.IO] answer 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
 
           if (data.targetId === this.userId) {
             const message: SignalingMessage = {
@@ -167,6 +176,7 @@ export class WebSocketSignalingService implements ISignalingService {
         // ICE Candidate 수신
         this._socket.on("ice-candidate", (data: SignalMessage) => {
           console.log(`📨 [Socket.IO] ice-candidate 수신:`, data);
+          console.log(`📨 [Socket.IO] ice-candidate 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
 
           if (data.targetId === this.userId) {
             const message: SignalingMessage = {
@@ -209,9 +219,15 @@ export class WebSocketSignalingService implements ISignalingService {
         // ============================================
         this._socket.on("connect", () => {
           console.log(
-            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this._socket?.id})`,
+            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this._socket?.id}, userId: ${this.userId})`,
           );
           this.connected = true;
+
+          // 중복 join 방지: 이미 join했으면 스킵
+          if (this.hasJoined) {
+            console.log("⚠️ [Socket.IO] 이미 join됨, 중복 join 스킵");
+            return;
+          }
 
           const joinData: JoinRoomRequest = {
             roomCode: this.roomCode,
@@ -221,6 +237,7 @@ export class WebSocketSignalingService implements ISignalingService {
           console.log(`📤 [Socket.IO] join 전송:`, joinData);
           this._socket?.emit("join", joinData, (ack: JoinAckResponse) => {
             console.log("📥 [Socket.IO] join ack:", ack);
+            this.hasJoined = true; // join 완료 표시
             resolve(ack);
           });
         });
@@ -243,6 +260,7 @@ export class WebSocketSignalingService implements ISignalingService {
       this._socket = null;
     }
     this.connected = false;
+    this.hasJoined = false; // join 상태 초기화
     this.messageCallbacks = [];
     this.joinCallbacks = [];
     this.leaveCallbacks = [];

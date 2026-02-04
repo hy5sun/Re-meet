@@ -16,6 +16,17 @@ interface PeerState {
   connection?: PeerConnection;
 }
 
+// Pending signal을 위한 인터페이스
+interface PendingOffer {
+  senderId: string;
+  offer: RTCSessionDescriptionInit;
+}
+
+interface PendingIceCandidate {
+  senderId: string;
+  candidate: RTCIceCandidateInit;
+}
+
 interface WebRTCState {
   // 기본 정보
   myUserId: string;
@@ -36,6 +47,10 @@ interface WebRTCState {
 
   // 레이어 정보
   layers: LayerInfo[];
+
+  // Pending signals (myStream이 없을 때 받은 시그널 버퍼링)
+  pendingOffers: PendingOffer[];
+  pendingIceCandidates: PendingIceCandidate[];
 
   // Actions
   setMyStream: (stream: MediaStream) => void;
@@ -98,6 +113,8 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   isAudioEnabled: true,
   isVideoEnabled: true,
   layers: [],
+  pendingOffers: [],
+  pendingIceCandidates: [],
 
   setMyStream: (stream) => {
     console.log('[WebRTCStore][setMyStream] called', stream);
@@ -109,6 +126,30 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       console.log('[WebRTCStore][setMyStream] setParticipantStream & updateParticipant', myUserId);
       useRoomStore.getState().setParticipantStream(myUserId, stream);
       useRoomStore.getState().updateParticipant(myUserId, { connected: true });
+    }
+
+    // ✅ Pending offers 처리 (myStream이 없어서 대기 중이던 offer들)
+    const { pendingOffers, pendingIceCandidates } = get();
+    if (pendingOffers.length > 0) {
+      console.log(`🔄 [setMyStream] ${pendingOffers.length}개의 pending offer 처리 시작`);
+      const offersToProcess = [...pendingOffers];
+      set({ pendingOffers: [] }); // 먼저 비우기
+
+      offersToProcess.forEach(({ senderId, offer }) => {
+        console.log(`🔄 [setMyStream] pending offer 처리: ${senderId}`);
+        get().handleOffer(senderId, offer);
+      });
+    }
+
+    // ✅ Pending ice candidates 처리
+    if (pendingIceCandidates.length > 0) {
+      console.log(`🔄 [setMyStream] ${pendingIceCandidates.length}개의 pending ice-candidate 처리 시작`);
+      const candidatesToProcess = [...pendingIceCandidates];
+      set({ pendingIceCandidates: [] }); // 먼저 비우기
+
+      candidatesToProcess.forEach(({ senderId, candidate }) => {
+        get().handleIceCandidate(senderId, candidate);
+      });
     }
   },
 
@@ -355,21 +396,23 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 방 퇴장
    */
   leaveRoom: () => {
-    const { signalingService, peers } = get();
+    const { peers } = get();
 
     // 모든 Peer Connection 종료
     Object.values(peers).forEach((peer) => {
       peer.connection?.close();
     });
 
-    // 시그널링 연결 종료
-    signalingService?.disconnect();
+    // 시그널링 서비스 초기화 (Factory 싱글톤 리셋)
+    SignalingFactory.reset();
 
     set({
       peers: {},
       isConnected: false,
       signalingService: null,
       roomCode: "",
+      pendingOffers: [],
+      pendingIceCandidates: [],
     });
 
     // Room Store 초기화
@@ -515,9 +558,20 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * Offer 수신 처리
    */
   handleOffer: async (senderId: string, offer: RTCSessionDescriptionInit) => {
-    const { myStream, signalingService, peers } = get();
+    console.log(`📥 [handleOffer] from ${senderId}`);
+    const { myStream, signalingService, peers, pendingOffers } = get();
 
-    if (!myStream || !signalingService) return;
+    // myStream이 없으면 pending queue에 추가
+    if (!myStream) {
+      console.warn(`⏳ [handleOffer] myStream 없음 - pending queue에 추가: ${senderId}`);
+      set({ pendingOffers: [...pendingOffers, { senderId, offer }] });
+      return;
+    }
+
+    if (!signalingService) {
+      console.warn(`⚠️ [handleOffer] signalingService 없음 - 스킵`);
+      return;
+    }
 
     let pc = peers[senderId]?.connection;
 
@@ -564,8 +618,10 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     }
 
     // Offer 설정 및 Answer 생성
+    console.log(`✅ [handleOffer] setRemoteDescription 실행`);
     await pc.setRemoteDescription(offer);
     const answer = await pc.createAnswer();
+    console.log(`📤 [handleOffer] Answer 전송 to ${senderId}`);
     signalingService.sendAnswer(senderId, answer);
   },
 
@@ -573,10 +629,14 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * Answer 수신 처리
    */
   handleAnswer: async (senderId: string, answer: RTCSessionDescriptionInit) => {
+    console.log(`📥 [handleAnswer] from ${senderId}`);
     const peer = get().peers[senderId];
 
     if (peer?.connection) {
+      console.log(`✅ [handleAnswer] setRemoteDescription 실행`);
       await peer.connection.setRemoteDescription(answer);
+    } else {
+      console.warn(`⚠️ [handleAnswer] peer connection 없음: ${senderId}`);
     }
   },
 
@@ -587,11 +647,22 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     senderId: string,
     candidate: RTCIceCandidateInit,
   ) => {
-    const peer = get().peers[senderId];
+    const { peers, myStream, pendingIceCandidates } = get();
+    const peer = peers[senderId];
 
-    if (peer?.connection) {
-      await peer.connection.addIceCandidate(candidate);
+    // peer connection이 없으면 (offer가 pending 중이면) queue에 추가
+    if (!peer?.connection) {
+      // myStream도 없으면 pending queue에 추가
+      if (!myStream) {
+        console.log(`⏳ [handleIceCandidate] peer connection 없음 - pending queue에 추가: ${senderId}`);
+        set({ pendingIceCandidates: [...pendingIceCandidates, { senderId, candidate }] });
+      } else {
+        console.warn(`⚠️ [handleIceCandidate] peer connection 없음 (stream은 있음): ${senderId}`);
+      }
+      return;
     }
+
+    await peer.connection.addIceCandidate(candidate);
   },
 
   /**
