@@ -70,6 +70,7 @@ socket.on("disconnect", (reason) => {
 | --- | --- | --- |
 | `join` | ACK(JoinAckResponse) + `user-joined` | 방 입장 (본인=ACK, 다른 사람=이벤트) |
 | `move` | `move-updated` | 참가자 위치 이동 |
+| `resize` | `resize-updated` | 참가자 크기 변경 |
 | `ready` | `ready-updated` | 준비 상태 변경 |
 | `z-index` | `z-index-updated` | 레이어 순서 변경 |
 | `offer` | `offer` (대상에게 전달) | WebRTC offer |
@@ -150,6 +151,8 @@ interface Participant {
   connected: boolean;   // 현재 연결 상태
   x?: number;           // X 좌표
   y?: number;           // Y 좌표
+  width?: number;       // 너비 (기본값: 1.0)
+  height?: number;      // 높이 (기본값: 1.0)
 }
 
 interface LayerInfo {
@@ -193,7 +196,7 @@ socket.emit("join", {
   // ACK 콜백
   if (ack.success) {
     console.log("입장 성공!", ack.participants);
-    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y }, ...]
+    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y, width, height }, ...]
     // ack.currentStage = "waiting-room" | "select-bg" | ...
     // ack.layers = [{ userId, type, nickname, zIndex }, ...]
 
@@ -667,6 +670,72 @@ A(old)               Server                   B                A(new)
 
 ---
 
+## **resize - 참가자 크기 변경**
+
+촬영부스에서 사용자가 자신의 크기를 조절할 때 사용합니다. 서버는 크기를 Redis에 저장하고, 같은 방의 다른 참가자 전원에게 브로드캐스트합니다.
+
+### **Client -> Server**
+
+**이벤트명:** `resize`
+
+| 필드 | 타입 | 필수 | 설명 |
+| --- | --- | --- | --- |
+| `roomCode` | String | O | 방 코드 (6자리) |
+| `userId` | String | O | 크기 변경한 사용자 ID |
+| `width` | Double | O | 너비 |
+| `height` | Double | O | 높이 |
+
+```json
+{
+  "roomCode": "482910",
+  "userId": "550e8400-e29b-41d4-a716-446655440000",
+  "width": 320,
+  "height": 180
+}
+```
+
+### **Server -> Client (브로드캐스트)**
+
+**이벤트명:** `resize-updated`
+
+**수신 대상:** 같은 방의 참가자 (발신자 제외)
+
+| 필드 | 타입 | 설명 |
+| --- | --- | --- |
+| `roomCode` | String | 방 코드 |
+| `userId` | String | 크기 변경한 사용자 ID |
+| `width` | Double | 너비 |
+| `height` | Double | 높이 |
+
+```json
+{
+  "roomCode": "482910",
+  "userId": "550e8400-e29b-41d4-a716-446655440000",
+  "width": 320,
+  "height": 180
+}
+```
+
+**예시:**
+
+```jsx
+// 크기 변경 전송
+socket.emit("resize", {
+  roomCode: "482910",
+  userId: myUserId,
+  width: 320,
+  height: 180
+});
+
+// 크기 변경 수신
+socket.on("resize-updated", (data) => {
+  console.log(`${data.userId} 크기 변경: ${data.width}x${data.height}`);
+  updateUserSize(data.userId, data.width, data.height);
+});
+```
+
+---
+
 ## **ready - 준비 상태 변경**
 
 참가자가 준비 완료/해제 상태를 변경할 때 사용합니다. 서버는 상태를 저장하고, 같은 방의 모든 참가자에게 브로드캐스트합니다.
@@ -969,7 +1038,7 @@ join 이벤트는 `JoinAckResponse` 객체를 ACK로 반환합니다. 성공/실
 socket.emit("join", { roomCode, userId, nickname }, (ack) => {
   if (ack.success) {
     // ack.message = "입장 성공" 또는 "재연결 성공"
-    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y }, ...]
+    // ack.participants = [{ userId, nickname, isHost, ready, connected, x, y, width, height }, ...]
     // ack.currentStage = "waiting-room" | "select-bg" | ... (현재 진행 단계)
     // ack.layers = [{ userId, type, nickname, zIndex }, ...] (레이어 순서)
   } else {
@@ -989,7 +1058,7 @@ socket.emit("kick", { roomCode, requesterId, targetUserId }, (ack) => {
 });
 ```
 
-### **기타 이벤트 ACK (move, ready, z-index, offer, answer, ice-candidate, send-to, send-all, send-others)**
+### **기타 이벤트 ACK (move, resize, ready, z-index, offer, answer, ice-candidate, send-to, send-all, send-others)**
 
 boolean 값으로 ACK가 반환됩니다. `true`는 서버 처리 성공, `false`는 실패를 의미합니다.
 
@@ -1007,6 +1076,8 @@ boolean 값으로 ACK가 반환됩니다. `true`는 서버 처리 성공, `false
 | ready | Boolean | Redis + DB | 준비 상태 (기본값: false) |
 | x | Double | Redis | X 좌표 (기본값: 0.0) |
 | y | Double | Redis | Y 좌표 (기본값: 0.0) |
+| width | Double | Redis | 너비 (기본값: 1.0) |
+| height | Double | Redis | 높이 (기본값: 1.0) |
 
 **Redis 키 구조** (참고용):
 

@@ -42,5 +42,7 @@ public class JoinResult {
 		private final boolean connected;
 		private final Double x;
 		private final Double y;
+		private final Double width;
+		private final Double height;
 	}
 }

@@ -1,5 +1,7 @@
 package com.comment.webcut.module.room.presentation;
 
+import static com.comment.webcut.common.exception.value.ErrorCode.ROOM_NOT_FOUND;
+
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -12,10 +14,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.comment.webcut.common.auth.annotation.Login;
+import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.web.response.Response;
 import com.comment.webcut.module.room.application.RoomService;
 import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
 import com.comment.webcut.module.room.dto.response.RoomResponse;
+import com.comment.webcut.module.signaling.application.SignalingService;
+import com.comment.webcut.module.signaling.dto.response.RoomSessionResponse;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +32,7 @@ import lombok.extern.slf4j.Slf4j;
 public class RoomController implements RoomControllerDocs {
 
 	private final RoomService roomService;
+	private final SignalingService signalingService;
 
 	@Override
 	@PostMapping
@@ -53,5 +59,19 @@ public class RoomController implements RoomControllerDocs {
 		RoomResponse roomResponse = roomService.getRoomByCode(roomCode);
 		log.info("GET /api/v1/rooms/{} - Response: roomId={}", roomCode, roomResponse.id());
 		return Response.ok("방 정보를 조회했습니다.", roomResponse);
+	}
+
+	@GetMapping("/{roomCode}/session")
+	public Response<RoomSessionResponse> getRoomSession(@PathVariable
+	String roomCode) {
+		log.info("GET /api/v1/rooms/{}/session - Request received", roomCode);
+		RoomSessionResponse sessionResponse = signalingService.getRoomSessionInfo(roomCode);
+		if (sessionResponse == null) {
+			log.warn("GET /api/v1/rooms/{}/session - Room not found", roomCode);
+			throw new BusinessException(ROOM_NOT_FOUND);
+		}
+		log.info("GET /api/v1/rooms/{}/session - Response: participants={}", roomCode,
+			sessionResponse.getParticipants() != null ? sessionResponse.getParticipants().size() : 0);
+		return Response.ok("방 세션 정보를 조회했습니다.", sessionResponse);
 	}
 }

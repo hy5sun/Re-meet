@@ -100,7 +100,9 @@ public class RoomSessionManager {
 			client,
 			userData.getReady(),
 			userData.getX(),
-			userData.getY());
+			userData.getY(),
+			userData.getWidth(),
+			userData.getHeight());
 	}
 
 	public void removeSessionToRoomMapping(String sessionId) {
@@ -144,7 +146,9 @@ public class RoomSessionManager {
 				client,
 				userData.getReady(),
 				userData.getX(),
-				userData.getY());
+				userData.getY(),
+				userData.getWidth(),
+				userData.getHeight());
 		}
 		return null;
 	}
@@ -164,6 +168,10 @@ public class RoomSessionManager {
 
 	public void updateCoordinates(String roomCode, String userId, Double x, Double y) {
 		redisRepository.updateUserCoordinates(roomCode, userId, x, y);
+	}
+
+	public void updateSize(String roomCode, String userId, Double width, Double height) {
+		redisRepository.updateUserSize(roomCode, userId, width, height);
 	}
 
 	public int getRoomParticipantCount(String roomCode) {

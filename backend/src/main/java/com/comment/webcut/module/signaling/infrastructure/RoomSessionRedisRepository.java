@@ -128,6 +128,15 @@ public class RoomSessionRedisRepository {
 		}
 	}
 
+	public void updateUserSize(String roomCode, String userId, Double width, Double height) {
+		UserSessionData data = getUserSession(roomCode, userId);
+		if (data != null) {
+			data.setWidth(width);
+			data.setHeight(height);
+			saveUserSession(roomCode, userId, data);
+		}
+	}
+
 	// ==================== Layers (z-index) ====================
 
 	public void saveLayerOrder(String roomCode, List<LayerInfo> layers) {
