@@ -34,7 +34,7 @@ export default function PrePhotoWaitingRoom() {
   } = useRoomStore();
 
   // Session
-  const { roomCode, nextStage } = useSessionStore();
+  const { roomCode } = useSessionStore();
   const currentStage = useSessionStore((s) => s.currentStage);
 
   // WebRTC

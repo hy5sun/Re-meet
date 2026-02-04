@@ -1,6 +1,9 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useEffect } from "react";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useRoomStore } from "@/stores/useRoomStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useNavigate } from "react-router-dom";
-import { CompositionCanvas } from "@/components/photobooth/CompositionCanvas";
+import CompositionCanvas from "@/components/photobooth/CompositionCanvas";
 import { LayerManager } from "@/components/photobooth/LayerManager";
 import { PhotoPreview } from "@/components/photobooth/PhotoPreview";
 import { PosePreview } from "@/components/photobooth/PosePreview";
@@ -8,6 +11,87 @@ import { usePhotoCapture } from "@/hooks/usePhotoCapture";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 
 export const PhotoBoothPage: React.FC = () => {
+  // Auth
+  const { user, isAuthenticated } = useAuthStore();
+  // Room
+  const {
+    myUserId: storeMyUserId,
+    setMyUserId,
+    setMyNickname,
+  } = useRoomStore();
+
+  // Layer
+  const { peers } = useWebRTCStore();
+  // compositionConfig, setLayers 등 한 번에 구조분해
+  const { setLayers, compositionConfig, capturedMedia, countdown, videoUrls, isCapturing, removeCapturedMedia } = usePhotoBoothStore();
+
+  // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
+  const {
+    myUserId: webrtcMyUserId,
+    isConnected,
+    joinRoom,
+  } = useWebRTCStore();
+  const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+
+  // ✅ peers/layers 동기화: peers의 position, width, height 등 실시간 반영
+  useEffect(() => {
+    if (!myUserId) return;
+
+    const aiLayer = {
+      id: 'ai-companion',
+      name: 'AI 동반자',
+      type: 'background' as const,
+      zIndex: 0,
+    };
+
+    // 내 레이어 (peers에서 내 정보 제외)
+    const myLayer = {
+      id: myUserId,
+      name: user?.nickname || '나',
+      type: 'user' as const,
+      zIndex: 1,
+      x: peers[myUserId]?.position?.x ?? 0,
+      y: peers[myUserId]?.position?.y ?? 0,
+      width: peers[myUserId]?.width ?? compositionConfig.userWidth,
+      height: peers[myUserId]?.height ?? compositionConfig.userHeight,
+    };
+
+    // peers에서 본인 제외, 각 peer의 position/width/height 실시간 반영
+    const peerLayers = Object.values(peers)
+      .filter((peer) => peer.id !== myUserId)
+      .map((peer, index) => ({
+        id: peer.id,
+        name: peer.nickname,
+        type: 'user' as const,
+        zIndex: 2 + index,
+        x: peer.position?.x ?? 0,
+        y: peer.position?.y ?? 0,
+        width: typeof peer.width === 'number' ? peer.width : compositionConfig.userWidth,
+        height: typeof peer.height === 'number' ? peer.height : compositionConfig.userHeight,
+      }));
+
+    setLayers([aiLayer, myLayer, ...peerLayers]);
+  }, [peers, myUserId, user, compositionConfig, setLayers]);
+
+
+  // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
+  useEffect(() => {
+    if (!myUserId || !user || !user.nickname) return;
+    if (!isConnected) {
+      // roomCode is not available, so skip joinRoom
+      // joinRoom(roomCode, myUserId, user.nickname).catch(() => {
+      //   alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+      // });
+    }
+  }, [myUserId, user, isConnected, joinRoom]);
+
+  // 초기화: 내 정보 store에 반영
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    if (!myUserId) return;
+    setMyUserId(myUserId);
+    setMyNickname(user.nickname);
+  }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
   const canvasRef = useRef<HTMLCanvasElement>(null!);
   const [isCanvasReady, setIsCanvasReady] = useState(false);
   const [isBgRemovalReady, setIsBgRemovalReady] = useState(false);
@@ -15,8 +99,6 @@ export const PhotoBoothPage: React.FC = () => {
     ((layerId: string) => void) | null
   >(null);
 
-  const { capturedMedia, countdown, videoUrls, removeCapturedMedia } =
-    usePhotoBoothStore();
   const photoCapture = usePhotoCapture(canvasRef);
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -89,6 +171,10 @@ export const PhotoBoothPage: React.FC = () => {
             <div className="bg-white p-4 rounded-2xl shadow-[0_-4px_12px_rgba(0,0,0,0.15)] w-full">
               <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
                 <CompositionCanvas
+                  videoUrls={videoUrls}
+                  compositionConfig={compositionConfig}
+                  countdown={countdown}
+                  isCapturing={isCapturing}
                   onCanvasReady={handleCanvasReady}
                   onBgRemovalReady={handleBgRemovalReady}
                   onResetLayerReady={handleResetLayerReady}

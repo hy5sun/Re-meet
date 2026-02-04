@@ -41,8 +41,8 @@ const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
  * 기본 레이어 설정
  */
 const DEFAULT_LAYERS: Layer[] = [
-  { id: 'bg', name: 'AI 영상', zIndex: 1 },
-  { id: 'user', name: '내 스트림', zIndex: 2 },
+  { id: 'bg', name: 'AI 영상', type: 'background', zIndex: 1 },
+  { id: 'user', name: '내 스트림', type: 'user', zIndex: 2 },
 ];
 
 export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({

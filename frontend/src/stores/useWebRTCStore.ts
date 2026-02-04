@@ -14,6 +14,9 @@ interface PeerState {
   position: { x: number; y: number };
   ready: boolean;
   connection?: PeerConnection;
+  // 크기 동기화용
+  width?: number;
+  height?: number;
 }
 
 // Pending signal을 위한 인터페이스
@@ -99,6 +102,9 @@ interface WebRTCState {
   sendToAll: (eventType: string, payload: unknown) => void;
   sendToOthers: (eventType: string, payload: unknown) => void;
   sendToUser: (targetId: string, eventType: string, payload: unknown) => void;
+  // 크기 동기화
+  sendResize: (width: number, height: number) => void;
+  updatePeerSize: (id: string, width: number, height: number) => void;
 }
 
 export const useWebRTCStore = create<WebRTCState>((set, get) => ({
@@ -226,6 +232,15 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         // 내가 강퇴당함: 홈으로 이동
         alert("방장에 의해 강퇴되었습니다. 홈으로 이동합니다.");
         window.location.href = "/";
+
+        // resize-updated: 크기 변경 수신
+        if (service.socket) {
+          service.socket.on("resize-updated", (data: { roomCode: string; userId: string; width: number; height: number }) => {
+            if (data.userId !== get().myUserId) {
+              get().updatePeerSize(data.userId, data.width, data.height);
+            }
+          });
+        }
       } else {
         // 다른 유저 강퇴: Peer/참가자 제거
         get().removePeer(data.userId);
@@ -466,6 +481,30 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     console.log('[WebRTCStore][updatePeerStream] setParticipantStream & updateParticipant', id);
     useRoomStore.getState().setParticipantStream(id, stream);
     useRoomStore.getState().updateParticipant(id, { connected: true });
+  },
+  // 크기 동기화: 내 크기 변경 시 서버로 전송
+  sendResize: (width, height) => {
+    const { signalingService, roomCode, myUserId } = get();
+    if (signalingService && roomCode && myUserId) {
+      const data = { roomCode, userId: myUserId, width, height };
+      if (signalingService.socket) {
+        signalingService.socket.emit("resize", data);
+      }
+    }
+  },
+
+  // 크기 동기화: peer의 크기 변경 수신 시 상태 업데이트
+  updatePeerSize: (id, width, height) => {
+    set((state) => ({
+      peers: {
+        ...state.peers,
+        [id]: {
+          ...state.peers[id],
+          width,
+          height,
+        },
+      },
+    }));
   },
 
   /**

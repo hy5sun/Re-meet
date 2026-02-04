@@ -6,13 +6,15 @@ import {
   type DropResult,
 } from '@hello-pangea/dnd';
 import { usePhotoBoothStore } from '@/stores/photoBoothStore';
+import { useWebRTCStore } from '@/stores/useWebRTCStore';
 
 interface LayerManagerProps {
   onResetLayer?: (layerId: string) => void;
 }
 
 export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
-  const { layers, setLayers } = usePhotoBoothStore();
+  const { layers } = usePhotoBoothStore();
+  const updateLayers = useWebRTCStore((state) => state.updateLayers);
 
   const onDragEnd = (result: DropResult) => {
     if (!result.destination) {
@@ -25,7 +27,19 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
     const [reorderedItem] = newLayers.splice(result.source.index, 1);
     newLayers.splice(result.destination.index, 0, reorderedItem);
 
-    setLayers(newLayers);
+    // Convert Layer[] to LayerInfo[] for signaling
+    const layerInfos = newLayers.map((layer) => {
+      let type: 'user' | 'bg' | 'ai' = 'user';
+      if (layer.id === 'bg') type = 'bg';
+      else if (layer.id === 'ai-background') type = 'ai';
+      return {
+        userId: layer.id,
+        type,
+        nickname: layer.name,
+        zIndex: layer.zIndex,
+      };
+    });
+    updateLayers(layerInfos);
   };
 
   return (
