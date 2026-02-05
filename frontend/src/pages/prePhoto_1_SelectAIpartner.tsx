@@ -1,4 +1,4 @@
-﻿﻿﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, Home, Plus } from "lucide-react";
 
@@ -6,14 +6,13 @@ import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import ImageDisplay from "@/components/common/ImageDisplay";
-import AvatarVersionModal from "@/components/modals/AvatarVersionModal";
 import { getAvatars } from "@/api/avatarService";
 import { createRoom } from "@/api/roomService";
 import { usePrePhotoStore } from "@/stores/prePhotoStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useAuthStore } from "@/stores/useAuthStore";
-import type { AvatarVideoItem, AvatarSummary } from "@/types/avatar";
 import { useAvatarStore } from "@/stores/avatarStore";
+import type { AvatarSummary } from "@/types/avatar";
 
 const PRE_PHOTO_STEPS = ["동반자 선택", "대기실", "배경 선택", "촬영 준비"];
 
@@ -22,10 +21,9 @@ export default function PrePhotoSelectAIpartner() {
   const { setReturnPath } = useAvatarStore();
 
   // 전역 저장소 (대기실/촬영에서 아바타 정보를 쓰기 위함)
-  const { selectAI, selectAIVideo } = usePrePhotoStore();
+  const { selectAI } = usePrePhotoStore();
   const setRoomCode = useSessionStore((s) => s.setRoomCode);
   const setSelectedAvatar = useSessionStore((s) => s.setSelectedAvatar);
-  const setSelectedAvatarVideo = useSessionStore((s) => s.setSelectedAvatarVideo);
   const user = useAuthStore((s) => s.user);
 
   // 화면 상태
@@ -35,10 +33,7 @@ export default function PrePhotoSelectAIpartner() {
   const [selectedPartner, setSelectedPartner] = useState<AvatarSummary | null>(
     null
   );
-  const [selectedVideo, setSelectedVideo] = useState<AvatarVideoItem | null>(
-    null
-  );
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
   // 아바타 목록 조회
   useEffect(() => {
@@ -67,45 +62,20 @@ export default function PrePhotoSelectAIpartner() {
     };
   }, []);
 
-  // 아바타 카드 클릭 시 모달 열기 (영상 선택)
+  // 아바타 카드 클릭 시 선택/해제
   const handlePartnerClick = (partner: AvatarSummary) => {
-    // 다른 아바타를 고르면 이전 선택 영상은 초기화
-    setSelectedPartner(partner);
-    setSelectedVideo(null);
-    setIsModalOpen(true);
-  };
-
-  // 버전 영상 선택 완료
-  const handleVideoSelect = (video: AvatarVideoItem) => {
-    if (!selectedPartner) return;
-
-    // 로컬 상태 업데이트
-    setSelectedVideo(video);
-    setIsModalOpen(false);
-
-    // 전역 상태 업데이트 (대기실/촬영에서 재사용)
-    selectAI({
-      id: selectedPartner.avatarId,
-      name: selectedPartner.name,
-      description: selectedPartner.description,
-      imageUrl: selectedPartner.imageUrl,
-    });
-    selectAIVideo({
-      videoId: video.videoId,
-      status: video.status,
-      idlePoseUrl: video.idlePoseUrl,
-      actionPoseUrl: video.actionPoseUrl,
-    });
-
-    // 세션 저장 (새로고침 시 복구)
-    setSelectedAvatar(selectedPartner.avatarId);
-    setSelectedAvatarVideo(video.videoId);
+    if (selectedPartner?.avatarId === partner.avatarId) {
+      // 이미 선택된 아바타를 다시 클릭하면 해제
+      setSelectedPartner(null);
+    } else {
+      setSelectedPartner(partner);
+    }
   };
 
   // 다음 단계 이동
   const handleNext = async () => {
-    if (!selectedPartner || !selectedVideo) {
-      alert("아바타와 버전을 먼저 선택해주세요.");
+    if (!selectedPartner) {
+      alert("아바타를 먼저 선택해주세요.");
       return;
     }
     if (!user) {
@@ -114,16 +84,32 @@ export default function PrePhotoSelectAIpartner() {
     }
 
     try {
-      // 방 생성 시 선택한 아바타 영상 ID 전달
+      setIsCreating(true);
+      setErrorMsg(null);
+
+      // 전역 상태에 아바타 정보 저장
+      selectAI({
+        id: selectedPartner.avatarId,
+        name: selectedPartner.name,
+        description: selectedPartner.description,
+        imageUrl: selectedPartner.imageUrl,
+      });
+      setSelectedAvatar(selectedPartner.avatarId);
+
+      // 방 생성 시 avatarId 전달 → 백엔드에서 새 영상 생성 시작
       const roomCode = await createRoom({
-        avatarVideoId: selectedVideo.videoId,
+        avatarId: selectedPartner.avatarId,
         backgroundPreviewId: null,
         totalCuts: 4,
       });
       setRoomCode(roomCode);
       navigate("/pre-photo/waiting-room");
-    } catch (error) {
-      alert("방 생성에 실패했습니다.");
+    } catch (error: any) {
+      console.error("[SelectAIpartner] 방 생성 실패:", error);
+      const message = error?.response?.data?.message || error?.message || "방 생성에 실패했습니다.";
+      setErrorMsg(message);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -165,6 +151,12 @@ export default function PrePhotoSelectAIpartner() {
               }`}
               onClick={() => handlePartnerClick(partner)}
             >
+              {/* 선택됨 표시 */}
+              {selectedPartner?.avatarId === partner.avatarId && (
+                <div className="absolute top-3 right-3 z-10 bg-[#3b82f6] text-white text-xs font-bold px-2 py-1 rounded-full">
+                  선택됨
+                </div>
+              )}
               <div className="h-72 w-full">
                 <ImageDisplay
                   src={partner.imageUrl}
@@ -207,27 +199,17 @@ export default function PrePhotoSelectAIpartner() {
           <Button
             variant="primary"
             className={`px-16 py-4 rounded-full text-lg font-bold transition-all ${
-              selectedPartner && selectedVideo
+              selectedPartner && !isCreating
                 ? "bg-[#3b82f6] hover:bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.4)]"
                 : "bg-zinc-700 opacity-50"
             }`}
-            disabled={!selectedPartner || !selectedVideo}
+            disabled={!selectedPartner || isCreating}
             onClick={handleNext}
           >
-            다음으로 넘어가기
+            {isCreating ? "방 생성 중..." : "다음으로 넘어가기"}
           </Button>
         </div>
       </main>
-
-      {/* 아바타 버전 선택 모달 */}
-      <AvatarVersionModal
-        isOpen={isModalOpen}
-        avatarId={selectedPartner?.avatarId ?? null}
-        avatarName={selectedPartner?.name}
-        avatarImageUrl={selectedPartner?.imageUrl}
-        onClose={() => setIsModalOpen(false)}
-        onSelect={handleVideoSelect}
-      />
     </div>
   );
 }

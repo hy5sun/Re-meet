@@ -1,4 +1,4 @@
-﻿﻿import { useEffect, useMemo, useState } from "react";
+﻿﻿﻿﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Send, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -19,13 +19,14 @@ export default function PrePhotoWaitingPage() {
   // Room
   const {
     roomInfo,
+    setRoomInfo,
     myUserId: storeMyUserId,
     setMyUserId,
     setMyNickname,
   } = useRoomStore();
 
   // Session
-  const { roomCode, currentStage, selectedAvatarVideoId } = useSessionStore();
+  const { roomCode, currentStage } = useSessionStore();
 
   // WebRTC
   const {
@@ -47,7 +48,7 @@ export default function PrePhotoWaitingPage() {
   // Room Info (주기적 갱신 X, WebSocket 의존)
   useRoomInfo(roomCode, 0);
 
-  // 방 정보가 없으면 조회 (avatarVideoId 확인용)
+  // 방 정보가 없으면 조회 (videoId 확인용)
   useEffect(() => {
     if (!roomCode || roomInfo) return;
 
@@ -64,12 +65,15 @@ export default function PrePhotoWaitingPage() {
   }, [roomCode, roomInfo, setRoomInfo]);
 
   // AI 영상 상태 조회 (5초 간격)
+  // 명세/구현 필드명 모두 대응 (avatarVideoId | videoId)
   useEffect(() => {
-    const avatarVideoId =
-      roomInfo?.avatarVideoId ?? selectedAvatarVideoId ?? null;
+    const videoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId ?? null;
 
-    if (!avatarVideoId) {
-      setErrorMsg("아바타 영상이 선택되지 않았습니다.");
+    console.log("[WaitingPage] roomInfo:", roomInfo);
+    console.log("[WaitingPage] videoId:", videoId);
+
+    if (!videoId) {
+      console.log("[WaitingPage] videoId 없음 - 폴링 스킵");
       return;
     }
 
@@ -77,9 +81,15 @@ export default function PrePhotoWaitingPage() {
 
     const fetchStatus = async () => {
       try {
-        const data = await getAvatarVideoStatus(avatarVideoId);
-        if (!cancelled) setVideoStatus(data);
+        console.log("[WaitingPage] 영상 상태 조회 중:", videoId);
+        const data = await getAvatarVideoStatus(videoId);
+        console.log("[WaitingPage] 영상 상태 응답:", data);
+        if (!cancelled) {
+          setVideoStatus(data);
+          setErrorMsg(null);
+        }
       } catch (error) {
+        console.error("[WaitingPage] 영상 상태 조회 실패:", error);
         if (!cancelled) {
           setVideoStatus({
             status: "PROCESSING",
@@ -97,7 +107,7 @@ export default function PrePhotoWaitingPage() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [roomInfo?.avatarVideoId, selectedAvatarVideoId]);
+  }, [roomInfo?.avatarVideoId, roomInfo?.videoId]);
 
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
   useEffect(() => {
@@ -135,16 +145,22 @@ export default function PrePhotoWaitingPage() {
 
   // 스테이지 변경 감지: booth로 이동
   useEffect(() => {
-    if (currentStage !== "booth") return;
+    console.log("[WaitingPage] currentStage:", currentStage);
+    console.log("[WaitingPage] videoStatus:", videoStatus);
+
+   if (currentStage !== "booth" && currentStage !== "waiting-booth") return;
 
     if (videoStatus?.status === "COMPLETED") {
+      console.log("[WaitingPage] COMPLETED - /booth로 이동");
       navigate("/booth");
       return;
     }
 
     if (videoStatus?.status === "FAILED") {
+      console.log("[WaitingPage] FAILED");
       setErrorMsg("AI 영상 생성에 실패했습니다.");
     } else {
+      console.log("[WaitingPage] 아직 PROCESSING 또는 null");
       setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
     }
   }, [currentStage, videoStatus, navigate]);

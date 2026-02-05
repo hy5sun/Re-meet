@@ -79,9 +79,10 @@ import { apiClient } from "./instance";
 
 /**
  * 방 생성
+ * - avatarId를 전달하면 백엔드에서 새 영상 생성 시작
  */
 export const createRoom = async (data: {
-  avatarVideoId: string | null;
+  avatarId: string;
   backgroundPreviewId?: string | null;
   totalCuts: number;
 }) => {

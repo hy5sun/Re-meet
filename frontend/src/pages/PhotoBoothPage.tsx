@@ -27,7 +27,7 @@ export const PhotoBoothPage: React.FC = () => {
   } = useRoomStore();
 
   // Session
-  const { roomCode, nextStage, selectedAvatarVideoId } = useSessionStore();
+  const { roomCode, nextStage } = useSessionStore();
 
   // Layer
   const { peers, sendToAll } = useWebRTCStore();
@@ -146,9 +146,9 @@ export const PhotoBoothPage: React.FC = () => {
   };
 
   // AI 영상 URL 가져오기 (idle/action)
-  // 사용자가 선택한 버전 영상(selectedAvatarVideoId)을 우선 사용
+  // 명세/구현 필드명 모두 대응 (avatarVideoId | videoId)
   useEffect(() => {
-    const avatarVideoId = selectedAvatarVideoId ?? roomInfo?.avatarVideoId;
+    const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId;
     if (!avatarVideoId) return;
 
     let cancelled = false;
@@ -179,7 +179,7 @@ export const PhotoBoothPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedAvatarVideoId, roomInfo?.avatarVideoId, setVideoUrls]);
+  }, [roomInfo?.avatarVideoId, roomInfo?.videoId, setVideoUrls]);
 
   // ✅ 공통 촬영 함수 (에러/로딩 안내 포함 + 카운트다운 동기화)
   // 방장만 촬영 가능
