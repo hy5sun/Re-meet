@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useUIStore } from "@/stores/uiStore";
 
 /**
  * 랜딩/앨범 등에서 공통으로 재사용하는 헤더.
@@ -11,6 +13,9 @@ import JoinRoomModal from "@/components/modals/JoinRoomModal";
  */
 export default function LandingHeader() {
   const navigate = useNavigate();
+
+  const { user, logout, isAuthenticated } = useAuthStore();
+  const { openLoginModal } = useUIStore();
 
   // 좌측 사이드 메뉴(드로어) 열림 상태.
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -29,6 +34,16 @@ export default function LandingHeader() {
   // 라우트 이동 공통 유틸 (이동 전에 메뉴를 닫는다).
   const move = (path: string) => {
     closeMenu();
+
+    // 공개 페이지(예: 홈, 앨범 등)가 아니라면 로그인 체크
+    const protectedRoutes = ["/pre-photo", "/upload", "/mypage", "/album"];
+    const isProtected = protectedRoutes.some(route => path.startsWith(route));
+
+    if (isProtected && !isAuthenticated) {
+      openLoginModal();
+      return;
+    }
+
     navigate(path);
   };
 
@@ -36,6 +51,13 @@ export default function LandingHeader() {
   const openJoinModal = () => {
     closeMenu();
     setIsJoinModalOpen(true);
+  };
+
+  const handleLogout = () => {
+    logout();
+    setIsMenuOpen(false);
+    alert("성공적으로 로그아웃되었습니다.");
+    navigate('/'); // 로그아웃 후 메인으로 이동
   };
 
   return (
@@ -68,35 +90,70 @@ export default function LandingHeader() {
 
       {/* 좌측 사이드 메뉴 (햄버거로 열고 닫는 드로어) */}
       <aside
-        className={`fixed left-0 top-0 z-[85] h-full w-[min(22rem,82vw)] border-r border-white/70 bg-white/70 px-5 pt-24 shadow-2xl backdrop-blur-2xl transition-transform duration-300 md:px-6 md:pt-28 ${
+        className={`fixed left-0 top-0 z-[85] h-full w-[min(22rem,82vw)] border-r border-white/70 bg-white/70 px-5 pt-24 shadow-2xl backdrop-blur-2xl transition-transform duration-300 md:px-6 md:pt-24 ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="space-y-2">
-          {/* 사진 촬영 시작 페이지 */}
-          <button type="button" onClick={() => move("/pre-photo/select-ai")} className={menuItemClass}>
-            사진 찍기
-          </button>
+        <div className="flex flex-col h-full">
+          {isAuthenticated ? (
+            <>
+              <div className="pb-6 mb-4 border-b border-slate-200/50 px-4">
+                <span className="text-l font-bold text-slate-800 block">
+                  안녕하세요, {' '}                  
+                  <span className="text-xl font-extrabold text-sky-600">
+                    {user?.nickname}님
+                  </span>
+                </span>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
+                <div className="space-y-2">
+                  <button type="button" onClick={() => move("/pre-photo/select-ai")} className={menuItemClass}>
+                    사진 찍기
+                  </button>
+                  <button type="button" onClick={openJoinModal} className={menuItemClass}>
+                    방 입장하기
+                  </button>
+                  <button type="button" onClick={() => move("/album")} className={menuItemClass}>
+                    앨범
+                  </button>
+                  <button type="button" onClick={() => move("/upload/image")} className={menuItemClass}>
+                    동반자 생성
+                  </button>
+                  <button type="button" onClick={() => move("/mypage")} className={menuItemClass}>
+                    마이페이지
+                  </button>
+                </div>
+              </div>
 
-          {/* 방 입장 버튼 */}
-          <button type="button" onClick={openJoinModal} className={menuItemClass}>
-            방 입장하기
-          </button>
-
-          {/* 앨범 페이지 */}
-          <button type="button" onClick={() => move("/album")} className={menuItemClass}>
-            앨범
-          </button>
-
-          {/* 동반자 생성(사진 업로드) 페이지 */}
-          <button type="button" onClick={() => move("/upload/image")} className={menuItemClass}>
-            동반자 생성
-          </button>
-          
-          {/* 마이페이지 */}
-          <button type="button" onClick={() => move("/mypage")} className={menuItemClass}>
-            마이페이지
-          </button>
+              <div className="mt-auto pb-10 pt-4 ">
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-3 w-full rounded-2xl px-4 py-3 text-left text-lg font-semibold text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                >
+                  로그아웃
+                </button>
+              </div>
+            </>
+          ) : (
+            /* 비로그인 상태 */
+            <div className="space-y-2">
+              <button 
+                type="button" 
+                onClick={() => { closeMenu(); openLoginModal(); }} 
+                className={menuItemClass}
+              >
+                로그인
+              </button>
+              <button 
+                type="button" 
+                onClick={() => move("/signup")} 
+                className={menuItemClass}
+              >
+                회원가입
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 

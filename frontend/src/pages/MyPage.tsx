@@ -45,12 +45,10 @@ const MyPage = () => {
       return;
     }
     try {
-      // 200 OK면 사용 가능
       await checkNicknameDuplicate(editNickname);
       alert('사용 가능한 닉네임입니다.');
       setIsDuplicateChecked(true);
     } catch (error: any) {
-      // 409 Conflict 등 에러 처리
       const msg = error.response?.data?.message || '이미 사용 중인 닉네임입니다.';
       alert(msg);
       setIsDuplicateChecked(false);
@@ -64,12 +62,11 @@ const MyPage = () => {
       setIsEditModalOpen(false);
       alert('정보 수정이 완료되었습니다.');
     } catch (error) {
-      // 에러 메시지는 store에서 처리 혹은 여기서 추가 처리
       console.error(error);
     }
   };
 
-  // 회원 탈퇴 핸들러
+  // 회원 탈퇴
   const handleWithdrawal = async () => {
     const isConfirmed = window.confirm(
       '정말로 회원 탈퇴를 하시겠습니까?\n탈퇴 시 모든 데이터는 삭제되며 복구가 불가능합니다.'
@@ -87,7 +84,7 @@ const MyPage = () => {
   };
   
   //------------------- AI 동반자 목록 ------------------
-  // AI 동반자 목록 (Mock)
+  // AI 동반자 목록
   const [companions, setCompanions] = useState<AvatarSummary[]>([]);
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
 
@@ -95,7 +92,6 @@ const MyPage = () => {
     const fetchAvatars = async () => {
       try {
         setIsLoadingAvatars(true);
-        // 페이지네이션 필요 시 page, size 파라미터 조정 (현재는 1페이지 100개로 전체 조회처럼 처리)
         const data = await getMyAvatars(1, 100); 
         setCompanions(data.avatars);
       } catch (error) {
