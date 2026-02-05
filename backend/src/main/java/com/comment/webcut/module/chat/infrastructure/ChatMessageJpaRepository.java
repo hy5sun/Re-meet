@@ -9,6 +9,6 @@ import com.comment.webcut.module.chat.domain.ChatMessage;
 
 public interface ChatMessageJpaRepository extends JpaRepository<ChatMessage, UUID> {
 
-	// 특정 세션의 대화 내역 조회
-	List<ChatMessage> findByChatSessionIdOrderByCreatedAtAsc(UUID chatSessionId);
+	// 특정 세션에 속한 메시지 전체 조회
+	List<ChatMessage> findAllByChatSessionIdOrderByCreatedAtAsc(UUID chatSessionId);
 }

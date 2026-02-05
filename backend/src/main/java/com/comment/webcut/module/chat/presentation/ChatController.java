@@ -29,7 +29,7 @@ public class ChatController implements ChatControllerDocs {
 	public ResponseEntity<Response<ChatSessionResponse>> enterSession(
 		@Login
 		UUID memberId,
-		@RequestBody
+		@Valid @RequestBody
 		CreateChatSessionRequest request) {
 
 		ChatSessionResponse response = chatService.createOrGetSession(memberId, request);

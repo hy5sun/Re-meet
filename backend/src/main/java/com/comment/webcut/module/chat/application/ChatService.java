@@ -16,7 +16,7 @@ import com.comment.webcut.module.avatar.domain.Avatar;
 import com.comment.webcut.module.avatar.domain.SurveyAnswer;
 import com.comment.webcut.module.avatar.domain.SurveyOption;
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
-import com.comment.webcut.module.avatar.domain.value.Category;
+import com.comment.webcut.module.avatar.domain.value.QuestionCategory;
 import com.comment.webcut.module.avatar.infrastructure.AvatarRepository;
 import com.comment.webcut.module.chat.domain.ChatMessage;
 import com.comment.webcut.module.chat.domain.ChatSession;
@@ -56,14 +56,13 @@ public class ChatService {
 	private final ChatPromptBuilder chatPromptBuilder;
 	private final GptService gptService;
 
-
 	// 채팅 세션 생성 또는 조회
 	@Transactional
 	public ChatSessionResponse createOrGetSession(UUID memberId, CreateChatSessionRequest request) {
 		Member member = memberRepository.findById(memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
 
-		Avatar avatar = avatarRepository.findById(request.getAvatarId())
+		Avatar avatar = avatarRepository.findById(request.avatarId())
 			.orElseThrow(() -> new BusinessException(ErrorCode.AVATAR_NOT_FOUND));
 
 		// 기존 세션 조회
@@ -78,7 +77,6 @@ public class ChatService {
 				return ChatSessionResponse.from(newSession);
 			});
 	}
-
 
 	// 메시지 전송 및 AI 응답 처리
 	@Transactional
@@ -163,14 +161,12 @@ public class ChatService {
 		List<SurveyAnswer> answers = surveyAnswerRepository.findAllByAvatarId(avatar.getId());
 		List<SurveyQuestion> questions = surveyQuestionRepository.findAllByCategoryIn(
 			List.of(
-				Category.CHAT,
-				Category.SPEECH,
-				Category.LANGUAGE_STYLE,
-				Category.DIALOGUE_STYLE,
-				Category.PERSONALITY,
-				Category.VERBAL_HABITS,
-				Category.USER_NICKNAME,
-				Category.SHARED_MEMORY));
+				QuestionCategory.LANGUAGE_STYLE,
+				QuestionCategory.DIALOGUE_STYLE,
+				QuestionCategory.PERSONALITY,
+				QuestionCategory.VERBAL_HABITS,
+				QuestionCategory.USER_NICKNAME,
+				QuestionCategory.SHARED_MEMORY));
 
 		Map<UUID, SurveyQuestion> questionMap = questions.stream()
 			.collect(Collectors.toMap(SurveyQuestion::getId, Function.identity()));
