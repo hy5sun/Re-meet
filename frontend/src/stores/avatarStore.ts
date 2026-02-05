@@ -50,7 +50,7 @@ export const useAvatarStore = create<AvatarState>((set) => ({
     characterDescription: "",
     memberRole: "",
     avatarRole: "",
-    isDead: null,
+    dead: null,
   },
 
   // Actions
@@ -88,7 +88,7 @@ export const useAvatarStore = create<AvatarState>((set) => ({
       characterDescription: "",
       memberRole: "",
       avatarRole: "",
-      isDead: false,
+      dead: null,
     },
   }),
 }));

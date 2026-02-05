@@ -1,23 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Settings, LogOut, Plus, X } from 'lucide-react';
 
 import Button from '@/components/common/Button';
 import ImageDisplay from '@/components/common/ImageDisplay';
 import Input from '@/components/common/Input';
-import { type CompanionSummary } from '@/types/user';
+import { type AvatarSummary } from '@/types/avatar'; 
+import { getMyAvatars } from '@/api/avatarService';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { checkNicknameDuplicate } from '@/api/meService';
 import LandingHeader from "@/components/common/LandingHeader";
-
-// 마이페이지 Mock 데이터 - 아바타 목록조회
-const MOCK_COMPANIONS: CompanionSummary[] = [
-  { id: 1, name: '푸들이', description: '기분 안 좋을 때 말 안 해도\n알아주는 나의 강아지', imageUrl: '/mock/poodle.jpg' },
-  { id: 2, name: '인절미', description: '말없어도 같이 있으면\n마음이 좀 편해지는 친', imageUrl: '/mock/gold_retriever.jpg' },
-  { id: 3, name: '초코', description: '가족', imageUrl: '/mock/cat.jpg' },
-  { id: 4, name: '하늘이', description: '동생', imageUrl: '/mock/bird.jpg' },
-  { id: 5, name: '뭉치', description: '친구', imageUrl: '/mock/dog2.jpg' },
-];
 
 const MyPage = () => {
   const navigate = useNavigate();
@@ -96,9 +88,26 @@ const MyPage = () => {
   
   //------------------- AI 동반자 목록 ------------------
   // AI 동반자 목록 (Mock)
-  const [companions] = useState<CompanionSummary[]>(MOCK_COMPANIONS);
-  
-  const handleCardClick = (id: number) => {
+  const [companions, setCompanions] = useState<AvatarSummary[]>([]);
+  const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
+
+  useEffect(() => {
+    const fetchAvatars = async () => {
+      try {
+        setIsLoadingAvatars(true);
+        // 페이지네이션 필요 시 page, size 파라미터 조정 (현재는 1페이지 100개로 전체 조회처럼 처리)
+        const data = await getMyAvatars(1, 100); 
+        setCompanions(data.avatars);
+      } catch (error) {
+        console.error("아바타 목록 로드 실패:", error);
+      } finally {
+        setIsLoadingAvatars(false);
+      }
+    };
+    fetchAvatars();
+  }, []);
+
+  const handleCardClick = (id: string) => {
     navigate(`/mypage/companion/${id}`);
   };
 
@@ -156,52 +165,53 @@ const MyPage = () => {
             </h2>
 
           {/* Grid Layout for Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
-            
-            {/* 동반자 리스트 매핑 */}
-            {companions.map((partner) => (
-              <div
-                key={partner.id}
-                onClick={() => handleCardClick(partner.id)}
-                className="group relative flex flex-col h-88 rounded-3xl overflow-hidden bg-zinc-900 cursor-pointer shadow-lg hover:shadow-xl hover:shadow-blue-900/10 transition-all hover:-translate-y-1"
-              >
-                {/* 이미지 영역 */}
-                <div className="h-[65%] w-full overflow-hidden">
-                  <ImageDisplay 
-                    src={partner.imageUrl} 
-                    alt={partner.name} 
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
-                  />
-                  {/* 그라데이션 오버레이 */}
-                  <div className="absolute inset-0 bg-linear-to-t from-zinc-900 via-transparent to-transparent opacity-60" />
-                </div>
+          {isLoadingAvatars ? (
+             <div className="text-center text-zinc-500 py-10">로딩 중...</div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+              
+              {/* API 데이터 매핑 */}
+              {companions.map((partner) => (
+                <div
+                  key={partner.avatarId} // avatarId 사용
+                  onClick={() => handleCardClick(partner.avatarId)}
+                  className="group relative flex flex-col h-88 rounded-3xl overflow-hidden bg-zinc-900 cursor-pointer shadow-lg hover:shadow-xl hover:shadow-blue-900/10 transition-all hover:-translate-y-1"
+                >
+                  <div className="h-[65%] w-full overflow-hidden">
+                    <ImageDisplay 
+                      src={partner.imageUrl} 
+                      alt={partner.name} 
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                    />
+                    <div className="absolute inset-0 bg-linear-to-t from-zinc-900 via-transparent to-transparent opacity-60" />
+                  </div>
 
-                {/* 텍스트 정보 영역 */}
-                <div className="absolute bottom-0 left-0 right-0 p-6 flex flex-col gap-2 bg-gradient-to-t from-zinc-900 via-zinc-900 to-transparent pt-12">
-                   <div className="flex justify-between items-end">
-                      <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors">
-                        {partner.name}
-                      </h3>
-                   </div>
-                  <p className="text-sm text-zinc-400 line-clamp-2 leading-relaxed whitespace-pre-line">
-                    {partner.description}
-                  </p>
+                  <div className="absolute bottom-0 left-0 right-0 p-6 flex flex-col gap-2 bg-gradient-to-t from-zinc-900 via-zinc-900 to-transparent pt-12">
+                     <div className="flex justify-between items-end">
+                        <h3 className="text-xl font-bold text-white group-hover:text-blue-400 transition-colors">
+                          {partner.name}
+                        </h3>
+                     </div>
+                    <p className="text-sm text-zinc-400 line-clamp-2 leading-relaxed whitespace-pre-line">
+                      {partner.description}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-            
-            <button
-              onClick={handleCreateNew}
-              className="group relative flex flex-col items-center justify-center h-88 rounded-3xl border-2 border-dashed border-zinc-700 hover:border-blue-500 bg-zinc-900/50 hover:bg-zinc-900 transition-all cursor-pointer"
-            >
-              <div className="w-16 h-16 rounded-full bg-zinc-800 group-hover:bg-blue-500/20 flex items-center justify-center mb-4 transition-colors">
-                <Plus className="w-8 h-8 text-zinc-00 group-hover:text-blue-500" />
-              </div>
-              <span className="text-lg font-bold text-zinc-00 group-hover:text-blue-400">
-                새 동반자 만들기
-              </span>
-            </button>
-          </div>
+              ))}
+              
+              <button
+                onClick={handleCreateNew}
+                className="group relative flex flex-col items-center justify-center h-88 rounded-3xl border-2 border-dashed border-zinc-700 hover:border-blue-500 bg-zinc-900/50 hover:bg-zinc-900 transition-all cursor-pointer"
+              >
+                <div className="w-16 h-16 rounded-full bg-zinc-800 group-hover:bg-blue-500/20 flex items-center justify-center mb-4 transition-colors">
+                  <Plus className="w-8 h-8 text-zinc-00 group-hover:text-blue-500" />
+                </div>
+                <span className="text-lg font-bold text-zinc-00 group-hover:text-blue-400">
+                  새 동반자 만들기
+                </span>
+              </button>
+            </div>
+          )}
         </section>
 
       </main>

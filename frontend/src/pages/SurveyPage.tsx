@@ -86,7 +86,7 @@ const SurveyPage = () => {
     return true;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!isStepValid()) {
       alert("모든 필수 문항에 답해주세요!");
       return;
@@ -191,7 +191,7 @@ const SurveyPage = () => {
           <div
             onClick={() => setProfile({ dead: true })}
             className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
-              profile.dead ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+              profile.dead === true ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
             }`}
           >
             네, 그렇습니다
@@ -199,7 +199,7 @@ const SurveyPage = () => {
           <div
             onClick={() => setProfile({ dead: false })}
             className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
-              !profile.dead ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+              profile.dead === false ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
             }`}
           >
             아니요, 계십니다
@@ -266,13 +266,11 @@ const SurveySection = ({ title, children }: { title: string, children: React.Rea
 );
 
 const OptionButton = ({ 
-  selected, onClick, label, etcValue, onEtcChange 
+  selected, onClick, label 
 }: { 
   selected: boolean; 
   onClick: () => void; 
   label: string; 
-  etcValue?: string; 
-  onEtcChange?: (val: string) => void;
 }) => {
   return (
     <div className="w-full space-y-3">
@@ -290,24 +288,6 @@ const OptionButton = ({
         
         <span className="font-medium text-left flex-1">{label}</span>
         
-        {selected && onEtcChange && (
-          <div className="flex-2 ml-2 relative" onClick={(e) => e.stopPropagation()}>
-            <input 
-              type="text"
-              className="w-full bg-white text-zinc-900 rounded-lg px-3 py-1 text-sm outline-none border border-zinc-200"
-              placeholder="직접 입력"
-              value={etcValue || ""}
-              onChange={(e) => onEtcChange(e.target.value)}
-              autoFocus
-            />
-            {etcValue && (
-              <X 
-                className="absolute right-2 top-1.5 w-3.5 h-3.5 text-zinc-400 cursor-pointer" 
-                onClick={() => onEtcChange("")} 
-              />
-            )}
-          </div>
-        )}
       </div>
     </div>
   );
