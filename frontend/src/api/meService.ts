@@ -21,9 +21,15 @@ export const fetchMe = async () => {
   return { id: memberId, ...rest };
 };
 
+// 이메일 중복 체크
+export const checkEmailDuplicate = async (email: string) => {
+  const response = await publicApiClient.get("/members/email-check", { 
+    params: { email } 
+  });
+  return response.data; 
+};
 
 // 닉네임 중복 체크
-// 명세서: GET /members/nickname-check?nickname={nickname}
 export const checkNicknameDuplicate = async (nickname: string) => {
   const response = await publicApiClient.get("/members/nickname-check", {
     params: { nickname },
@@ -32,14 +38,12 @@ export const checkNicknameDuplicate = async (nickname: string) => {
 };
 
 // 내 정보 수정 (닉네임 등)
-// 명세서: PATCH /members/me
 export const updateMyProfile = async (data: { nickname: string }) => {
   const response = await apiClient.patch("/members/me", data);
   return response.data;
 };
 
 // 회원 탈퇴
-// 명세서: DELETE /auth/withdraw
 export const withdrawMember = async () => {
   const response = await apiClient.delete("/auth/withdraw");
   return response.data;

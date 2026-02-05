@@ -22,6 +22,9 @@ import PrePhotoSelectBg from "@/pages/prePhoto_3_SelectBg";
 import PrePhotoWaitingPage from "@/pages/prePhoto_4_WaitingPage";
 import Landing2 from "@/pages/Landing2";
 
+import LoginModal from "@/components/modals/LoginModal";
+import SignupPage from "@/pages/SignupPage";
+
 function App() {
   const setUser = useAuthStore((s) => s.setUser);
   const setLoading = useAuthStore((s) => s.setLoading);
@@ -67,9 +70,13 @@ function App() {
   }, []);
 
   return (
+    <>
+    <LoginModal />
     <Routes>
       {/* 메인 페이지 - 포토부스 */}
       <Route path="/" element={<Landing />} />
+      {/* 회원가입 페이지 */}
+        <Route path="/signup" element={<SignupPage />} />
       {/* 랜딩 페이지 확인용 경로 */}
       <Route path="/landing" element={<Landing />} />
       <Route path="/album" element={<AlbumPage />} />
@@ -102,6 +109,7 @@ function App() {
       {/* 사진 꾸미기 페이지 */}
       <Route path="/decorate" element={<PhotoDecoratePage />} />
     </Routes>
+    </>
   );
 }
 

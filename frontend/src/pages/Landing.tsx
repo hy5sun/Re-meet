@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import { useSessionStore } from "@/stores/useSessionStore";
-import Input from "@/components/common/Input";
 import Button from "@/components/common/Button";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useNavigate } from "react-router-dom";
@@ -9,6 +8,7 @@ import { Camera, LogIn } from "lucide-react";
 import LandingHeader from "@/components/common/LandingHeader";
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { useUIStore } from "@/stores/uiStore";
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -29,30 +29,9 @@ export default function Landing() {
   const setSessionRoomCode = useSessionStore((s) => s.setRoomCode);
 
   // 로그인 UI 상태 (이메일/비밀번호)
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const { isAuthenticated, user, login, logout, isLoading, error } =
+  const { isAuthenticated, user, logout } =
     useAuthStore();
-  const [loginError, setLoginError] = useState<string | null>(null);
-
-  const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      setLoginError("이메일과 비밀번호를 입력하세요");
-      return;
-    }
-    setLoginError(null);
-    try {
-      await login(email.trim(), password);
-      setEmail("");
-      setPassword("");
-    } catch (err: any) {
-      setLoginError(err?.response?.data?.message || error || "로그인 실패");
-    }
-  };
-
-  const handleLogout = () => {
-    logout();
-  };
+  const { openLoginModal } = useUIStore();
 
   const { joinRoom } = useWebRTCStore();
 
@@ -164,66 +143,12 @@ export default function Landing() {
 
       <div className="fixed bottom-12 left-0 z-50 flex w-full justify-center px-6">
         <div className="flex flex-col items-center gap-4 sm:flex-row">
-          {/* 로그인 UI */}
-          {!isAuthenticated ? (
-            <div className="flex flex-col sm:flex-row items-center gap-2 bg-white/60 rounded-2xl px-6 py-4 shadow-lg border border-white/70">
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleLogin();
-                }}
-                placeholder="이메일 입력"
-                className="min-w-30"
-                disabled={isLoading}
-                error={loginError || undefined}
-                style={{ maxWidth: 180 }}
-              />
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleLogin();
-                }}
-                placeholder="비밀번호 입력"
-                className="min-w-30"
-                disabled={isLoading}
-                error={loginError || undefined}
-                style={{ maxWidth: 180 }}
-              />
-              <Button
-                onClick={handleLogin}
-                disabled={isLoading || !email.trim() || !password.trim()}
-                variant="primary"
-                className="ml-0 sm:ml-2"
-              >
-                로그인
-              </Button>
-              {/* 로그인 성공 시 닉네임 표시 */}
-              {user?.nickname && (
-                <span className="ml-4 text-sky-700 font-bold">
-                  닉네임: {user.nickname}
-                </span>
-              )}
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 bg-white/60 rounded-2xl px-6 py-4 shadow-lg border border-white/70">
-              <span className="font-bold text-sky-700 text-base">
-                {user?.nickname} 님
-              </span>
-              <Button onClick={handleLogout} variant="outline">
-                로그아웃
-              </Button>
-            </div>
-          )}
 
           {/* 기존 주요 버튼들 */}
           <motion.button
             onClick={() => {
               if (!isAuthenticated) {
-                alert("로그인이 필요합니다.");
+                openLoginModal(); // 로그인 모달 띄우기
                 return;
               }
               navigate("/pre-photo/select-ai");
@@ -255,7 +180,7 @@ export default function Landing() {
           <motion.button
             onClick={() => {
               if (!isAuthenticated) {
-                alert("로그인이 필요합니다.");
+                openLoginModal(); // 로그인 모달 띄우기
                 return;
               }
               setIsJoinModalOpen(true);
@@ -299,7 +224,7 @@ export default function Landing() {
           const trimmedCode = roomCode.trim();
           if (!trimmedCode) return;
           if (!isAuthenticated || !user) {
-            alert("로그인이 필요합니다.");
+            openLoginModal(); // 로그인 모달 띄우기
             return;
           }
           try {
