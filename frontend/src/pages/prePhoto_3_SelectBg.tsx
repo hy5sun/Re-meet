@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useMemo } from "react";
-import isEqual from "lodash/isEqual";
 import { useNavigate } from "react-router-dom";
 import { Home, ChevronRight, Volume2 } from "lucide-react";
 import IconButton from "@/components/common/IconButton";
@@ -59,6 +58,7 @@ export default function PrePhotoSelectBg() {
     signalingService,
     joinRoom,
     sendToAll,
+    sendToOthers,
   } = useWebRTCStore();
 
   const isHostMemo = useMemo(() => {
@@ -112,7 +112,7 @@ export default function PrePhotoSelectBg() {
     { id: "gray", value: "#d1d5db" },
   ];
 
-  // 최신 배경 fetch
+  // 최신 배경 fetch (초기 로딩만)
   useEffect(() => {
     if (!roomCode) return;
     let mounted = true;
@@ -120,22 +120,38 @@ export default function PrePhotoSelectBg() {
       try {
         const bg = await getLatestRoomBackground(roomCode);
         if (mounted) {
-          setLatestBg((prev: any) => {
-            if (!isEqual(prev, bg)) return bg;
-            return prev;
-          });
+          setLatestBg(bg);
         }
       } catch (e) {
         if (mounted) setLatestBg(null);
       }
     };
     fetchBg();
-    const interval = setInterval(fetchBg, 2000);
     return () => {
       mounted = false;
-      clearInterval(interval);
     };
   }, [roomCode]);
+
+  // WebSocket 이벤트 수신: 다른 참가자가 배경을 변경하면 알림 받음
+  useEffect(() => {
+    if (!signalingService?.socket || !roomCode) return;
+
+    const handleBackgroundUpdated = async () => {
+      console.log("📨 background-updated 이벤트 수신");
+      try {
+        const bg = await getLatestRoomBackground(roomCode);
+        setLatestBg(bg);
+      } catch (e) {
+        console.error("배경 정보 조회 실패:", e);
+      }
+    };
+
+    signalingService.socket.on("background-updated", handleBackgroundUpdated);
+
+    return () => {
+      signalingService.socket?.off("background-updated", handleBackgroundUpdated);
+    };
+  }, [signalingService, roomCode]);
 
   // 카메라 시작 및 해상도 설정
   useEffect(() => {
@@ -224,6 +240,11 @@ export default function PrePhotoSelectBg() {
     setError(null);
     try {
       await setRoomBackgroundColor(roomCode!, color);
+      // 본인 화면 업데이트
+      const bg = await getLatestRoomBackground(roomCode!);
+      setLatestBg(bg);
+      // 다른 참가자에게 이벤트 전송
+      sendToOthers("background-updated", { type: "COLOR", color });
     } catch (e: any) {
       setError(e.message || "배경 설정 실패");
     } finally {
@@ -238,6 +259,11 @@ export default function PrePhotoSelectBg() {
     setError(null);
     try {
       await uploadRoomBackgroundImage(roomCode!, file);
+      // 본인 화면 업데이트
+      const bg = await getLatestRoomBackground(roomCode!);
+      setLatestBg(bg);
+      // 다른 참가자에게 이벤트 전송
+      sendToOthers("background-updated", { type: "UPLOAD" });
     } catch (e: any) {
       setError(e.message || "배경 업로드 실패");
     } finally {
