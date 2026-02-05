@@ -39,7 +39,7 @@ export default function PrePhotoWaitingPage() {
   // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
 
-  // AI ?? ??
+  // AI 영상 상태
   const [videoStatus, setVideoStatus] =
     useState<AvatarVideoStatusResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export default function PrePhotoWaitingPage() {
   // Room Info (주기적 갱신 X, WebSocket 의존)
   useRoomInfo(roomCode, 0);
 
-  // ? ??? ??? ?? ?? (avatarVideoId ??)
+  // 방 정보가 없으면 조회 (avatarVideoId 확인용)
   useEffect(() => {
     if (!roomCode || roomInfo) return;
 
@@ -56,20 +56,20 @@ export default function PrePhotoWaitingPage() {
         const info = await getRoomInfo(roomCode);
         setRoomInfo(info);
       } catch (error) {
-        setErrorMsg("? ??? ???? ?????.");
+        setErrorMsg("방 정보를 불러오지 못했습니다.");
       }
     };
 
     fetchRoom();
   }, [roomCode, roomInfo, setRoomInfo]);
 
-  // AI ?? ?? ?? (5? ??)
+  // AI 영상 상태 조회 (5초 간격)
   useEffect(() => {
     const avatarVideoId =
       roomInfo?.avatarVideoId ?? selectedAvatarVideoId ?? null;
 
     if (!avatarVideoId) {
-      setErrorMsg("??? ??? ??? ????.");
+      setErrorMsg("아바타 영상이 선택되지 않았습니다.");
       return;
     }
 
@@ -143,9 +143,9 @@ export default function PrePhotoWaitingPage() {
     }
 
     if (videoStatus?.status === "FAILED") {
-      setErrorMsg("AI ?? ??? ??????.");
+      setErrorMsg("AI 영상 생성에 실패했습니다.");
     } else {
-      setErrorMsg("AI ?? ?? ????. ??? ??????.");
+      setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
     }
   }, [currentStage, videoStatus, navigate]);
 
