@@ -42,4 +42,18 @@ public class WebClientConfig {
 			.exchangeStrategies(strategies)
 			.build();
 	}
+
+	@Bean(name = "gptWebClient")
+	public WebClient gptWebClient(
+		@Value("${openai.api.url}")
+		String baseUrl,
+		@Value("${openai.api.key}")
+		String apiKey) {
+
+		return WebClient.builder()
+			.baseUrl(baseUrl)
+			.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
+			.defaultHeader(HttpHeaders.CONTENT_TYPE, "application/json")
+			.build();
+	}
 }

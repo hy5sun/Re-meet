@@ -81,7 +81,16 @@ public enum ErrorCode {
 	API_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "API_NOT_FOUND", "요청하신 API를 찾을 수 없습니다."),
 	RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "RESOURCE_NOT_FOUND", "지원하지 않는 리소스 요청입니다."),
 	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED.value(), "METHOD_NOT_ALLOWED", "지원하지 않는 HTTP 메서드입니다."),
-	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR.value(), "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.");
+	INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR.value(), "INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다."),
+
+	// chat
+	CHAT_SESSION_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "CHAT_SESSION_NOT_FOUND", "존재하지 않는 채팅 세션입니다."),
+	CHAT_ACCESS_DENIED(HttpStatus.FORBIDDEN.value(), "CHAT_ACCESS_DENIED", "해당 채팅방에 접근할 권한이 없습니다."),
+	CHAT_CONTENT_EMPTY(HttpStatus.BAD_REQUEST.value(), "CHAT_CONTENT_EMPTY", "대화 내용은 비어있을 수 없습니다."),
+
+	// external (AI/GPT)
+	GPT_API_ERROR(HttpStatus.SERVICE_UNAVAILABLE.value(), "GPT_API_ERROR", "AI 서비스 연결에 실패했습니다. 잠시 후 다시 시도해 주세요."),
+	GPT_RESPONSE_INVALID(HttpStatus.INTERNAL_SERVER_ERROR.value(), "GPT_RESPONSE_INVALID", "AI 응답 형식이 올바르지 않습니다.");
 
 	private final int status;
 	private final String code;
