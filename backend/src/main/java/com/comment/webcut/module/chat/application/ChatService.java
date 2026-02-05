@@ -95,7 +95,7 @@ public class ChatService {
 		// =================================================================
 		// purpose: START
 		// =================================================================
-		if (request.getPurpose() == MessagePurpose.START) {
+		if (request.purpose() == MessagePurpose.START) {
 
 			String systemPrompt = generatePersonaSystemPrompt(session.getAvatar());
 
@@ -120,14 +120,14 @@ public class ChatService {
 		// purpose: TALK
 		// =================================================================
 		else {
-			if (request.getContent() == null || request.getContent().trim().isEmpty()) {
+			if (request.content() == null || request.content().trim().isEmpty()) {
 				throw new BusinessException(ErrorCode.CHAT_CONTENT_EMPTY);
 			}
 
 			ChatMessage userMessage = ChatMessage.builder()
 				.chatSession(session)
 				.role(MessageRole.USER)
-				.content(request.getContent())
+				.content(request.content())
 				.build();
 			chatMessageRepository.save(userMessage);
 

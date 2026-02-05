@@ -8,25 +8,21 @@ import com.comment.webcut.module.chat.domain.value.MessageRole;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
-import lombok.Getter;
 
-@Getter
 @Builder
 @Schema(description = "채팅 메시지 응답")
-public class ChatMessageResponse {
-
+public record ChatMessageResponse(
 	@Schema(description = "메시지 ID", example = "150")
-	private UUID messageId;
+	UUID messageId,
 
 	@Schema(description = "화자 (USER / ASSISTANT)", example = "ASSISTANT")
-	private MessageRole role;
+	MessageRole role,
 
 	@Schema(description = "메시지 내용", example = "반가워요! 무엇을 도와드릴까요?")
-	private String content;
+	String content,
 
 	@Schema(description = "발화 일시")
-	private LocalDateTime sentAt;
-
+	LocalDateTime sentAt) {
 	public static ChatMessageResponse from(ChatMessage message) {
 		return ChatMessageResponse.builder()
 			.messageId(message.getId())
