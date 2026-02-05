@@ -67,3 +67,7 @@ socketio:
   enabled: false
   host: localhost
   port: 19092
+
+# FastAPI URL 설정
+fastapi:
+  base-url: http://localhost:8000

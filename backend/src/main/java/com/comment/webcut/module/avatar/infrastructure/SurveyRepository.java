@@ -22,5 +22,7 @@ public interface SurveyRepository {
 
 	List<SurveyOption> findAllOptionsByQuestionIds(List<UUID> questionIds);
 
+	List<SurveyAnswer> findAllAnswersByAvatarId(UUID memberId, UUID avatarId);
+
 	void delete(UUID memberId, UUID avatarId);
 }

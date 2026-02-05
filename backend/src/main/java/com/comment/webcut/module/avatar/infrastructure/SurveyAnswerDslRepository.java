@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Repository;
 
+import com.comment.webcut.module.avatar.domain.SurveyAnswer;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.Expressions;
@@ -38,6 +39,15 @@ public class SurveyAnswerDslRepository {
 				surveyAnswer.memberId.eq(memberId),
 				surveyAnswer.avatarId.eq(avatarId))
 			.orderBy(surveyQuestion.sortOrder.asc())
+			.fetch();
+	}
+
+	public List<SurveyAnswer> findAllAnswersByAvatarId(UUID memberId, UUID avatarId) {
+		return jpaQueryFactory
+			.selectFrom(surveyAnswer)
+			.where(
+				surveyAnswer.memberId.eq(memberId),
+				surveyAnswer.avatarId.eq(avatarId))
 			.fetch();
 	}
 

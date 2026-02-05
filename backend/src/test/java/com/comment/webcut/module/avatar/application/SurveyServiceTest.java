@@ -21,7 +21,7 @@ import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.exception.value.ErrorCode;
 import com.comment.webcut.module.avatar.domain.SurveyOption;
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
-import com.comment.webcut.module.avatar.domain.value.Category;
+import com.comment.webcut.module.avatar.domain.value.PromptType;
 import com.comment.webcut.module.avatar.domain.value.QuestionType;
 import com.comment.webcut.module.avatar.dto.request.AnswerRequest;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
@@ -56,7 +56,7 @@ class SurveyServiceTest {
 			.id(questionId)
 			.title("객관식 질문")
 			.type(QuestionType.OBJECTIVE)
-			.category(Category.VIDEO)
+			.promptType(PromptType.VIDEO)
 			.sortOrder(1)
 			.active(true)
 			.build();
@@ -65,7 +65,7 @@ class SurveyServiceTest {
 			.id(questionId)
 			.title("주관식 질문")
 			.type(QuestionType.SUBJECTIVE)
-			.category(Category.CHAT)
+			.promptType(PromptType.CHAT)
 			.sortOrder(2)
 			.active(true)
 			.build();
