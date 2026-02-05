@@ -4,78 +4,64 @@ import Button from '@/components/common/Button';
 import IconButton from '@/components/common/IconButton';
 import ImageDisplay from '@/components/common/ImageDisplay';
 import AudioWaveform from '@/components/common/AudioWaveform';
-import { useEffect, useRef } from 'react';
-
-// AI 동반자 상세조회 Mock 데이터
-const MOCK_COMPANION_DETAILS = [
-  {
-    id: 1,
-    name: '푸들이',
-    description: '기분 안 좋을 때 말 안 해도 알아주는 나의 소중한 강아지입니다. 언제나 내 곁을 지켜줘요.',
-    photoUrl: '/mock/poodle.jpg',
-    audioName: 'poodle_voice_01.mp3',
-    audioUrl: '/mock/voice_sample.mp3',
-    memberRole: '주인',
-    avatarRole: '강아지',
-    hasSensitiveEmotion: '예',
-    surveySummary: [
-      { question: '성격은 어떤가요?', answer: '활발하고 애교가 많아요' },
-      { question: '주로 무엇을 하나요?', answer: '공놀이를 하거나 무릎 위에 앉아있어요' },
-      { question: '나를 어떻게 생각하나요?', answer: '세상에서 제일 소중한 유일한 친구' },
-      { question: '기억에 남는 에피소드는?', answer: '처음 만난 날 꼬리를 흔들며 달려오던 순간' }
-    ],
-  },
-  {
-    id: 2,
-    name: '푸들이',
-    description: '기분 안 좋을 때 말 안 해도 알아주는 나의 소중한 강아지입니다. 언제나 내 곁을 지켜줘요.',
-    photoUrl: '/mock/poodle.jpg',
-    audioName: 'poodle_voice_01.mp3',
-    audioUrl: '/mock/voice_sample.mp3',
-    memberRole: '주인',
-    avatarRole: '강아지',
-    hasSensitiveEmotion: '예',
-    surveySummary: [
-      { question: '성격은 어떤가요?', answer: '활발하고 애교가 많아요' },
-      { question: '주로 무엇을 하나요?', answer: '공놀이를 하거나 무릎 위에 앉아있어요' },
-      { question: '나를 어떻게 생각하나요?', answer: '세상에서 제일 소중한 유일한 친구' },
-      { question: '기억에 남는 에피소드는?', answer: '처음 만난 날 꼬리를 흔들며 달려오던 순간' }
-    ],
-  },
-  {
-    id: 3,
-    name: '푸들이',
-    description: '기분 안 좋을 때 말 안 해도 알아주는 나의 소중한 강아지입니다. 언제나 내 곁을 지켜줘요.',
-    photoUrl: '/mock/poodle.jpg',
-    audioName: 'poodle_voice_01.mp3',
-    audioUrl: '/mock/voice_sample.mp3',
-    memberRole: '주인',
-    avatarRole: '강아지',
-    hasSensitiveEmotion: '예',
-    surveySummary: [
-      { question: '성격은 어떤가요?', answer: '활발하고 애교가 많아요' },
-      { question: '주로 무엇을 하나요?', answer: '공놀이를 하거나 무릎 위에 앉아있어요' },
-      { question: '나를 어떻게 생각하나요?', answer: '세상에서 제일 소중한 유일한 친구' },
-      { question: '기억에 남는 에피소드는?', answer: '처음 만난 날 꼬리를 흔들며 달려오던 순간' }
-    ],
-  },
-  
-];
+import { useEffect, useRef, useState } from 'react';
+import { getAvatarDetail, deleteAvatar } from '@/api/avatarService';
+import { type AvatarDetailResponse } from '@/types/avatar';
 
 export default function AICompanionDetail() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
-
   const mainRef = useRef<HTMLElement>(null);
+  const [companion, setCompanion] = useState<AvatarDetailResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const fetchDetail = async () => {
+      if (!id) return;
+      try {
+        setIsLoading(true);
+        const data = await getAvatarDetail(id);
+        setCompanion(data);
+      } catch (error) {
+        console.error("상세 정보 조회 실패:", error);
+        alert("정보를 불러오지 못했습니다.");
+        navigate('/mypage');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchDetail();
+
     if (mainRef.current) {
       mainRef.current.scrollTo(0, 0);
     }
-  }, [id]);
+  }, [id, navigate]);
 
+  // 삭제 핸들러
+  const handleWithdrawal = async () => {
+    if (!id) return;
+    const isConfirmed = window.confirm(
+      '정말로 삭제하시겠습니까?\n삭제 시 해당 AI 동반자의 데이터는 삭제되며 복구가 불가능합니다.'
+    );
+    if (isConfirmed) {
+      try {
+        await deleteAvatar(id); // API 호출
+        alert('동반자가 삭제되었습니다.');
+        navigate('/mypage'); // 마이페이지로 이동
+      } catch (error) {
+        console.error("삭제 실패:", error);
+        alert("삭제 처리에 실패했습니다.");
+      }
+    }
+  };
 
-  const companion = MOCK_COMPANION_DETAILS.find(c => c.id === Number(id));
+  if (isLoading) {
+    return (
+        <div className="min-h-screen bg-[#23262d] flex items-center justify-center text-white">
+            <p>로딩 중...</p>
+        </div>
+    );
+  }
 
   if (!companion) {
     return (
@@ -85,16 +71,6 @@ export default function AICompanionDetail() {
       </div>
     );
   }
-
-  const handleWithdrawal = () => {
-    const isConfirmed = window.confirm(
-      '정말로 삭제하시겠습니까?\n삭제 시 해당 AI 동반자의 데이터는 삭제되며 복구가 불가능합니다.'
-    );
-    if (isConfirmed) {
-      navigate('/mypage'); // 마이페이지로 이동
-      alert('동반자가 삭제되었습니다.');
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#23262d] text-white flex flex-col font-sans">
@@ -126,32 +102,33 @@ export default function AICompanionDetail() {
           <div className="w-full bg-white rounded-3xl p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
             <div className="grid grid-cols-1 lg:grid-cols-[25rem_1fr] gap-12 lg:gap-20">
               
-
               <div className="flex flex-col gap-8 h-full">
                 {/* 이미지 */}
                 <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
-                  {companion.photoUrl ? (
+                  {companion.imageUrl ? (
                     <img 
-                    src={companion.photoUrl} 
-                    alt="Profile" 
-                    className="max-w-full max-h-full object-contain shadow-sm" 
+                      src={companion.imageUrl} 
+                      alt="Profile" 
+                      className="max-w-full max-h-full object-contain shadow-sm" 
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full text-zinc-400">이미지 없음</div>
                   )}
                 </div>
                 
-                {/* 오디오 */}
+                {/* 오디오 - voiceUrl 사용 */}
                 <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-100 shadow-sm">
                   <div className="flex items-center gap-2 mb-3 text-zinc-600 font-bold">
                     <Music className="w-5 h-5 text-blue-500" />
                     <span>목소리 데이터</span>
                   </div>
-                  <p className="text-xs text-zinc-400 mb-2 truncate">{companion.audioName || "녹음된 파일"}</p>
-                  {companion.audioUrl && <audio controls src={companion.audioUrl} className="w-full h-10" />}
+                  {/* 파일명 정보가 API에 없으므로 기본 텍스트 처리 */}
+                  <p className="text-xs text-zinc-400 mb-2 truncate">
+                     {companion.voiceUrl ? "생성된 음성 파일" : "음성 파일 없음"}
+                  </p>
+                  {companion.voiceUrl && <audio controls src={companion.voiceUrl} className="w-full h-10" />}
                 </div>
               </div>
-
 
               <div className="flex flex-col gap-8">
                 <h2 className="text-2xl font-bold flex items-center gap-2 border-b-2 border-zinc-100 pb-4">
@@ -174,7 +151,7 @@ export default function AICompanionDetail() {
                     </p>
                   </div>
 
-                  {/* 3. 관계  */}
+                  {/* 3. 관계 - API 필드 매핑 확인 */}
                   <div className="flex flex-col gap-1">
                     <span className="text-sm font-bold text-zinc-400 uppercase">관계 설정</span>
                     <div className="text-lg font-medium text-zinc-800 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
@@ -190,29 +167,34 @@ export default function AICompanionDetail() {
                     </div>
                   </div>
 
-                  {/* 4. 민감한 감정 여부 */}
+                  {/* 4. 생존 여부 (API: dead 필드) */}
                   <div className="grid grid-cols-2 gap-6">
                     <div className="flex flex-col gap-2">
-                      <span className="text-sm font-bold text-zinc-400 uppercase">민감한 감정 여부</span>
+                      <span className="text-sm font-bold text-zinc-400 uppercase">고인 여부</span>
                       <div className="flex items-center gap-3">
-                        {companion.hasSensitiveEmotion === "예" ? (
-                          <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-2xl font-black border-2 border-blue-200">O</div>
+                        {companion.dead ? (
+                           <span className="text-zinc-600">예</span>
                         ) : (
-                          <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-2xl font-black border-2 border-red-200">X</div>
+                           <span className="text-zinc-600">아니오</span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* 5. 상세 설문 답변 */}
+                  {/* 5. 상세 설문 답변 - API의 answers 배열 매핑 */}
                 <div className="flex flex-col gap-3">
                   <span className="text-sm font-bold text-zinc-400 uppercase">상세 설문 답변</span>
                   <div className="bg-zinc-50 rounded-2xl border border-zinc-100 p-4">
                     <div className="max-h-80 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
-                      {companion.surveySummary.map((item, index) => (
+                      {/* API 구조에 맞춰 map 변경 */}
+                      {companion.answers.map((item, index) => (
                         <div key={index} className="bg-white p-4 rounded-xl border border-zinc-100 shadow-sm">
-                          <span className="text-xs font-bold text-blue-500 block mb-1">Q. {item.question}</span>
-                          <p className="text-zinc-800 font-medium text-sm">{item.answer}</p>
+                          <span className="text-xs font-bold text-blue-500 block mb-1">
+                              Q. {item.question}
+                          </span>
+                          <p className="text-zinc-800 font-medium text-sm">
+                              {item.answer}
+                          </p>
                         </div>
                       ))}
                     </div>
