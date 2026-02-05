@@ -21,11 +21,13 @@ public enum QuestionCategory {
 	SPEECH_TEMPO("말하는 속도", "Speech Tempo"),
 	DIALOGUE_STYLE("대화 스타일", "Dialogue Style"),
 	PERSONALITY("성격 키워드", "Personality Keywords"),
+	SPEECH_EXAMPLES("말투 예시", "Speech Examples"),
 
 	// CHAT 관련
 	VERBAL_HABITS("말버릇", "Verbal Habits"),
 	CATCHPHRASE("캐치프레이즈", "Catchphrase"),
 	USER_NICKNAME("호칭", "User Nickname"),
+	SHARED_MEMORY("공유된 기억", "Shared Memory"),
 
 	// 기타
 	NONE("미분류", "None");

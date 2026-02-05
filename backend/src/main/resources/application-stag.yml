@@ -56,3 +56,10 @@ app:
     base-url: http://localhost:8080/api/v1/files
     bucket: remeet-storage
     provider: gcp
+
+# Gpt API
+openai:
+  model: ${GMS_MODEL}
+  api:
+    key: ${GMS_API_KEY}
+    url: ${GMS_BASE_URL}/v1/chat/completions
