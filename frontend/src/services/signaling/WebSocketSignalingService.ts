@@ -1,3 +1,4 @@
+// src/services/signaling/WebSocketSignalingService.ts
 /**
  * Socket.IO 기반 시그널링 서비스
  *
@@ -24,6 +25,13 @@ import type {
   UserDisconnectedEvent,
   UserReconnectedEvent,
   UserKickedEvent,
+  CutProcessingEvent,
+  CutEnhancedEvent,
+  AILayerRequest,
+  AILayerUpdated,
+  CountdownStartRequest,
+  CountdownStarted,
+  ResizeUpdated,
 } from "./types";
 
 export class WebSocketSignalingService implements ISignalingService {
@@ -37,14 +45,21 @@ export class WebSocketSignalingService implements ISignalingService {
   private messageCallbacks: ((msg: SignalingMessage) => void)[] = [];
   private joinCallbacks: ((peerId: string, nickname: string) => void)[] = [];
   private leaveCallbacks: ((peerId: string) => void)[] = [];
-  private userDisconnectedCallbacks: ((data: UserDisconnectedEvent) => void)[] =
-    [];
-  private userReconnectedCallbacks: ((data: UserReconnectedEvent) => void)[] =
-    [];
+  private userDisconnectedCallbacks: ((data: UserDisconnectedEvent) => void)[] = [];
+  private userReconnectedCallbacks: ((data: UserReconnectedEvent) => void)[] = [];
   private userKickedCallbacks: ((data: UserKickedEvent) => void)[] = [];
   private moveCallbacks: ((data: MoveUpdated) => void)[] = [];
   private readyCallbacks: ((data: ReadyUpdated) => void)[] = [];
   private zIndexCallbacks: ((data: ZIndexUpdated) => void)[] = [];
+  // ✅ Cut 이벤트 콜백 추가
+  private cutProcessingCallbacks: ((data: CutProcessingEvent) => void)[] = [];
+  private cutEnhancedCallbacks: ((data: CutEnhancedEvent) => void)[] = [];
+  // ✅ AI 레이어 콜백 추가
+  private aiLayerUpdateCallbacks: ((data: AILayerUpdated) => void)[] = [];
+  // ✅ 카운트다운 콜백 추가
+  private countdownStartCallbacks: ((data: CountdownStarted) => void)[] = [];
+  // ✅ 크기 조절 콜백 추가
+  private resizeCallbacks: ((data: ResizeUpdated) => void)[] = [];
 
   get socket(): Socket | undefined {
     return this._socket ?? undefined;
@@ -139,6 +154,36 @@ export class WebSocketSignalingService implements ISignalingService {
         this._socket.on("user-kicked", (data: UserKickedEvent) => {
           console.log(`📨 [Socket.IO] user-kicked:`, data);
           this.userKickedCallbacks.forEach((cb) => cb(data));
+        });
+
+        // ✅ Cut 처리 시작 이벤트
+        this._socket.on("cut-processing", (data: CutProcessingEvent) => {
+          console.log(`📨 [Socket.IO] cut-processing:`, data);
+          this.cutProcessingCallbacks.forEach((cb) => cb(data));
+        });
+
+        // ✅ Cut 처리 완료 이벤트
+        this._socket.on("cut-enhanced", (data: CutEnhancedEvent) => {
+          console.log(`📨 [Socket.IO] cut-enhanced:`, data);
+          this.cutEnhancedCallbacks.forEach((cb) => cb(data));
+        });
+
+        // ✅ AI 레이어 업데이트 이벤트
+        this._socket.on("ai-layer-updated", (data: AILayerUpdated) => {
+          console.log(`📨 [Socket.IO] ai-layer-updated:`, data);
+          this.aiLayerUpdateCallbacks.forEach((cb) => cb(data));
+        });
+
+        // ✅ 카운트다운 시작 이벤트
+        this._socket.on("countdown-started", (data: CountdownStarted) => {
+          console.log(`📨 [Socket.IO] countdown-started:`, data);
+          this.countdownStartCallbacks.forEach((cb) => cb(data));
+        });
+
+        // ✅ 크기 조절 이벤트
+        this._socket.on("resize-updated", (data: ResizeUpdated) => {
+          console.log(`📨 [Socket.IO] resize-updated:`, data);
+          this.resizeCallbacks.forEach((cb) => cb(data));
         });
 
         // Offer 수신
@@ -254,6 +299,7 @@ export class WebSocketSignalingService implements ISignalingService {
       }
     });
   }
+  
   disconnect(): void {
     if (this._socket) {
       this._socket.disconnect();
@@ -270,6 +316,15 @@ export class WebSocketSignalingService implements ISignalingService {
     this.userDisconnectedCallbacks = [];
     this.userReconnectedCallbacks = [];
     this.userKickedCallbacks = [];
+    // ✅ Cut 콜백도 초기화
+    this.cutProcessingCallbacks = [];
+    this.cutEnhancedCallbacks = [];
+    // ✅ AI 레이어 콜백 초기화
+    this.aiLayerUpdateCallbacks = [];
+    // ✅ 카운트다운 콜백 초기화
+    this.countdownStartCallbacks = [];
+    // ✅ 크기 조절 콜백 초기화
+    this.resizeCallbacks = [];
   }
 
   // 범용 이벤트 메서드 (no-op, 프로토콜 미지원)
@@ -320,6 +375,32 @@ export class WebSocketSignalingService implements ISignalingService {
     );
   }
 
+  // ✅ AI 레이어 전송
+  sendAILayer(x: number, y: number, width: number, height: number): void {
+    if (!this._socket) return;
+    const data: AILayerRequest = {
+      roomCode: this.roomCode,
+      userId: this.userId,
+      x,
+      y,
+      width,
+      height,
+    };
+    console.log(`📤 [Socket.IO] ai-layer 전송:`, data);
+    this._socket.emit("ai-layer", data);
+  }
+
+  // ✅ 카운트다운 시작 전송
+  sendCountdownStart(): void {
+    if (!this._socket) return;
+    const data: CountdownStartRequest = {
+      roomCode: this.roomCode,
+      userId: this.userId,
+    };
+    console.log(`📤 [Socket.IO] countdown-start 전송:`, data);
+    this._socket.emit("countdown-start", data);
+  }
+
   onUserDisconnected(callback: (data: UserDisconnectedEvent) => void): void {
     this.userDisconnectedCallbacks.push(callback);
   }
@@ -330,6 +411,30 @@ export class WebSocketSignalingService implements ISignalingService {
 
   onUserKicked(callback: (data: UserKickedEvent) => void): void {
     this.userKickedCallbacks.push(callback);
+  }
+
+  // ✅ Cut 이벤트 콜백 등록
+  onCutProcessing(callback: (data: CutProcessingEvent) => void): void {
+    this.cutProcessingCallbacks.push(callback);
+  }
+
+  onCutEnhanced(callback: (data: CutEnhancedEvent) => void): void {
+    this.cutEnhancedCallbacks.push(callback);
+  }
+
+  // ✅ AI 레이어 콜백 등록
+  onAILayerUpdate(callback: (data: AILayerUpdated) => void): void {
+    this.aiLayerUpdateCallbacks.push(callback);
+  }
+
+  // ✅ 카운트다운 콜백 등록
+  onCountdownStart(callback: (data: CountdownStarted) => void): void {
+    this.countdownStartCallbacks.push(callback);
+  }
+
+  // ✅ 크기 조절 콜백 등록
+  onResize(callback: (data: ResizeUpdated) => void): void {
+    this.resizeCallbacks.push(callback);
   }
 
   sendOffer(targetId: string, offer: RTCSessionDescriptionInit): void {

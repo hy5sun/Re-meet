@@ -1,3 +1,4 @@
+// src/api/roomService.ts
 /**
  * 단색 배경 설정
  */
@@ -141,6 +142,91 @@ export const sendInvitation = async (
       }
     }
 
+    throw error;
+  }
+};
+
+/**
+ * 중간 결과물 업로드 (원본)
+ * - 재촬영 시 빠른 피드백용
+ * - 방장만 호출 가능
+ */
+export const uploadCutOriginal = async (
+  roomCode: string,
+  imageFile: File,
+) => {
+  const formData = new FormData();
+  formData.append("image", imageFile);
+
+  try {
+    const response = await apiClient.post(
+      `/rooms/${roomCode}/cuts`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    return response.data.data;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "response" in error) {
+      const errorData = (error as any).response?.data;
+      if (errorData) {
+        throw new Error(errorData.message || "촬영 이미지 업로드 실패");
+      }
+    }
+    throw error;
+  }
+};
+
+/**
+ * 중간 결과물 업로드 (화질 향상)
+ * - 최종 사진 선택 시 사용
+ * - AI 업스케일링 적용
+ * - 방장만 호출 가능
+ */
+export const uploadCutEnhanced = async (
+  roomCode: string,
+  imageFile: File,
+) => {
+  const formData = new FormData();
+  formData.append("image", imageFile);
+
+  try {
+    const response = await apiClient.post(
+      `/rooms/${roomCode}/cuts/enhance`,
+      formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
+    );
+    return response.data.data;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "response" in error) {
+      const errorData = (error as any).response?.data;
+      if (errorData) {
+        throw new Error(errorData.message || "화질 향상 이미지 업로드 실패");
+      }
+    }
+    throw error;
+  }
+};
+
+/**
+ * 중간 결과물 조회
+ * - 모든 참가자가 호출 가능
+ * - 최신 촬영 결과 확인용
+ */
+export const getRoomCuts = async (roomCode: string) => {
+  try {
+    const response = await apiClient.get(`/rooms/${roomCode}/cuts`);
+    return response.data.data;
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "response" in error) {
+      const errorData = (error as any).response?.data;
+      if (errorData) {
+        throw new Error(errorData.message || "촬영 결과 조회 실패");
+      }
+    }
     throw error;
   }
 };

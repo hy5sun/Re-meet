@@ -1,5 +1,4 @@
 import type { ISignalingService } from "./types";
-import { MockSignalingService } from "./MockSignalingService";
 import { WebSocketSignalingService } from "./WebSocketSignalingService";
 
 /**
@@ -17,19 +16,19 @@ export class SignalingFactory {
   static create(): ISignalingService {
     // 기존 인스턴스가 있고 연결 중이면 재사용
     if (this.instance && this.instance.isConnected()) {
-      console.log("♻️ [Factory] 기존 시그널링 서비스 재사용");
       return this.instance;
     }
 
-    const useMock = import.meta.env.VITE_USE_MOCK_SIGNALING === "true";
+    // const useMock = import.meta.env.VITE_USE_MOCK_SIGNALING === "true";
+    // if (useMock) {
+    //   console.log("🎭 [Factory] Mock 시그널링 서비스 생성");
+    //   this.instance = new MockSignalingService();
+    // } else {
+    //   console.log("🌐 [Factory] WebSocket 시그널링 서비스 생성");
+    //   this.instance = new WebSocketSignalingService();
+    // }
 
-    if (useMock) {
-      console.log("🎭 [Factory] Mock 시그널링 서비스 생성");
-      this.instance = new MockSignalingService();
-    } else {
-      console.log("🌐 [Factory] WebSocket 시그널링 서비스 생성");
-      this.instance = new WebSocketSignalingService();
-    }
+    this.instance = new WebSocketSignalingService();
 
     return this.instance;
   }

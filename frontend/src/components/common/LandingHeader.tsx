@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Menu, X, LogOut } from "lucide-react";
+import { Menu, X, Home, LogOut } from "lucide-react"; // Home 아이콘 추가
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -24,9 +24,9 @@ export default function LandingHeader() {
   // 방 코드 입력값.
   const [roomCode, setRoomCode] = useState("");
 
-  // 메뉴 공통 버튼 스타일.
+  // 메뉴 공통 버튼 스타일 (주요 기능용)
   const menuItemClass =
-    "w-full rounded-2xl px-4 py-3 text-left text-xl font-semibold text-slate-700 transition-colors hover:bg-white/70 hover:text-sky-600";
+    "w-full rounded-2xl px-4 py-3 text-left text-xl font-semibold text-slate-700 transition-all hover:bg-white/70 hover:text-sky-600 active:scale-95";
 
   // 메뉴를 닫는 공통 유틸.
   const closeMenu = () => setIsMenuOpen(false);
@@ -63,7 +63,7 @@ export default function LandingHeader() {
   return (
     <>
       {/* 상단 고정 헤더: 햄버거 + 로고 */}
-      <nav className="fixed -top-1 z-[90] flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
         {/* 햄버거 버튼: 사이드 메뉴 토글 */}
         <button
           type="button"
@@ -90,13 +90,14 @@ export default function LandingHeader() {
 
       {/* 좌측 사이드 메뉴 (햄버거로 열고 닫는 드로어) */}
       <aside
-        className={`fixed left-0 top-0 z-[85] h-full w-[min(22rem,82vw)] border-r border-white/70 bg-white/70 px-5 pt-24 shadow-2xl backdrop-blur-2xl transition-transform duration-300 md:px-6 md:pt-24 ${
+        className={`fixed left-0 top-0 z-85 h-full w-[min(22rem,82vw)] border-r border-white/70 bg-white/80 px-5 pt-24 shadow-2xl backdrop-blur-2xl transition-transform duration-300 md:px-6 md:pt-24 ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full">
           {isAuthenticated ? (
             <>
+              {/* 유저 정보 섹션 */}
               <div className="pb-6 mb-4 border-b border-slate-200/50 px-4">
                 <span className="text-l font-bold text-slate-800 block">
                   안녕하세요, {' '}                  
@@ -107,7 +108,21 @@ export default function LandingHeader() {
               </div>
               
               <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
-                <div className="space-y-2">
+                <div className="space-y-1">
+                  {/* [차별화된 스타일] 홈으로 버튼: 리스트 최상단 배치 */}
+                  <button 
+                    type="button" 
+                    onClick={() => move("/")} 
+                    className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-lg font-medium text-slate-400 transition-all hover:text-sky-600 mb-1"
+                  >
+                    <Home size={20} strokeWidth={2} className="transition-transform group-hover:-translate-y-0.5" />
+                    <span>홈으로 돌아가기</span>
+                  </button>
+
+                  {/* 시각적 구분을 위한 연한 라인 */}
+                  <div className="h-px w-full bg-slate-200/40 my-3 mx-2" />
+
+                  {/* 주요 기능 메뉴들 */}
                   <button type="button" onClick={() => move("/pre-photo/select-ai")} className={menuItemClass}>
                     사진 찍기
                   </button>
@@ -126,12 +141,14 @@ export default function LandingHeader() {
                 </div>
               </div>
 
-              <div className="mt-auto pb-10 pt-4 ">
+              {/* 하단 로그아웃 섹션 */}
+              <div className="mt-auto pb-10 pt-4 border-t border-slate-200/40">
                 <button
                   onClick={handleLogout}
-                  className="flex items-center gap-3 w-full rounded-2xl px-4 py-3 text-left text-lg font-semibold text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                  className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-lg font-medium text-slate-400 transition-all hover:bg-red-50 hover:text-red-500"
                 >
-                  로그아웃
+                  <LogOut size={20} strokeWidth={2} className="transition-transform group-hover:translate-x-0.5" />
+                  <span>로그아웃</span>
                 </button>
               </div>
             </>
@@ -157,20 +174,19 @@ export default function LandingHeader() {
         </div>
       </aside>
 
-      {/* 방 입장 모달: aside 밖에서 렌더링 */}
+      {/* 방 입장 모달 */}
       <JoinRoomModal
         isOpen={isJoinModalOpen}
         onClose={() => {
           setIsJoinModalOpen(false);
-          setRoomCode(""); // 모달 닫을 때 입력값 초기화
+          setRoomCode(""); 
         }}
         value={roomCode}
         onChange={setRoomCode}
         onConfirm={() => {
-          // TODO: 방 코드 입장 로직 연결
           console.log("join room code:", roomCode);
           setIsJoinModalOpen(false);
-          setRoomCode(""); // 확인 후 입력값 초기화
+          setRoomCode("");
         }}
       />
     </>

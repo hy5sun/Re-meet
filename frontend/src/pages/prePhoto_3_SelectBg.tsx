@@ -1,3 +1,4 @@
+// src/pages/prePhoto_3_SelectBg.tsx 참고용 페이지
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, ChevronRight, Volume2 } from "lucide-react";

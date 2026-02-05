@@ -1,3 +1,4 @@
+// src/components/photobooth/CompositionCanvas.tsx
 import React, { useRef, useState, useEffect } from "react";
 import { useBackgroundRemoval } from "@/hooks/useBackgroundRemoval";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
@@ -60,7 +61,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   // Store hooks
   const { setLayers } = usePhotoBoothStore();
   const myUserId = useAuthStore((state) => state.user?.id);
-  const { peers, sendMove, sendResize } = useWebRTCStore();
+  const { peers, sendMove, sendResize, sendAILayer, aiLayer } = useWebRTCStore();
   const isHost = useRoomStore((state) => state.isHost());
   const participants = useRoomStore((state) => state.roomInfo?.participants || []);
 
@@ -84,28 +85,50 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     maskCanvasRef,
   } = useBackgroundRemoval();
 
-  // WebRTC processed stream 전송: outputCanvasRef의 captureStream을 myStream으로 등록
+  // WebRTC 스트림 등록 - 배경 제거 준비 완료 후에만 실행
   const { setMyStream } = useWebRTCStore();
-  useEffect(() => {
-    if (bgRemovalOutputRef.current) {
-      const processedStream = bgRemovalOutputRef.current.captureStream(30); // 30fps
-      setMyStream(processedStream);
-    }
-  }, [bgRemovalOutputRef.current, setMyStream]);
+  const streamRegisteredRef = useRef(false);
 
-  // (peer별 background removal hook 오용 코드 제거됨)
+  useEffect(() => {
+    // 배경 제거가 준비되고, 스트림이 아직 등록되지 않았을 때만 실행
+    if (isBgRemovalReady && bgRemovalOutputRef.current && !streamRegisteredRef.current) {
+      console.log('[CompositionCanvas] Registering processed stream to WebRTC');
+      
+      // 짧은 지연 후 스트림 등록 (첫 프레임 렌더링 대기)
+      const timer = setTimeout(() => {
+        if (bgRemovalOutputRef.current) {
+          try {
+            const processedStream = bgRemovalOutputRef.current.captureStream(30);
+            console.log('[CompositionCanvas] Captured stream tracks:', 
+              processedStream.getVideoTracks().length);
+            
+            setMyStream(processedStream);
+            streamRegisteredRef.current = true;
+            
+            console.log('[CompositionCanvas] ✅ Processed stream registered successfully');
+          } catch (error) {
+            console.error('[CompositionCanvas] Failed to capture/register stream:', error);
+          }
+        }
+      }, 100); // 100ms 지연으로 첫 프레임 렌더링 보장
+
+      return () => clearTimeout(timer);
+    }
+  }, [isBgRemovalReady, bgRemovalOutputRef, setMyStream]);
 
   // State
   const [isActive, setIsActive] = useState(false);
   const [fps, setFps] = useState(0);
   const [videoLayers, setVideoLayers] = useState<VideoLayer[]>([]);
+  
   // Always generate layers from participants (roomInfo.participants)
   useEffect(() => {
     if (!participants || participants.length === 0 || !myUserId) {
       setVideoLayers([]);
       return;
     }
-    // My layer first
+    
+    // My layer first - 본인만 이동 가능
     const userLayer: VideoLayer | null = participants.find(p => p.id === myUserId)
       ? {
           id: myUserId,
@@ -115,11 +138,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           y: peers[myUserId]?.position?.y ?? compositionConfig.userY,
           width: peers[myUserId]?.width ?? compositionConfig.userWidth,
           height: peers[myUserId]?.height ?? compositionConfig.userHeight,
-          draggable: true,
+          draggable: true, // ✅ 본인만 이동 가능
           zIndex: 1,
         }
       : null;
-    // Peers (all except me)
+    
+    // Peers (all except me) - 다른 사람 레이어는 이동 불가
     const peerLayers: VideoLayer[] = participants
       .filter(p => p.id !== myUserId)
       .map((p, idx) => {
@@ -132,30 +156,34 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           y: peer?.position?.y ?? (compositionConfig.userY + 60 * (idx + 1)),
           width: peer?.width ?? compositionConfig.userWidth,
           height: peer?.height ?? compositionConfig.userHeight,
-          draggable: true,
+          draggable: false, // ✅ 다른 사람 레이어는 이동 불가
           zIndex: 2 + idx,
         };
       });
-    // AI video as a peer-like layer (host only can move/resize)
-    const aiLayer: VideoLayer = {
+    
+    // ✅ AI video - WebRTC Store의 aiLayer 상태 사용 (동기화됨)
+    const aiLayerObj: VideoLayer = {
       id: 'ai-video',
       name: 'AI 영상',
       type: 'ai',
-      x: compositionConfig.companionX,
-      y: compositionConfig.companionY,
-      width: compositionConfig.companionWidth,
-      height: compositionConfig.companionHeight,
-      draggable: !!isHost,
+      x: aiLayer.x,
+      y: aiLayer.y,
+      width: aiLayer.width,
+      height: aiLayer.height,
+      draggable: isHost, // ✅ 호스트만 이동 가능
       isAI: true,
       zIndex: 100,
     };
+    
     const layers: VideoLayer[] = [
       ...(userLayer ? [userLayer] : []),
       ...peerLayers,
-      aiLayer,
+      aiLayerObj,
     ];
+    
     setVideoLayers(layers);
-  }, [participants, peers, compositionConfig, isHost, myUserId]);
+  }, [participants, peers, compositionConfig, isHost, myUserId, aiLayer]);
+  
   const [selectedLayer, setSelectedLayer] = useState<VideoLayer | null>(null);
   const [draggedLayer, setDraggedLayer] = useState<VideoLayer | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -167,14 +195,14 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
   // Refs for performance
   const videoLayersRef = useRef(videoLayers);
+  
   // Keep videoLayersRef in sync with videoLayers state
   useEffect(() => {
     videoLayersRef.current = videoLayers;
-    console.log('[CompositionCanvas] videoLayersRef updated', videoLayers);
   }, [videoLayers]);
+  
   const selectedLayerRef = useRef<VideoLayer | null>(null);
   const resizingLayerRef = useRef<VideoLayer | null>(null);
-  // const resizeHandleRef = useRef<string | null>(null); // unused
   const draggedLayerRef = useRef<VideoLayer | null>(null);
   const isDraggingRef = useRef(false);
   const dragOffsetRef = useRef({ x: 0, y: 0 });
@@ -184,6 +212,20 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const tempHiddenSelectionRef = useRef(false);
   const onCompleteRef = useRef(countdown.onComplete);
   const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ✅ Ref 동기화 - 상태가 변경될 때마다 ref 업데이트
+  useEffect(() => {
+    selectedLayerRef.current = selectedLayer;
+  }, [selectedLayer]);
+
+  useEffect(() => {
+    resizingLayerRef.current = resizingLayer;
+  }, [resizingLayer]);
+
+  useEffect(() => {
+    draggedLayerRef.current = draggedLayer;
+    isDraggingRef.current = isDragging;
+  }, [draggedLayer, isDragging]);
 
   // Animation refs
   const animationIdRef = useRef(0);
@@ -216,9 +258,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     }
   };
 
-
-
-
   // Setup participant video elements
   useEffect(() => {
     videoLayers.forEach((layer) => {
@@ -231,6 +270,13 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
               : peers[layer.id]?.stream || null;
 
           if (stream && video.srcObject !== stream) {
+            console.log(`[CompositionCanvas] 🔄 Updating video stream for ${layer.id}`, {
+              isMyStream: layer.id === myUserId,
+              hasVideoTracks: stream.getVideoTracks().length,
+              videoTrackEnabled: stream.getVideoTracks()[0]?.enabled,
+              videoTrackReadyState: stream.getVideoTracks()[0]?.readyState,
+            });
+            
             video.srcObject = stream;
             video.play().catch((err) => console.warn("Video play failed:", err));
           }
@@ -248,8 +294,17 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             : peers[layer.id]?.stream || null;
 
         if (stream) {
+          console.log(`[CompositionCanvas] ✨ Creating new video element for ${layer.id}`, {
+            isMyStream: layer.id === myUserId,
+            hasVideoTracks: stream.getVideoTracks().length,
+            videoTrackEnabled: stream.getVideoTracks()[0]?.enabled,
+            videoTrackReadyState: stream.getVideoTracks()[0]?.readyState,
+          });
+          
           video.srcObject = stream;
           video.play().catch((err) => console.warn("Video play failed:", err));
+        } else {
+          console.warn(`[CompositionCanvas] ⚠️ No stream available for ${layer.id}`);
         }
 
         participantVideoRefs.current[layer.id] = video;
@@ -273,6 +328,26 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     });
     return () => unsubscribe();
   }, []);
+
+  // peers의 width/height 실시간 동기화
+  useEffect(() => {
+    setVideoLayers((prev) =>
+      prev.map((layer) => {
+        if (layer.type === "user" && peers[layer.id]) {
+          const peer = peers[layer.id];
+          // peer에 width/height가 있으면 반영
+          if (typeof peer.width === "number" && typeof peer.height === "number") {
+            return {
+              ...layer,
+              width: peer.width,
+              height: peer.height,
+            };
+          }
+        }
+        return layer;
+      })
+    );
+  }, [peers]);
 
   // Background removal ready callback
   useEffect(() => {
@@ -315,9 +390,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const getLayerAtPos = (x: number, y: number): VideoLayer | null => {
     for (let i = videoLayers.length - 1; i >= 0; i--) {
       const layer = videoLayers[i];
-      // Only allow host to select AI layer
-      if (layer.isAI && !isHost) continue;
+      
+      // ✅ draggable이 false면 선택 불가
       if (!layer.draggable) continue;
+      
       if (
         x >= layer.x &&
         x <= layer.x + layer.width &&
@@ -378,6 +454,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
     const pos = getCanvasMousePos(e);
 
+    // 선택된 레이어의 리사이즈 핸들 체크
     if (selectedLayer) {
       const handle = getResizeHandle(selectedLayer, pos.x, pos.y);
       if (handle) {
@@ -394,10 +471,11 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       }
     }
 
+    // 레이어 선택 또는 선택 해제
     const layer = getLayerAtPos(pos.x, pos.y);
+    
     if (layer) {
-      // Only host can drag/resize AI layer
-      if (layer.isAI && !isHost) return;
+      // ✅ 레이어 클릭 - 선택 및 드래그 시작
       setSelectedLayer(layer);
       setIsDragging(true);
       setDraggedLayer(layer);
@@ -407,6 +485,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       };
       shouldReorderRef.current = true;
     } else {
+      // ✅ 외부 클릭 - 선택 해제
       setSelectedLayer(null);
     }
   };
@@ -417,8 +496,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     const pos = getCanvasMousePos(e);
 
     if (resizingLayer && resizeHandle) {
-      // Only host can resize AI layer
-      if (resizingLayer.isAI && !isHost) return;
+      // ✅ 리사이즈 중
       const deltaX = pos.x - resizeStartMouseRef.current.x;
       const deltaY = pos.y - resizeStartMouseRef.current.y;
 
@@ -455,9 +533,13 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
                 break;
             }
 
+            // ✅ 실시간 동기화
             if (layer.id === myUserId) {
               sendMove(newX, newY);
               sendResize(newWidth, newHeight);
+            } else if (layer.isAI && isHost) {
+              // ✅ AI 레이어 리사이즈 동기화
+              sendAILayer(newX, newY, newWidth, newHeight);
             }
 
             return {
@@ -471,28 +553,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           return layer;
         })
       );
-      // peers의 width/height가 변경되면 videoLayers에도 반영 (실시간 크기 동기화)
-      useEffect(() => {
-        setVideoLayers((prev) =>
-          prev.map((layer) => {
-            if (layer.type === "user" && peers[layer.id]) {
-              const peer = peers[layer.id];
-              // peer에 width/height가 있으면 반영
-              if (typeof peer.width === "number" && typeof peer.height === "number") {
-                return {
-                  ...layer,
-                  width: peer.width,
-                  height: peer.height,
-                };
-              }
-            }
-            return layer;
-          })
-        );
-      }, [peers]);
     } else if (isDragging && draggedLayer) {
-      // Only host can drag AI layer
-      if (draggedLayer.isAI && !isHost) return;
+      // ✅ 드래그 중
       setVideoLayers((prev) =>
         prev.map((layer) => {
           if (layer.id === draggedLayer.id) {
@@ -507,8 +569,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
               Math.min(pos.y - dragOffsetRef.current.y, compositionConfig.canvasHeight - halfHeight)
             );
 
+            // ✅ 실시간 동기화
             if (layer.id === myUserId) {
               sendMove(newX, newY);
+            } else if (layer.isAI && isHost) {
+              // ✅ AI 레이어 이동 동기화
+              sendAILayer(newX, newY, layer.width, layer.height);
             }
 
             return { ...layer, x: newX, y: newY };
@@ -517,6 +583,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         })
       );
     } else {
+      // ✅ Hover 상태 업데이트
       const layer = getLayerAtPos(pos.x, pos.y);
       setHoverLayer(layer);
 
@@ -530,23 +597,24 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   };
 
   const handleMouseUp = () => {
+    // ✅ 레이어 순서 동기화 (드래그 완료 시)
     if (shouldReorderRef.current && draggedLayer) {
       const newStoreLayersOrder = videoLayersRef.current
         .map((l, idx) => ({
           id: l.id,
           name: l.name,
-          // For compatibility with Layer type in store, map 'ai' to 'background'
           type: l.type === 'ai' ? 'background' : 'user',
           x: l.x,
           y: l.y,
           width: l.width,
           height: l.height,
           zIndex: idx + 1,
-        })) as any; // Type assertion for Layer[]
+        })) as any;
       setLayers(newStoreLayersOrder);
       shouldReorderRef.current = false;
     }
 
+    // ✅ 드래그/리사이즈 상태 초기화
     setIsDragging(false);
     setDraggedLayer(null);
     setResizingLayer(null);
@@ -562,10 +630,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     setHoverHandle(null);
   };
 
-  // Composition render loop
+  // Composition render loop - 배경 제거 처리 및 레이어 합성
   useEffect(() => {
     if (!isActive || !isBgRemovalReady) {
-      console.log('[CompositionCanvas] Not active or background removal not ready');
       return;
     }
 
@@ -575,12 +642,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     const outputCanvas = outputCanvasRef.current;
     const bgRemovalCanvas = bgRemovalOutputRef.current;
 
-    console.log('[CompositionCanvas] Video/Canvas refs', {
-      idleVideo, poseVideo, userVideo, outputCanvas, bgRemovalCanvas
-    });
-
     if (!idleVideo || !poseVideo || !userVideo || !outputCanvas || !bgRemovalCanvas) {
-      console.log('[CompositionCanvas] One or more video/canvas refs are null');
       return;
     }
 
@@ -591,14 +653,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     });
 
     if (!ctx) {
-      console.log('[CompositionCanvas] Failed to get 2d context');
       return;
     }
 
     if (outputCanvas.width !== compositionConfig.canvasWidth) {
       outputCanvas.width = compositionConfig.canvasWidth;
       outputCanvas.height = compositionConfig.canvasHeight;
-      console.log('[CompositionCanvas] Set outputCanvas size', outputCanvas.width, outputCanvas.height);
     }
 
     if (!offscreenCanvasRef.current) {
@@ -606,11 +666,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       offscreen.width = compositionConfig.canvasWidth;
       offscreen.height = compositionConfig.canvasHeight;
       offscreenCanvasRef.current = offscreen;
-      console.log('[CompositionCanvas] Created offscreenCanvas');
     } else if (offscreenCanvasRef.current.width !== compositionConfig.canvasWidth) {
       offscreenCanvasRef.current.width = compositionConfig.canvasWidth;
       offscreenCanvasRef.current.height = compositionConfig.canvasHeight;
-      console.log('[CompositionCanvas] Resized offscreenCanvas');
     }
 
     if (!lastValidForegroundRef.current) {
@@ -618,7 +676,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       prevFrame.width = compositionConfig.userWidth;
       prevFrame.height = compositionConfig.userHeight;
       lastValidForegroundRef.current = prevFrame;
-      console.log('[CompositionCanvas] Created lastValidForegroundRef');
     }
 
     lastFrameTimeRef.current = performance.now();
@@ -657,7 +714,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           bgRemovalProcessFrame(userVideo)
             .then(() => {
               const prevFrameCtx = lastValidForegroundRef.current?.getContext("2d");
-              if (prevFrameCtx && bgRemovalCanvas && bgRemovalCanvas.width > 0) {
+              if (prevFrameCtx && bgRemovalCanvas && bgRemovalCanvas.width > 0 && bgRemovalCanvas.height > 0) {
                 prevFrameCtx.clearRect(
                   0,
                   0,
@@ -673,6 +730,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
                 );
               }
             })
+            .catch((error) => {
+              console.error('[CompositionCanvas] Background removal error:', error);
+            })
             .finally(() => {
               isProcessingFrameRef.current = false;
             });
@@ -681,7 +741,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         if (bgVideo.readyState >= 2 && offscreenCanvasRef.current) {
           const offscreenCtx = offscreenCanvasRef.current.getContext("2d");
           if (!offscreenCtx) {
-            console.log('[CompositionCanvas] Failed to get offscreen 2d context');
             return;
           }
 
@@ -693,13 +752,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             compositionConfig.canvasHeight
           );
 
-          // Render all layers in zIndex order
           const sortedLayers = [...videoLayersRef.current].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
-          console.log('[CompositionCanvas] Rendering layers', sortedLayers);
-
+    
           sortedLayers.forEach((layer) => {
             if (layer.type === "ai" && bgVideo.readyState >= 2) {
-              // Draw AI video (host controls position/size)
               offscreenCtx.globalCompositeOperation = "source-over";
               offscreenCtx.drawImage(
                 bgVideo,
@@ -712,14 +768,11 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
                 layer.width,
                 layer.height
               );
-              console.log('[CompositionCanvas] Drew AI layer', layer);
-
+              
               if (
                 !tempHiddenSelectionRef.current &&
                 layer.draggable &&
-                ((isDraggingRef.current && draggedLayerRef.current?.id === layer.id) ||
-                  resizingLayerRef.current?.id === layer.id ||
-                  selectedLayerRef.current?.id === layer.id)
+                selectedLayerRef.current?.id === layer.id
               ) {
                 offscreenCtx.strokeStyle = "#4CAF50";
                 offscreenCtx.lineWidth = 2;
@@ -727,6 +780,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
                 const handleSize = 12;
                 offscreenCtx.fillStyle = "#4CAF50";
+                
                 offscreenCtx.fillRect(
                   layer.x - handleSize / 2,
                   layer.y - handleSize / 2,
@@ -755,35 +809,64 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             } else if (layer.type === "user") {
               const videoEl =
                 layer.id === myUserId
-                  ? userVideoRef.current
+                  ? bgRemovalCanvas
                   : participantVideoRefs.current[layer.id];
 
-              if (videoEl && videoEl.readyState >= 2 && videoEl.srcObject) {
+              if (videoEl && (
+                (videoEl instanceof HTMLCanvasElement) ||
+                (videoEl.readyState >= 2 && videoEl.srcObject)
+              )) {
                 offscreenCtx.save();
                 offscreenCtx.translate(layer.x + layer.width, layer.y);
                 offscreenCtx.scale(-1, 1);
                 offscreenCtx.globalCompositeOperation = "source-over";
-                offscreenCtx.drawImage(
-                  videoEl,
-                  0,
-                  0,
-                  videoEl.videoWidth,
-                  videoEl.videoHeight,
-                  0,
-                  0,
-                  layer.width,
-                  layer.height
-                );
+                
+                if (videoEl instanceof HTMLCanvasElement) {
+                  offscreenCtx.drawImage(
+                    videoEl,
+                    0,
+                    0,
+                    videoEl.width,
+                    videoEl.height,
+                    0,
+                    0,
+                    layer.width,
+                    layer.height
+                  );
+                } else {
+                  offscreenCtx.drawImage(
+                    videoEl,
+                    0,
+                    0,
+                    videoEl.videoWidth,
+                    videoEl.videoHeight,
+                    0,
+                    0,
+                    layer.width,
+                    layer.height
+                  );
+                }
+                
                 offscreenCtx.restore();
-                console.log('[CompositionCanvas] Drew user/peer layer', layer);
+              } else if (layer.id !== myUserId) {
+                const peerStream = peers[layer.id]?.stream;
+                if (!videoEl) {
+                  console.warn(`[CompositionCanvas] ⚠️ No video element for peer ${layer.id}`);
+                } else if (videoEl.readyState < 2) {
+                  console.warn(`[CompositionCanvas] ⚠️ Peer ${layer.id} video not ready`, {
+                    readyState: videoEl.readyState,
+                    hasStream: !!peerStream,
+                    hasTracks: peerStream?.getVideoTracks().length,
+                  });
+                } else if (!videoEl.srcObject) {
+                  console.warn(`[CompositionCanvas] ⚠️ Peer ${layer.id} has no srcObject`);
+                }
               }
 
               if (
                 !tempHiddenSelectionRef.current &&
                 layer.draggable &&
-                ((isDraggingRef.current && draggedLayerRef.current?.id === layer.id) ||
-                  resizingLayerRef.current?.id === layer.id ||
-                  selectedLayerRef.current?.id === layer.id)
+                selectedLayerRef.current?.id === layer.id
               ) {
                 offscreenCtx.strokeStyle = "#4CAF50";
                 offscreenCtx.lineWidth = 2;
@@ -791,6 +874,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
                 const handleSize = 12;
                 offscreenCtx.fillStyle = "#4CAF50";
+
                 offscreenCtx.fillRect(
                   layer.x - handleSize / 2,
                   layer.y - handleSize / 2,
@@ -826,7 +910,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             compositionConfig.canvasHeight
           );
           ctx.drawImage(offscreenCanvasRef.current, 0, 0);
-          console.log('[CompositionCanvas] Drew offscreenCanvas to outputCanvas');
         }
       } catch (err) {
         console.error("[CompositionCanvas] 렌더링 오류:", err);
@@ -843,7 +926,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         animationIdRef.current = 0;
       }
     };
-  }, [isActive, isBgRemovalReady, compositionConfig, isCapturing, myUserId]);
+  }, [isActive, isBgRemovalReady, compositionConfig, isCapturing, myUserId, peers, bgRemovalProcessFrame]);
 
   // Countdown logic
   useEffect(() => {
@@ -874,6 +957,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
                   onCompleteRef.current();
                 }
                 tempHiddenSelectionRef.current = false;
+                // ✅ 캡처 완료 후 선택 해제
                 setSelectedLayer(null);
               });
             });
@@ -954,7 +1038,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
       setIsActive(true);
 
-      // Canvas 준비 콜백
       if (outputCanvasRef.current && onCanvasReady) {
         onCanvasReady(outputCanvasRef.current);
       }
@@ -965,13 +1048,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     return () => {
       isMounted = false;
       setIsActive(false);
-        // stopCamera();
-        // resetBgRemoval();
+      streamRegisteredRef.current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoUrls.idleVideoUrl, videoUrls.poseVideoUrl]); // onCanvasReady, resetBgRemoval 제거
+  }, [videoUrls.idleVideoUrl, videoUrls.poseVideoUrl, onCanvasReady]);
 
-  // 커서 스타일 계산
   const getCursorStyle = () => {
     if (resizingLayer && resizeHandle) {
       switch (resizeHandle) {
@@ -986,7 +1066,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       }
     }
     if (hoverHandle) {
-      // hover 중인 핸들에 따라 커서 변경
       switch (hoverHandle) {
         case "nw":
           return "nwse-resize";
@@ -999,14 +1078,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       }
     }
     if (isDragging) return "grabbing";
-    // 레이어 위에 hover 중일 때만 grab, 아니면 default
     if (hoverLayer) return "grab";
     return "default";
   };
 
   return (
     <div className={`relative ${className}`}>
-      {/* 메인 출력 Canvas */}
       <div className="w-full h-full overflow-hidden rounded-lg">
         <canvas
           ref={outputCanvasRef}
@@ -1021,13 +1098,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         />
       </div>
 
-      {/* 카운트다운 오버레이 - 오른쪽 상단 */}
       {countdown.isActive && countdownValue > 0 && (
-        <div className="absolute top-8 right-8 flex items-center justify-center pointer-events-none z-20">
+        <div className="absolute top-10 right-10 flex items-center justify-center pointer-events-none z-20">
           <div className="relative">
-            {/* 배경 구체 */}
             <div className="absolute inset-0 bg-black/40 rounded-full blur-xl"></div>
-            {/* 카운트 숫자 */}
             <div className="relative text-8xl font-bold text-white drop-shadow-[0_0_30px_rgba(255,255,255,0.5)] animate-pulse">
               {countdownValue}
             </div>
@@ -1035,12 +1109,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         </div>
       )}
 
-      {/* FPS 표시 */}
       <div className="absolute top-4 right-4 px-3 py-1.5 bg-black/70 text-white text-sm font-mono rounded">
         {fps} FPS
       </div>
 
-      {/* MediaPipe 준비 상태 */}
       {!isBgRemovalReady && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-white">
           <div className="text-center">
@@ -1050,7 +1122,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         </div>
       )}
 
-      {/* 숨겨진 요소들 */}
       <div className="hidden">
         <video ref={idleVideoRef} playsInline muted loop preload="auto" />
         <video ref={poseVideoRef} playsInline muted loop preload="auto" />
@@ -1059,8 +1130,6 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         <canvas ref={maskCanvasRef} />
         <canvas ref={bgRemovalOutputRef} />
       </div>
-
-
     </div>
   );
 }

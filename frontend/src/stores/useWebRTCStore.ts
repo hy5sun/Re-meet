@@ -1,4 +1,4 @@
-// src/stores/useWebRTCStore.ts (기존 파일 수정)
+// src/stores/useWebRTCStore.ts 
 import { create } from "zustand";
 import type { ISignalingService } from "@/services/signaling";
 import { SignalingFactory } from "@/services/signaling";
@@ -6,6 +6,7 @@ import { PeerConnection } from "@/utils/webrtc/PeerConnection";
 import type { LayerInfo } from "@/services/signaling/types";
 import { useRoomStore } from "./useRoomStore";
 import { useAuthStore } from "./useAuthStore";
+import { usePhotoBoothStore } from "./photoBoothStore";
 
 interface PeerState {
   id: string;
@@ -30,6 +31,14 @@ interface PendingIceCandidate {
   candidate: RTCIceCandidateInit;
 }
 
+// ✅ AI 레이어 상태
+interface AILayerState {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 interface WebRTCState {
   // 기본 정보
   myUserId: string;
@@ -50,6 +59,9 @@ interface WebRTCState {
 
   // 레이어 정보
   layers: LayerInfo[];
+
+  // ✅ AI 레이어 상태
+  aiLayer: AILayerState;
 
   // Pending signals (myStream이 없을 때 받은 시그널 버퍼링)
   pendingOffers: PendingOffer[];
@@ -102,9 +114,17 @@ interface WebRTCState {
   sendToAll: (eventType: string, payload: unknown) => void;
   sendToOthers: (eventType: string, payload: unknown) => void;
   sendToUser: (targetId: string, eventType: string, payload: unknown) => void;
+  
   // 크기 동기화
   sendResize: (width: number, height: number) => void;
   updatePeerSize: (id: string, width: number, height: number) => void;
+
+  // ✅ AI 레이어 동기화
+  sendAILayer: (x: number, y: number, width: number, height: number) => void;
+  updateAILayer: (x: number, y: number, width: number, height: number) => void;
+
+  // ✅ 카운트다운 동기화
+  sendCountdownStart: () => void;
 }
 
 export const useWebRTCStore = create<WebRTCState>((set, get) => ({
@@ -119,6 +139,12 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   isAudioEnabled: true,
   isVideoEnabled: true,
   layers: [],
+  aiLayer: {
+    x: 427,
+    y: 0,
+    width: 427,
+    height: 480,
+  },
   pendingOffers: [],
   pendingIceCandidates: [],
 
@@ -181,6 +207,28 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     // 시그널링 이벤트 리스너 등록
     // ============================================
 
+    // Cut 처리 시작 이벤트
+    service.onCutProcessing((data) => {
+      console.log(`🔄 [cut-processing]`, data);
+      // photoBoothStore에 로딩 상태 설정
+      usePhotoBoothStore.getState().setCutProcessing(true);
+    });
+
+    // Cut 처리 완료 이벤트
+    service.onCutEnhanced((data) => {
+      console.log(`✅ [cut-enhanced]`, data);
+      // photoBoothStore에 로딩 상태 해제
+      usePhotoBoothStore.getState().setCutProcessing(false);
+      
+      if (data.status === "completed" && data.imageUrl) {
+        // 처리 완료 시 이미지 URL 업데이트
+        usePhotoBoothStore.getState().setEnhancedImageUrl(data.imageUrl);
+      } else if (data.status === "failed") {
+        // 실패 시 에러 처리
+        console.error("[cut-enhanced] 화질 향상 실패:", data.message);
+      }
+    });
+
     // user-disconnected 이벤트 처리 (신규 타입)
     service.onUserDisconnected((data) => {
       console.log(
@@ -191,7 +239,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       get().removePeer(data.userId);
       // Room Store에서도 제거
       useRoomStore.getState().removeParticipant(data.userId);
-      // TODO: UI에 연결 끊김 안내 등 표시 (data.reason 활용 가능)
     });
 
     // user-reconnected 이벤트 처리 (신규)
@@ -218,7 +265,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       }
       // Offer 재생성
       get().createPeerConnection(data.userId);
-      // TODO: UI에 재접속 안내 등 표시
     });
 
     // user-kicked 이벤트 처리 (신규)
@@ -232,20 +278,42 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         // 내가 강퇴당함: 홈으로 이동
         alert("방장에 의해 강퇴되었습니다. 홈으로 이동합니다.");
         window.location.href = "/";
-
-        // resize-updated: 크기 변경 수신
-        if (service.socket) {
-          service.socket.on("resize-updated", (data: { roomCode: string; userId: string; width: number; height: number }) => {
-            if (data.userId !== get().myUserId) {
-              get().updatePeerSize(data.userId, data.width, data.height);
-            }
-          });
-        }
       } else {
         // 다른 유저 강퇴: Peer/참가자 제거
         get().removePeer(data.userId);
         useRoomStore.getState().removeParticipant(data.userId);
-        // TODO: UI에 강퇴 안내 등 표시
+      }
+    });
+
+    // ✅ AI 레이어 업데이트 수신
+    service.onAILayerUpdate((data) => {
+      console.log(`🎨 [ai-layer-updated] from ${data.userId}`, data);
+      if (data.userId !== actualUserId) {
+        get().updateAILayer(data.x, data.y, data.width, data.height);
+      }
+    });
+
+    // ✅ 카운트다운 시작 수신
+    service.onCountdownStart((data) => {
+      console.log(`⏰ [countdown-started] from ${data.userId}`);
+      if (data.userId !== actualUserId) {
+        // 방장이 카운트다운 시작 → 모든 참가자 카운트다운 시작
+        const photoBoothStore = usePhotoBoothStore.getState();
+        if (!photoBoothStore.countdown.isActive) {
+          photoBoothStore.startCountdown(() => {
+            // 카운트다운 완료 시 자동 촬영
+            console.log('[WebRTCStore] Countdown complete (synced from host)');
+            photoBoothStore.stopCountdown();
+          });
+        }
+      }
+    });
+
+    // ✅ 크기 조절 수신
+    service.onResize((data) => {
+      console.log(`📐 [resize-updated] ${data.userId}`, data);
+      if (data.userId !== actualUserId) {
+        get().updatePeerSize(data.userId, data.width, data.height);
       }
     });
 
@@ -275,11 +343,11 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         roomStore.addParticipant({
           id: peerId,
           nickname: peerNickname,
-          isHost: false, // 새로 들어온 사람은 호스트 아님
+          isHost: false,
           ready: false,
           connected: true,
-          audioEnabled: true, // 기본값
-          videoEnabled: true, // 기본값
+          audioEnabled: true,
+          videoEnabled: true,
         });
       }
 
@@ -343,6 +411,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
      * z-index-updated: 레이어 순서 변경
      */
     service.onZIndex((data) => {
+      console.log(`📊 [z-index-updated] from ${data.userId}`, data.layers);
       set({ layers: data.layers });
     });
 
@@ -392,7 +461,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
 
     // Room Store에 내 정보 설정
     const roomStore = useRoomStore.getState();
-    // 내 userId는 setRoomInfo에서 hostId로 동기화됨. 닉네임만 저장
     roomStore.setMyNickname(actualNickname);
 
     // 방 생성자면 강제로 roomInfo 업데이트
@@ -403,8 +471,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         hostId: actualUserId,
       });
     }
-
-    // 내 participant가 participants에 없으면 직접 추가
   },
 
   /**
@@ -482,6 +548,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     useRoomStore.getState().setParticipantStream(id, stream);
     useRoomStore.getState().updateParticipant(id, { connected: true });
   },
+
   // 크기 동기화: 내 크기 변경 시 서버로 전송
   sendResize: (width, height) => {
     const { signalingService, roomCode, myUserId } = get();
@@ -567,7 +634,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       if (state === "failed") {
         get().removePeer(peerId);
       } else if (state === "disconnected") {
-        // disconnected는 일시적 상태 — 5초 대기 후에도 복구 안 되면 제거
         setTimeout(() => {
           const peer = get().peers[peerId];
           if (
@@ -767,6 +833,44 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   },
 
   /**
+   * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
+   */
+  sendAILayer: (x: number, y: number, width: number, height: number) => {
+    const { signalingService } = get();
+    
+    if (!signalingService?.sendAILayer) {
+      console.warn('[WebRTCStore] sendAILayer not supported by signaling service');
+      return;
+    }
+
+    signalingService.sendAILayer(x, y, width, height);
+    
+    // 로컬 상태도 즉시 업데이트 (Optimistic Update)
+    set({ aiLayer: { x, y, width, height } });
+  },
+
+  /**
+   * ✅ AI 레이어 상태 업데이트 (수신)
+   */
+  updateAILayer: (x: number, y: number, width: number, height: number) => {
+    set({ aiLayer: { x, y, width, height } });
+  },
+
+  /**
+   * ✅ 카운트다운 시작 전송
+   */
+  sendCountdownStart: () => {
+    const { signalingService } = get();
+    
+    if (!signalingService?.sendCountdownStart) {
+      console.warn('[WebRTCStore] sendCountdownStart not supported by signaling service');
+      return;
+    }
+
+    signalingService.sendCountdownStart();
+  },
+
+  /**
    * 범용 이벤트 - 모든 참가자에게 전송 (본인 포함)
    */
   sendToAll: (eventType: string, payload: unknown) => {
@@ -777,7 +881,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       return;
     }
 
-    // send-all 이벤트 사용
     signalingService.socket?.emit("send-all", {
       roomCode,
       senderId: myUserId,
@@ -797,7 +900,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       return;
     }
 
-    // send-others 이벤트 사용
     signalingService.socket?.emit("send-others", {
       roomCode,
       senderId: myUserId,
@@ -817,7 +919,6 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       return;
     }
 
-    // send-to 이벤트 사용
     signalingService.socket?.emit("send-to", {
       roomCode,
       senderId: myUserId,

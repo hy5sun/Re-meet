@@ -107,6 +107,11 @@ export interface PhotoBoothState {
   // AI 비디오 URL 관리
   videoUrls: VideoUrls;
   
+  // ✅ Cut 관련 상태 추가
+  isCutProcessing: boolean;        // 화질 향상 처리 중 여부
+  enhancedImageUrl: string | null; // 화질 향상된 이미지 URL
+  latestCutUrl: string | null;     // 서버에서 받은 최신 촬영 결과 URL
+  
   // Actions
   setLayers: (layers: Layer[]) => void;
   setMode: (mode: CaptureMode) => void;
@@ -120,6 +125,12 @@ export interface PhotoBoothState {
   updateCompositionConfig: (config: Partial<CompositionConfig>) => void;
   clearAllMedia: () => void;
   setVideoUrls: (urls: Partial<VideoUrls>) => void;
+  
+  // ✅ Cut 관련 액션 추가
+  setCutProcessing: (isProcessing: boolean) => void;
+  setEnhancedImageUrl: (url: string | null) => void;
+  clearEnhancedImage: () => void;
+  setLatestCutUrl: (url: string | null) => void;
 }
 
 /**
