@@ -251,8 +251,9 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
         "-loglevel", "error",
         "-i", input_video_path,
         "-i", matte_path,
-        "-filter_complex", "[1:v]format=gray[a];[0:v][a]alphamerge,format=yuva420p",
+        "-filter_complex", "[0:v][1:v]alphamerge",
         "-c:v", "libvpx-vp9",
+        "-pix_fmt", "yuva420p",
         "-b:v", "2M",
         "-auto-alt-ref", "0",
         output_path

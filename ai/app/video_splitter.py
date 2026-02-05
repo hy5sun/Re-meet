@@ -123,32 +123,26 @@ def split_video_webm(input_path: str, video_id: str) -> tuple[str, str]:
     idle_path = os.path.join(temp_dir, f"{video_id}_idle.webm")
     action_path = os.path.join(temp_dir, f"{video_id}_action.webm")
 
-    # 2~4초 (idle) - WebM VP9 알파 유지
+    # 2~4초 (idle) - WebM VP9 알파 유지 (재인코딩 없이 스트림 복사)
     logger.info(f"[{video_id}] Splitting idle segment (2-4s) [WebM]")
     subprocess.run([
         "ffmpeg", "-y",
-        "-i", input_path,
         "-ss", "2",
+        "-i", input_path,
         "-t", "2",
-        "-c:v", "libvpx-vp9",
-        "-pix_fmt", "yuva420p",
-        "-b:v", "2M",
-        "-auto-alt-ref", "0",
+        "-c:v", "copy",
         "-an",
         idle_path
     ], check=True, capture_output=True)
 
-    # 4~8초 (action) - WebM VP9 알파 유지
+    # 4~8초 (action) - WebM VP9 알파 유지 (재인코딩 없이 스트림 복사)
     logger.info(f"[{video_id}] Splitting action segment (4-8s) [WebM]")
     subprocess.run([
         "ffmpeg", "-y",
-        "-i", input_path,
         "-ss", "4",
+        "-i", input_path,
         "-t", "4",
-        "-c:v", "libvpx-vp9",
-        "-pix_fmt", "yuva420p",
-        "-b:v", "2M",
-        "-auto-alt-ref", "0",
+        "-c:v", "copy",
         "-an",
         action_path
     ], check=True, capture_output=True)
