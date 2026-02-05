@@ -7,19 +7,21 @@ import java.util.UUID;
 import com.comment.webcut.module.room.domain.Room;
 import com.comment.webcut.module.room.domain.RoomParticipant;
 import com.comment.webcut.module.room.domain.value.RoomStatus;
+import com.comment.webcut.module.video.domain.value.VideoStatus;
 
 public record RoomResponse(
 	UUID id,
 	String roomCode,
 	UUID hostId,
-	UUID avatarVideoId,
+	UUID videoId,
 	UUID backgroundPreviewId,
-	RoomStatus status,
+	RoomStatus roomStatus,
+	VideoStatus videoStatus,
 	Integer totalCuts,
 	LocalDateTime createdAt,
 	List<ParticipantInfo> participants) {
 
-	public static RoomResponse from(Room room, List<RoomParticipant> participants) {
+	public static RoomResponse from(Room room, List<RoomParticipant> participants, VideoStatus videoStatus) {
 		List<ParticipantInfo> participantInfos = participants.stream()
 			.map(p -> new ParticipantInfo(
 				p.getMemberId(),
@@ -33,9 +35,10 @@ public record RoomResponse(
 			room.getId(),
 			room.getRoomCode(),
 			room.getHostId(),
-			room.getAvatarVideoId(),
+			room.getVideoId(),
 			room.getBackgroundPreviewId(),
 			room.getStatus(),
+			videoStatus,
 			room.getTotalCuts(),
 			room.getCreatedAt(),
 			participantInfos);

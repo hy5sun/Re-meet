@@ -1,4 +1,4 @@
-package com.comment.webcut.module.signaling.config;
+package com.comment.webcut.common.websocket.config;
 
 import jakarta.annotation.PreDestroy;
 

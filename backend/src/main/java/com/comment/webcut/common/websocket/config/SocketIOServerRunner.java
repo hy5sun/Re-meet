@@ -1,4 +1,4 @@
-package com.comment.webcut.module.signaling.config;
+package com.comment.webcut.common.websocket.config;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;

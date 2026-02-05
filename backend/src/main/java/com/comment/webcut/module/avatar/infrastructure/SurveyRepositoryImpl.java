@@ -53,6 +53,11 @@ public class SurveyRepositoryImpl implements SurveyRepository {
 	}
 
 	@Override
+	public List<SurveyAnswer> findAllAnswersByAvatarId(UUID memberId, UUID avatarId) {
+		return surveyAnswerDslRepository.findAllAnswersByAvatarId(memberId, avatarId);
+	}
+
+	@Override
 	public void delete(UUID memberId, UUID avatarId) {
 		surveyAnswerDslRepository.delete(memberId, avatarId);
 	}

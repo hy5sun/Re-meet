@@ -33,7 +33,7 @@ public class Room extends BaseCreatedTimeEntity {
 	private UUID backgroundPreviewId;
 
 	@Column(nullable = true, columnDefinition = "BINARY(16)")
-	private UUID avatarVideoId;
+	private UUID videoId;
 
 	@Column(nullable = false, unique = true)
 	private String roomCode;
@@ -47,5 +47,9 @@ public class Room extends BaseCreatedTimeEntity {
 
 	public void updateBackgroundPreview(UUID backgroundPreviewId) {
 		this.backgroundPreviewId = backgroundPreviewId;
+	}
+
+	public void updateVideoId(UUID videoId) {
+		this.videoId = videoId;
 	}
 }

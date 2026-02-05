@@ -2,6 +2,8 @@ package com.comment.webcut.module.room.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
 
 import java.util.UUID;
 
@@ -22,6 +24,9 @@ import com.comment.webcut.module.room.domain.RoomParticipant;
 import com.comment.webcut.module.room.domain.value.RoomStatus;
 import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
 import com.comment.webcut.module.room.dto.response.RoomResponse;
+import com.comment.webcut.module.video.application.VideoService;
+import com.comment.webcut.module.video.domain.value.VideoStatus;
+import com.comment.webcut.module.video.dto.response.VideoGenerateResponse;
 
 @SpringBootTest(properties = "spring.profiles.active=test")
 @ActiveProfiles("test")
@@ -36,6 +41,9 @@ class RoomServiceTest {
 	@MockBean
 	private RedisTemplate<String, Object> redisTemplate;
 
+	@MockBean
+	private VideoService videoService;
+
 	private UUID hostId;
 	private CreateRoomRequest createRoomRequest;
 
@@ -43,6 +51,10 @@ class RoomServiceTest {
 	void setUp() {
 		hostId = UUID.randomUUID();
 		createRoomRequest = new CreateRoomRequest(null, null, 4);
+
+		// VideoService mock 설정
+		given(videoService.generateVideo(any(), any()))
+			.willReturn(new VideoGenerateResponse(UUID.randomUUID(), VideoStatus.PROCESSING));
 	}
 
 	@Nested
@@ -75,7 +87,7 @@ class RoomServiceTest {
 			RoomResponse response = roomService.createRoom(hostId, createRoomRequest);
 
 			// then
-			assertThat(response.status()).isEqualTo(RoomStatus.WAITING);
+			assertThat(response.roomStatus()).isEqualTo(RoomStatus.WAITING);
 		}
 
 		@Test

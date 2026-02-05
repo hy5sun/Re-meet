@@ -1,4 +1,4 @@
-package com.comment.webcut.module.signaling.config;
+package com.comment.webcut.common.websocket.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

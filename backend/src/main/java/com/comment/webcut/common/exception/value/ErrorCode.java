@@ -39,6 +39,10 @@ public enum ErrorCode {
 	ANSWER_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST.value(), "ANSWER_CONTENT_REQUIRED", "주관식 답변 내용은 비어있을 수 없습니다."),
 	ANSWER_OPTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST.value(), "ANSWER_OPTION_NOT_ALLOWED", "주관식 질문에는 옵션을 선택할 수 없습니다."),
 
+	// video
+	AVATAR_VIDEO_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "AVATAR_VIDEO_NOT_FOUND", "존재하지 않는 아바타 영상입니다."),
+	SURVEY_ANSWER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "SURVEY_ANSWER_NOT_FOUND", "설문 답변을 찾을 수 없습니다."),
+
 	// room
 	ROOM_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "ROOM_NOT_FOUND", "존재하지 않는 방입니다."),
 
@@ -58,6 +62,16 @@ public enum ErrorCode {
 		HttpStatus.BAD_REQUEST.value(), "FILE_SIZE_EXCEEDED", "파일 크기가 제한을 초과했습니다."),
 
 	FILE_EMPTY(HttpStatus.BAD_REQUEST.value(), "FILE_EMPTY", "빈 파일은 업로드할 수 없습니다."),
+
+	// fast api
+	FAST_API_BAD_REQUEST(
+		HttpStatus.BAD_REQUEST.value(), "FAST_API_BAD_REQUEST", "FastAPI image processing failed."),
+	FAST_API_CONTENT_FILTERED(
+		HttpStatus.UNPROCESSABLE_ENTITY.value(), "FAST_API_CONTENT_FILTERED", "FastAPI content filtered."),
+	FAST_API_QUOTA_EXCEEDED(
+		HttpStatus.TOO_MANY_REQUESTS.value(), "FAST_API_QUOTA_EXCEEDED", "FastAPI quota exceeded."),
+	FAST_API_SERVER_ERROR(
+		HttpStatus.INTERNAL_SERVER_ERROR.value(), "FAST_API_SERVER_ERROR", "FastAPI server error."),
 
 	// system
 	INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST.value(), "INVALID_INPUT_VALUE", "잘못된 값의 파라미터입니다."),

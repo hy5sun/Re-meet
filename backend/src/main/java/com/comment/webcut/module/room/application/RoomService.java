@@ -18,6 +18,10 @@ import com.comment.webcut.module.room.dto.request.CreateRoomRequest;
 import com.comment.webcut.module.room.dto.response.RoomResponse;
 import com.comment.webcut.module.room.infrastructure.RoomParticipantRepository;
 import com.comment.webcut.module.room.infrastructure.RoomRepository;
+import com.comment.webcut.module.video.application.VideoService;
+import com.comment.webcut.module.video.domain.value.VideoStatus;
+import com.comment.webcut.module.video.dto.response.VideoGenerateResponse;
+import com.comment.webcut.module.video.infrastructure.VideoRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,9 +34,14 @@ public class RoomService {
 
 	private final RoomRepository roomRepository;
 	private final RoomParticipantRepository participantRepository;
+	private final VideoService videoService;
+	private final VideoRepository videoRepository;
 
 	@Transactional
 	public RoomResponse createRoom(UUID hostId, CreateRoomRequest request) {
+		// 영상 생성 요청
+		VideoGenerateResponse videoResponse = videoService.generateVideo(hostId, request.avatarId());
+
 		// 6자리 랜덤 방 코드 생성
 		String roomCode = generateRoomCode();
 
@@ -40,7 +49,7 @@ public class RoomService {
 		Room room = Room.builder()
 			.hostId(hostId)
 			.roomCode(roomCode)
-			.avatarVideoId(request.avatarVideoId())
+			.videoId(videoResponse.videoId())
 			.backgroundPreviewId(request.backgroundPreviewId())
 			.totalCuts(request.totalCuts())
 			.status(RoomStatus.WAITING)
@@ -50,9 +59,9 @@ public class RoomService {
 
 		// 방장 참가자는 웹소켓 join 시 추가됨 (자동 추가 제거)
 
-		log.info("Room created: roomCode={}, hostId={}", roomCode, hostId);
+		log.info("Room created: roomCode={}, hostId={}, videoId={}", roomCode, hostId, videoResponse.videoId());
 
-		return RoomResponse.from(savedRoom, List.of());
+		return RoomResponse.from(savedRoom, List.of(), videoResponse.status());
 	}
 
 	public RoomResponse getRoomByCode(String roomCode) {
@@ -60,13 +69,15 @@ public class RoomService {
 			.findByRoomCode(roomCode)
 			.orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
 
-		return RoomResponse.from(room, participantRepository.findByRoomId(room.getId()));
+		VideoStatus videoStatus = getVideoStatus(room.getVideoId());
+		return RoomResponse.from(room, participantRepository.findByRoomId(room.getId()), videoStatus);
 	}
 
 	public RoomResponse getRoomById(UUID roomId) {
 		Room room = roomRepository.findById(roomId).orElseThrow(() -> new BusinessException(ROOM_NOT_FOUND));
 
-		return RoomResponse.from(room, participantRepository.findByRoomId(room.getId()));
+		VideoStatus videoStatus = getVideoStatus(room.getVideoId());
+		return RoomResponse.from(room, participantRepository.findByRoomId(room.getId()), videoStatus);
 	}
 
 	@Transactional
@@ -182,5 +193,14 @@ public class RoomService {
 			roomCode = String.format("%06d", random.nextInt(1000000));
 		} while (roomRepository.findByRoomCode(roomCode).isPresent());
 		return roomCode;
+	}
+
+	private VideoStatus getVideoStatus(UUID videoId) {
+		if (videoId == null) {
+			return null;
+		}
+		return videoRepository.findById(videoId)
+			.map(video -> video.getStatus())
+			.orElse(null);
 	}
 }
