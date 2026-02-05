@@ -31,6 +31,9 @@ interface AvatarState {
   setProfile: (profile: Partial<FixedSurveyData>) => void;
   
   resetAvatarData: () => void;
+
+  returnPath: string; // 돌아갈 경로 저장 변수
+  setReturnPath: (path: string) => void; // 경로 설정 함수
 }
 
 export const useAvatarStore = create<AvatarState>((set) => ({
@@ -91,4 +94,7 @@ export const useAvatarStore = create<AvatarState>((set) => ({
       dead: null,
     },
   }),
+
+  returnPath: "/", // 기본값은 홈
+  setReturnPath: (path) => set({ returnPath: path }),
 }));

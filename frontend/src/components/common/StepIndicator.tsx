@@ -1,78 +1,83 @@
-import { useNavigate } from "react-router-dom";
-import { useUIStore } from "@/stores/uiStore";
+import { clsx } from 'clsx';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 interface StepIndicatorProps {
-  steps: string[];
-  currentStep: number;
+  type: 'create' | 'prePhoto';
+  className?: string;
 }
 
-const StepIndicator = ({ steps, currentStep }: StepIndicatorProps) => {
+const StepIndicator = ({ type, className }: StepIndicatorProps) => {
   const navigate = useNavigate();
-  const { completedSteps } = useUIStore();
+  const location = useLocation();
+  
+  const config = {
+    create: {
+      steps: ['업로드', '설문', '결과'],
+      paths: ['/upload/image', '/survey', '/result'],
+      currentStep: 0,
+    },
+    prePhoto: {
+      steps: ['동반자 선택', '대기실', '배경 선택', '촬영 준비'],
+      paths: ['/pre-photo/select-ai', '/pre-photo/waiting-room', '/pre-photo/select-bg', '/pre-photo/waiting'],
+      currentStep: 0,
+    }
+  };
 
-  // 각 스텝 번호에 해당하는 경로 설정 (App.tsx의 Route와 일치해야 함)
-  const stepPaths = ["/upload/image", "/survey", "/result"];
+  const currentConfig = config[type];
+  const currentIndex = currentConfig.paths.indexOf(location.pathname);
+  const activeStep = currentIndex === -1 ? 0 : currentIndex;
 
   const handleStepClick = (index: number) => {
-    if (index < currentStep) {
-      navigate(stepPaths[index]);
-      return;
-    }
-
-    const isPreviousStepCompleted = completedSteps[index - 1];
-    
-    if (index > currentStep && isPreviousStepCompleted) {
-      navigate(stepPaths[index]);
+    if (index < activeStep) {
+      navigate(currentConfig.paths[index]);
     }
   };
 
   return (
-    <div className="flex items-center justify-center gap-4 w-full">
-      {steps.map((step, index) => {
-        const isActive = index <= currentStep;
-        const isLast = index === steps.length - 1;
+    <div className={clsx("w-full  flex flex-col items-center", className)}>
+      <div className="relative flex justify-between items-center w-full max-w-lg px-4">
+        <div className="absolute top-[18px] left-8 right-8 h-[2px] bg-white/30 backdrop-blur-sm -z-10" />
         
-        // 클릭 가능 여부 판단
-        const isClickable = index < currentStep || (index > currentStep && completedSteps[index - 1]);
+        <div 
+          className="absolute top-[18px] left-8 h-[2px] bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)] transition-all duration-500 ease-out -z-10"
+          style={{ width: `calc(${(activeStep / (currentConfig.steps.length - 1)) * 100}% - 64px)` }}
+        />
 
-        return (
-          <div key={step} className="flex items-center">
+        {currentConfig.steps.map((label, index) => {
+          const isActive = index <= activeStep;
+          const isCurrent = index === activeStep;
+
+          return (
             <div 
-              className={`flex flex-col items-center gap-2 ${isClickable ? "cursor-pointer" : "cursor-default"}`}
+              key={label} 
+              className={clsx(
+                "flex flex-col items-center gap-2 cursor-pointer group",
+                index > activeStep && "cursor-not-allowed opacity-60"
+              )}
               onClick={() => handleStepClick(index)}
             >
-              <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full border-2 transition-colors ${
-                  isActive
-                    ? "border-blue-500 bg-blue-500 text-white"
-                    : "border-zinc-700 bg-zinc-900 text-zinc-500"
-                } ${isClickable && !isActive ? "hover:border-blue-400" : ""}`}
-              >
-                {isActive ? (
-                  <div className="h-2.5 w-2.5 rounded-full bg-white" />
-                ) : (
-                  <span className="text-xs">{index + 1}</span>
-                )}
+              {/* 원형 포인트 */}
+              <div className={clsx(
+                "w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                isCurrent 
+                  ? "bg-white border-sky-400 text-sky-500 shadow-lg scale-110 ring-4 ring-sky-100/50" 
+                  : isActive 
+                    ? "bg-sky-400 border-sky-400 text-white" 
+                    : "bg-white/40 border-white/60 text-slate-400 backdrop-blur-md"
+              )}>
+                <span className="text-sm font-bold">{index + 1}</span>
               </div>
-              <span
-                className={`text-xs font-medium ${
-                  isActive ? "text-white" : "text-zinc-600"
-                }`}
-              >
-                {step}
+              
+              <span className={clsx(
+                "text-[11px] font-medium transition-colors duration-300",
+                isActive ? "text-sky-600 font-bold" : "text-slate-400"
+              )}>
+                {label}
               </span>
             </div>
-
-            {!isLast && (
-              <div
-                className={`mx-4 h-[1px] w-16 ${
-                  index < currentStep ? "bg-blue-500" : "bg-zinc-800"
-                }`}
-              />
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 };

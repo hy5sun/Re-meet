@@ -11,9 +11,11 @@ import { getMyAvatars } from '@/api/avatarService';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { checkNicknameDuplicate } from '@/api/meService';
 import LandingHeader from "@/components/common/LandingHeader";
+import { useAvatarStore } from "@/stores/avatarStore";
 
 const MyPage = () => {
   const navigate = useNavigate();
+  const { setReturnPath } = useAvatarStore();
 
   //------------------- 회원 정보 관리 (최신 로직 유지) ------------------
   const { user, updateProfile, withdraw } = useAuthStore();
@@ -113,6 +115,7 @@ const MyPage = () => {
   };
 
   const handleCreateNew = () => {
+    setReturnPath('/mypage'); // 돌아올 경로는 마이페이지
     navigate('/upload/image');
   };
 

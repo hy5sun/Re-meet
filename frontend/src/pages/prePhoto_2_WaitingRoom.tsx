@@ -1,9 +1,10 @@
-// src/pages/prePhoto_2_WaitingRoom.tsx
+﻿﻿﻿﻿// src/pages/prePhoto_2_WaitingRoom.tsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, UserPlus, Mic, MicOff, Video, VideoOff, User } from "lucide-react";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
+import ImageDisplay from "@/components/common/ImageDisplay";
 import InviteModal from "@/components/waitingRoom/InviteModal";
 import RoomFullModal from "@/components/waitingRoom/RoomFullModal";
 
@@ -15,6 +16,8 @@ import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useMediaStream } from "@/hooks/useMediaStream";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { getRoomInfo } from "@/api/roomService";
+import { getAvatarVideoStatus } from "@/api/avatarService";
+import type { AvatarVideoStatusResponse } from "@/types/avatar";
 
 export default function PrePhotoWaitingRoom() {  
   const navigate = useNavigate();
@@ -61,6 +64,51 @@ export default function PrePhotoWaitingRoom() {
   const [isInviteModalOpen, setInviteModalOpen] = useState(false);
   const [myReady, setMyReady] = useState(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+
+  // 세션에 저장된 선택 영상 ID (방 정보가 없을 때 대비)
+  const selectedAvatarVideoId = useSessionStore(
+    (s) => s.selectedAvatarVideoId
+  );
+
+  // AI 영상 상태 (5초 폴링)
+  const [aiVideoStatus, setAiVideoStatus] =
+    useState<AvatarVideoStatusResponse | null>(null);
+  const AI_FALLBACK_IMAGE = "/mock/poodle.jpg";
+  const avatarVideoId = roomInfo?.avatarVideoId ?? selectedAvatarVideoId ?? null;
+
+  // AI 영상 상태 폴링 (5초 간격)
+  useEffect(() => {
+    if (!avatarVideoId) {
+      setAiVideoStatus(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchAiStatus = async () => {
+      try {
+        const data = await getAvatarVideoStatus(avatarVideoId);
+        if (!cancelled) setAiVideoStatus(data);
+      } catch (error) {
+        // API 실패 시에는 진행 중으로 간주
+        if (!cancelled) {
+          setAiVideoStatus({
+            status: "PROCESSING",
+            idlePoseUrl: null,
+            actionPoseUrl: null,
+          });
+        }
+      }
+    };
+
+    fetchAiStatus();
+    const timer = setInterval(fetchAiStatus, 5000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [avatarVideoId]);
   
   // myUserId 우선순위
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
@@ -256,11 +304,22 @@ export default function PrePhotoWaitingRoom() {
   }
 
   const participants = roomInfo.participants;
-  // 최대 4자리 슬롯 생성
-  const slots = Array.from(
-    { length: 4 },
-    (_, idx) => participants[idx] || null,
-  );
+
+  // AI ?? ?? ? ??
+  const aiIsReady = aiVideoStatus?.status === "COMPLETED";
+  const aiIdleUrl = aiVideoStatus?.idlePoseUrl ?? null;
+
+  // ?? ??: ?? 3 + AI 1
+  type SlotItem =
+    | { type: "participant"; participant: (typeof participants)[number] | null }
+    | { type: "ai" };
+  const slots: SlotItem[] = [
+    ...Array.from({ length: 3 }, (_, idx) => ({
+      type: "participant",
+      participant: participants[idx] || null,
+    })),
+    { type: "ai" },
+  ];
 
   return (
     // Flex-col Layout: Header / Main(Grid) / Footer(Buttons)
@@ -335,7 +394,46 @@ export default function PrePhotoWaitingRoom() {
       {/* --- Section 2: Main Video Grid --- */}
       <main className="flex-1 w-full flex flex-col items-center justify-center min-h-0 relative">
         <div className="grid grid-cols-2 grid-rows-2 gap-3 w-full h-full max-w-5xl place-items-stretch">
-          {slots.map((participant, idx) => {
+          {slots.map((slot, idx) => {
+              // AI 슬롯은 별도로 렌더링
+              if (slot.type === "ai") {
+                return (
+                  <div
+                    key={`ai-slot-${idx}`}
+                    className="relative rounded-2xl overflow-hidden bg-zinc-800 shadow-xl border border-white/5 w-full h-full flex items-center justify-center"
+                  >
+                    {aiIsReady && aiIdleUrl ? (
+                      <video
+                        src={aiIdleUrl}
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImageDisplay
+                        src={AI_FALLBACK_IMAGE}
+                        alt="AI avatar processing"
+                        ratio="video"
+                        className="w-full h-full filter blur-md"
+                      />
+                    )}
+
+                    <div className="absolute bottom-4 left-4 font-bold text-lg drop-shadow-md bg-black/30 px-3 py-1 rounded-lg backdrop-blur-sm z-20">
+                      AI 아바타
+                    </div>
+
+                    {!aiIsReady && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
+                        <div className="text-white text-sm font-bold">생성 중</div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              const participant = slot.participant;
             const cardBg = participant ? "bg-zinc-800" : "bg-[#14171D]";
             const isMe = participant?.id === myUserId;
             // RoomStore의 상태를 우선 사용 (동기화 로직에 의해 업데이트됨)

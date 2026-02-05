@@ -1,4 +1,4 @@
-// [API] 설문 문항 조회 응답 (GET /avatars/surveys)
+﻿﻿﻿﻿// [API] 설문 문항 조회 응답 (GET /avatars/surveys)
 export interface SurveyOption {
   optionId: string; // UUID
   content: string;
@@ -43,7 +43,8 @@ export interface AvatarRequest {
   }[];
 }
 
-// 내 아바타 목록 조회 응답 (GET /avatars)
+
+// ? ??? ?? ?? ?? (GET /avatars)
 export interface AvatarSummary {
   avatarId: string;
   name: string;
@@ -59,7 +60,7 @@ export interface AvatarListResponse {
   total: number;
 }
 
-// 2. [API] 아바타 상세 조회 응답 (GET /avatars/{avatarId})
+// ??? ?? ?? ?? (GET /avatars/{avatarId})
 export interface AvatarDetailAnswer {
   sortOrder: number;
   question: string;
@@ -79,9 +80,43 @@ export interface AvatarDetailResponse {
   answers: AvatarDetailAnswer[];
 }
 
-// 3. [API] 공통 응답 래퍼 (필요 시)
+// ?? ?? ?? (?? ?)
 export interface ApiResponse<T> {
   status: number;
   message: string;
   data: T;
+}
+
+// ??? ?? ?? ?
+export type AvatarVideoStatus = "PROCESSING" | "COMPLETED" | "FAILED";
+
+// ??? ?? ?? ??? (GET /avatars/{avatarId}/videos)
+export interface AvatarVideoItem {
+  videoId: string;
+  status: AvatarVideoStatus;
+  idlePoseUrl: string | null;
+  actionPoseUrl: string | null;
+}
+
+// ??? ?? ?? ?? (GET /avatars/{avatarId}/videos)
+export interface AvatarVideoListResponse {
+  videos: AvatarVideoItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+}
+
+// ??? ?? ?? ?? (GET /videos/{videoId})
+export interface AvatarVideoDetailResponse {
+  videoId: string;
+  status: AvatarVideoStatus;
+  idlePoseUrl: string | null;
+  actionPoseUrl: string | null;
+}
+
+// ??? ?? ?? ?? (GET /videos/{videoId}/status)
+export interface AvatarVideoStatusResponse {
+  status: AvatarVideoStatus;
+  idlePoseUrl: string | null;
+  actionPoseUrl: string | null;
 }

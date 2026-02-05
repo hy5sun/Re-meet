@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Home, CheckCircle, Music, User, Loader2, ListChecks } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Home, User, Loader2, ListChecks, ChevronLeft, Sparkles, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
@@ -12,12 +12,16 @@ const ResultPage = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
+  // 오디오 상태 관리
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
 
   const { 
     photoUrl, photoFile, 
     audioUrl, audioFile, audioName, 
     questions, apiAnswers, profile,
-    setStepCompleted 
+    returnPath,
+    setStepCompleted,
   } = useAvatarStore();
 
   const answers = Object.values(apiAnswers);
@@ -26,24 +30,29 @@ const ResultPage = () => {
     window.scrollTo(0, 0);
   }, []);
 
+  const togglePlay = () => {
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play();
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
   const getAnswerDisplay = (questionId: string) => {
     const answer = apiAnswers[questionId];
     if (!answer) return "답변 없음";
-
     const question = questions.find(q => q.questionId === questionId);
-    
-    // 객관식: 옵션 내용 찾기
     if (answer.selectedOptionId) {
       const option = question?.options?.find(o => o.optionId === answer.selectedOptionId);
       return option?.content || "알 수 없음";
     }
-
-    // 주관식: 입력 텍스트
     return answer.customText || "입력 내용 없음";
   };
 
   const handleSubmit = async () => {
-    // 필수 데이터 체크
     if (!photoFile || questions.length === 0) {
       alert("필수 데이터가 부족합니다. 처음부터 다시 진행해주세요.");
       return;
@@ -53,9 +62,8 @@ const ResultPage = () => {
     try {
       const formData = new FormData();
       formData.append("image", photoFile);
-      if(audioFile){
-        formData.append("voice", audioFile);
-      }
+      if(audioFile) formData.append("voice", audioFile);
+      
       const personaData: AvatarRequest = {
         avatarInfo: { 
           name: profile.characterName,
@@ -72,12 +80,10 @@ const ResultPage = () => {
       };
 
       formData.append("persona", new Blob([JSON.stringify(personaData)], { type: "application/json" }));
-
       await createAvatar(formData);
-
       setStepCompleted(2, true); 
-      alert("나만의 AI 동반자가 저장되었습니다!");
-      navigate("/booth");
+      alert("나만의 AI 동반자가 생성되었습니다!");
+      navigate(returnPath || "/"); // 들어왔던 경로로 이동하거나 기본은 홈
     } catch (error) {
       console.error("생성 실패:", error);
       alert("AI 동반자 생성 중 오류가 발생했습니다.");
@@ -85,140 +91,123 @@ const ResultPage = () => {
       setIsSubmitting(false);
     }
   };
+  
+  const move = (path: string) => {
+    navigate(path);
+  };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col font-sans">
-      <header className="flex items-center justify-between px-6 py-6 shrink-0">
-        <div className="w-10" />
-        <StepIndicator steps={["업로드", "설문", "결과 확인"]} currentStep={2} />
-        <IconButton onClick={() => navigate("/")}><Home className="w-6 h-6" /></IconButton>
+    <div className="h-screen bg-[#f0f9ff] text-slate-900 flex flex-col relative overflow-hidden font-sans">
+      {/* 배경 노이즈 */}
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <StepIndicator type="create" steps={[]} currentStep={0} />
+        <button
+          type="button"
+          onClick={() => move("/")}
+          className="text-xl font-medium tracking-tighter text-slate-900"
+        >
+          Re:meet
+        </button>
+      </nav>
+
+      <header className="relative z-10 flex items-center justify-between px-6 py-3 shrink-0">
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-start pt-4 pb-32 px-4 md:px-6 w-full max-w-6xl mx-auto overflow-y-auto">
-        
-        {/* 타이틀 */}
-        <div className="text-center mb-10">
-          <div className="inline-flex p-3 bg-green-500/10 rounded-full mb-4">
-            <CheckCircle className="w-10 h-10 text-green-500" />
-          </div>
-          <h1 className="text-3xl font-bold mb-2">최종 확인</h1>
-          <p className="text-zinc-500">입력하신 정보를 바탕으로 나만의 AI 동반자를 생성합니다.</p>
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-[1rem] w-full max-w-[80rem] mx-auto h-full min-h-0">
+        <div className="shrink-0 mb-[1rem] text-center">
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">AI 동반자 생성을 위해 최종 정보를 확인해주세요</p>
         </div>
 
-        <div className="w-full bg-white rounded-3xl p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
-          <div className="grid grid-cols-1 lg:grid-cols-[25rem_1fr] gap-12 lg:gap-20">
-            
-            {/* 이미지 & 오디오 */}
-            <div className="flex flex-col gap-8 h-full">
-              {/* 이미지 */}
-              <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
-                {photoUrl ? (
-                  <img 
-                  src={photoUrl} 
-                  alt="Profile" 
-                  className="max-w-full max-h-full object-contain shadow-sm" 
-                  />
-                ) : (
-                  <div className="flex items-center justify-center h-full text-zinc-400">이미지 없음</div>
-                )}
-              </div>
+        {/* 메인 카드 (Grid Layout) */}
+        <div className="w-full flex-1 min-h-0 max-h-[75vh] max-w-[62rem] bg-white/95 backdrop-blur-2xl rounded-[2.5rem] p-[2rem] shadow-2xl shadow-sky-900/5 border-2 border-white flex flex-col relative overflow-hidden">
+          
+          <div className="flex-1 min-h-0 pb-[5rem]">
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-[2.5rem] h-full items-stretch">
               
-              {/* 오디오 */}
-              <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-100 shadow-sm">
-                <div className="flex items-center gap-2 mb-3 text-zinc-600 font-bold">
-                  <Music className="w-5 h-5 text-blue-500" />
-                  <span>목소리 데이터</span>
+              {/* 왼쪽 영역: 이미지 + 오디오 */}
+              <div className="flex flex-col gap-[1rem] h-full min-h-0">
+                {/* 이미지 홀더 */}
+                <div className="flex-1 bg-slate-50 rounded-[2rem] overflow-hidden border border-slate-100 relative shadow-inner p-2">
+                  {photoUrl ? (
+                    // object-contain으로 변경하여 이미지가 잘리지 않게 함
+                    <img src={photoUrl} alt="Profile" className="absolute inset-0 w-full h-full object-contain p-2" />
+                  ) : (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-300">
+                      <User className="w-12 h-12 mb-2" />
+                      <span className="text-[0.75rem]">이미지 없음</span>
+                    </div>
+                  )}
                 </div>
-                <p className="text-xs text-zinc-400 mb-2 truncate">{audioName || "녹음된 파일"}</p>
-                {audioUrl && <audio controls src={audioUrl} className="w-full h-10" />}
+                
+                {/* 커스텀 오디오 플레이어 */}
+                <div className="h-[4.5rem] bg-white rounded-[1.25rem] border border-slate-100 p-[0.75rem] flex items-center gap-[0.75rem] shadow-sm shrink-0">
+                  <button 
+                    onClick={togglePlay}
+                    className="w-[3rem] h-[3rem] rounded-full bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-500/30 hover:bg-sky-600 transition-all active:scale-95 shrink-0"
+                  >
+                    {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[0.625rem] font-bold text-sky-500 uppercase tracking-widest mb-0.5">Voice Data</p>
+                    <p className="text-[0.8125rem] font-semibold text-slate-700 truncate">{audioName || "voice_data.wav"}</p>
+                  </div>
+                  {audioUrl && <audio ref={audioRef} src={audioUrl} onEnded={() => setIsPlaying(false)} className="hidden" />}
+                </div>
               </div>
-            </div>
 
-            {/* 프로필 및 설문 정보 */}
-            <div className="flex flex-col gap-8">
-              <h2 className="text-2xl font-bold flex items-center gap-2 border-b-2 border-zinc-100 pb-4">
-                <User className="w-7 h-7 text-blue-600" />
-                프로필 & 설문 요약
-              </h2>
+              {/* 오른쪽 영역: 프로필 + 설문 데이터 */}
+              <div className="flex flex-col gap-[1.5rem] h-full min-h-0">
+                <div className="shrink-0 space-y-[1rem]">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-[1rem]">
+                    <div className="min-w-0">
+                      <span className="text-[0.625rem] font-bold text-sky-500 uppercase tracking-widest block mb-1">Name</span>
+                      <h2 className="text-[1.75rem] font-bold text-slate-800 leading-none truncate pr-4">{profile?.characterName || "-"}</h2>
+                    </div>
+                  </div>
 
-              <div className="space-y-6">
-                {/* 1. 이름 */}
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-bold text-zinc-400 uppercase">이름</span>
-                  <p className="text-2xl font-bold text-zinc-900">{profile?.characterName || "-"}</p>
-                </div>
-
-                {/* 2. 설명 */}
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-bold text-zinc-400 uppercase">설명</span>
-                  <p className="text-base text-zinc-700 bg-zinc-50 p-4 rounded-xl border border-zinc-100">
-                    {profile?.characterDescription || "설명이 없습니다."}
-                  </p>
-                </div>
-
-                {/* 3. 관계 */}
-                <div className="flex flex-col gap-1">
-                  <span className="text-sm font-bold text-zinc-400 uppercase">관계 설정</span>
-                  <div className="text-lg font-medium text-zinc-800 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
-                    <span>나는 </span>
-                    <span className="text-blue-600 font-bold underline mx-1">{profile.memberRole || "(미입력)"}</span>
-                    <span> 이고, 동반자는 </span>
-                    <span className="text-blue-600 font-bold underline mx-1">{profile.avatarRole || "(미입력)"}</span>
-                    <span> 입니다.</span>
+                  <div className="bg-slate-50/50 p-[1.25rem] rounded-[1.5rem] border border-slate-100/80">
+                    <p className="text-[0.875rem] text-slate-600 leading-relaxed font-medium italic mb-[1rem]">"{profile?.characterDescription || "설명이 없습니다."}"</p>
+                    <div className="flex gap-[0.5rem] text-[0.75rem]">
+                      <span className="px-[0.75rem] py-[0.25rem] bg-white rounded-lg border border-slate-200 text-slate-500">본인: <strong className="text-sky-600">{profile.memberRole}</strong></span>
+                      <span className="px-[0.75rem] py-[0.25rem] bg-white rounded-lg border border-slate-200 text-slate-500">동반자: <strong className="text-sky-600">{profile.avatarRole}</strong></span>
+                    </div>
                   </div>
                 </div>
 
-                {/* 4. 죽음 여부 */}
-                <div className="flex flex-col gap-2">
-                  <span className="text-sm font-bold text-zinc-400 uppercase">현재 생존 여부</span>
-                  <div className="flex items-center gap-3">
-                    {profile.dead ? (
-                      <div className="px-4 py-2 rounded-full bg-red-100 text-red-600 font-bold border border-red-200">돌아 가심</div>
-                    ) : (
-                      <div className="px-4 py-2 rounded-full bg-blue-100 text-blue-600 font-bold border border-blue-200">생존해 계심</div>
-                    )}
-                  </div>
-                </div>
-
-                {/* 6. 설문 데이터 리스트 */}
-                <div className="pt-6 border-t border-zinc-100">
-                  <h3 className="text-lg font-bold flex items-center gap-2 mb-4 text-zinc-800">
-                    <ListChecks className="w-5 h-5 text-green-600" />
-                    상세 설문 데이터
+                {/* 상세 설문 데이터 (내부 스크롤 영역) */}
+                <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                  <h3 className="text-[0.8125rem] font-bold text-slate-800 flex items-center gap-[0.5rem] mb-[0.75rem] shrink-0">
+                    <ListChecks size={16} className="text-sky-500" /> 상세 설문 데이터
                   </h3>
-                  <div className="space-y-3 bg-zinc-50 p-6 rounded-2xl border border-zinc-200/60 max-h-80 overflow-y-auto custom-scrollbar">
+                  <div className="flex-1 overflow-y-auto custom-scrollbar bg-white rounded-[1.5rem] border border-slate-100 shadow-inner p-[1.25rem] space-y-[1rem]">
                     {questions.map((q, idx) => (
-                      <div key={q.questionId} className="border-b border-zinc-200 pb-3 last:border-0 last:pb-0">
-                        <p className="text-xs font-bold text-zinc-400 mb-1">Q{idx + 1}. {q.title}</p>
-                        <p className="text-sm font-semibold text-zinc-800 pl-1 border-l-4 border-blue-400">
-                          {getAnswerDisplay(q.questionId)}
-                        </p>
+                      <div key={q.questionId} className="border-b border-slate-50 pb-[0.75rem] last:border-0 last:pb-0">
+                        <p className="text-[0.6875rem] font-bold text-slate-400 mb-1 uppercase tracking-tighter">Q{idx + 1}. {q.title}</p>
+                        <p className="text-[0.875rem] font-semibold text-slate-700 pl-[0.75rem] border-l-2 border-sky-200">{getAnswerDisplay(q.questionId)}</p>
                       </div>
                     ))}
                   </div>
                 </div>
-
               </div>
+
             </div>
           </div>
-        </div>
 
-        {/* 하단 버튼 */}
-      <div className="fixed bottom-0 left-0 right-0 p-8 bg-linear-to-t from-zinc-950 via-zinc-950/90 to-transparent flex justify-center z-20">
-        <div className="w-full max-w-lg flex gap-4">
-          <Button 
-            variant="secondary" 
-            className="flex-1 bg-white text-zinc-900 border-none hover:bg-zinc-200" 
-            onClick={() => navigate(-1)} 
-            disabled={isSubmitting}
-          >
-            이전으로
-          </Button>
-            <Button variant="primary" className="flex-[1.5] shadow-xl" 
-            onClick={handleSubmit} 
-            disabled={isSubmitting}>
-              {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> 생성 중...</> : "생성하기"}
-            </Button>
+          {/* 하단 버튼 영역 */}
+          <div className="absolute bottom-0 left-0 right-0 p-[2rem] bg-linear-to-t from-white via-white/95 to-transparent flex justify-center items-end z-20">
+            <div className="w-full flex gap-[1rem]">
+              <Button variant="secondary" className="flex-1 h-[3.5rem] rounded-[1.25rem] bg-white border-slate-200 text-slate-600" onClick={() => navigate(-1)} disabled={isSubmitting}>
+                <ChevronLeft size={18} className="mr-2" /> 이전으로
+              </Button>
+              <Button variant="primary" className="flex-[2] h-[3.5rem] rounded-[1.25rem] shadow-xl shadow-sky-500/20 text-[1rem]" onClick={handleSubmit} disabled={isSubmitting}>
+                {isSubmitting ? <><Loader2 className="w-[1.125rem] h-[1.125rem] animate-spin mr-2" /> 생성 중...</> : <><Sparkles size={18} className="mr-2" /> AI 동반자 생성하기</>}
+              </Button>
+            </div>
           </div>
         </div>
       </main>

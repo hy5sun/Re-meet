@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Home, ChevronLeft, X } from "lucide-react";
+import { useState, useEffect, useRef } from "react"; // useRef 추가
+import { Home, ChevronLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAvatarStore } from "@/stores/avatarStore";
 import Button from "@/components/common/Button";
@@ -10,6 +10,8 @@ import { getSurveyQuestions } from "@/api/avatarService";
 
 const SurveyPage = () => {
   const navigate = useNavigate();
+  // 스크롤 영역을 참조하기 위한 ref 생성
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const { 
     questions, setQuestions, 
@@ -18,9 +20,9 @@ const SurveyPage = () => {
     setStepCompleted 
   } = useAvatarStore();
 
-  // 현재 페이지 (1,2,3: API / 4: Fixed)
   const [currentSubStep, setCurrentSubStep] = useState(1); 
   
+  // 데이터 로드
   useEffect(() => {
     const fetchQuestions = async () => {
       try {
@@ -33,21 +35,23 @@ const SurveyPage = () => {
     };
     
     if (questions.length === 0) fetchQuestions();
-    window.scrollTo(0, 0);
-  }, []);
+  }, [questions.length, setQuestions]);
 
-  // 스텝 변경 시 스크롤 상단 이동
+  // [중요] 서브 스텝(페이지) 변경 시 내부 스크롤을 최상단으로 이동
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({
+        top: 0,
+        behavior: "smooth" // 부드럽게 이동하고 싶지 않다면 삭제 가능
+      });
+    }
   }, [currentSubStep]);
 
-  // 페이지별 문항 분리 3/4/4
   const getCurrentPageQuestions = () => {
     if (questions.length === 0) return [];
-    
-    if (currentSubStep === 1) return questions.slice(0, 3);   // 1~3번 문항
-    if (currentSubStep === 2) return questions.slice(3, 7);   // 4~7번 문항
-    if (currentSubStep === 3) return questions.slice(7, 11);  // 8~11번 문항
+    if (currentSubStep === 1) return questions.slice(0, 3);
+    if (currentSubStep === 2) return questions.slice(3, 7);
+    if (currentSubStep === 3) return questions.slice(7, 11);
     return [];
   };
 
@@ -59,20 +63,17 @@ const SurveyPage = () => {
     });
   };
 
-
   const isStepValid = () => {
-    // 1~3페이지: API 데이터 검사
     if (currentSubStep <= 3) {
       const currentQuestions = getCurrentPageQuestions();
       return currentQuestions.every(q => {
-      const isSubjective = q.options.length === 0; // 주관식 여부 확인
-      if (isSubjective) return true; // 선택 영역
-      const ans = apiAnswers[q.questionId]; // 필수 영역
-      return ans !== undefined && ans.selectedOptionId !== null;
-    });
+        const isSubjective = q.options.length === 0;
+        if (isSubjective) return true;
+        const ans = apiAnswers[q.questionId];
+        return ans !== undefined && ans.selectedOptionId !== null;
+      });
     } 
     
-    // 4페이지: 필수 영역(이름, 관계 입력, 생사여부) 체크
     if (currentSubStep === 4) {
       return (
         profile.characterName.trim() !== "" &&
@@ -82,7 +83,6 @@ const SurveyPage = () => {
         profile.dead !== null && profile.dead !== undefined
       );
     }
-
     return true;
   };
 
@@ -91,7 +91,6 @@ const SurveyPage = () => {
       alert("모든 필수 문항에 답해주세요!");
       return;
     }
-
     if (currentSubStep < 4) {
       setCurrentSubStep(prev => prev + 1);
     } else {
@@ -108,10 +107,9 @@ const SurveyPage = () => {
     }
   };
 
-  // 동적 설문 섹션 (1~3페이지)
+  // 렌더링 함수들 (이전과 동일)
   const renderDynamicSection = () => {
     const currentQuestions = getCurrentPageQuestions();
-
     return currentQuestions.map((q) => {
       const myAnswer = apiAnswers[q.questionId];
       const isSubjective = q.options.length === 0;
@@ -119,19 +117,21 @@ const SurveyPage = () => {
       return (
         <SurveySection key={q.questionId} title={`${q.title}${q.options.length > 0 ? " *" : " (선택)"}`}>
           {!isSubjective ? (
-            // 객관식 렌더링
-            q.options.map((opt) => (
-              <OptionButton
-                key={opt.optionId}
-                label={opt.content}
-                selected={myAnswer?.selectedOptionId === opt.optionId}
-                onClick={() => handleAnswer(q.questionId, opt.optionId, null)}
-              />
-            ))
+            <div className="flex flex-col gap-[0.75rem]">
+              {q.options.map((opt) => (
+                <OptionButton
+                  key={opt.optionId}
+                  label={opt.content}
+                  selected={myAnswer?.selectedOptionId === opt.optionId}
+                  onClick={() => handleAnswer(q.questionId, opt.optionId, null)}
+                />
+              ))}
+            </div>
           ) : (
-            // 주관식 렌더링
-            <Input 
-              placeholder="내용을 입력해주세요"
+            <textarea
+              className="w-full p-[1rem] rounded-[1rem] border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none text-slate-800 text-[0.875rem] resize-none transition-all"
+              rows={3}
+              placeholder="자유롭게 작성해주세요"
               value={myAnswer?.customText || ""}
               onChange={(e) => handleAnswer(q.questionId, null, e.target.value)}
             />
@@ -141,113 +141,147 @@ const SurveyPage = () => {
     });
   };
 
-  // 고정 프로필 섹션 (4페이지)
   const renderFixedSection = () => (
-    <>
+    <div className="space-y-[2rem]">
       <SurveySection title="AI 동반자의 기본 정보 *">
-        <div className="w-full space-y-4 text-left">
+        <div className="space-y-[1rem]">
           <div>
-            <label className="text-sm font-bold text-zinc-900 mb-1 block">이름</label>
+            <label className="text-[0.75rem] font-bold text-slate-500 mb-[0.25rem] block">이름</label>
             <Input
               placeholder="예: 우리 할머니"
               value={profile.characterName}
               onChange={(e) => setProfile({ characterName: e.target.value })}
+              className="bg-slate-50 border-slate-200 focus:border-sky-500"
             />
           </div>
           <div>
-            <label className="text-sm font-bold text-zinc-900 mb-1 block">설명</label>
+            <label className="text-[0.75rem] font-bold text-slate-500 mb-[0.25rem] block">설명</label>
             <Input
               placeholder="예: 언제나 내 편인 따뜻한 분"
               value={profile.characterDescription}
               onChange={(e) => setProfile({ characterDescription: e.target.value })}
+              className="bg-slate-50 border-slate-200 focus:border-sky-500"
             />
           </div>
         </div>
       </SurveySection>
 
       <SurveySection title="서로의 관계를 알려주세요 *">
-        <div className="w-full space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="text-zinc-900 font-medium shrink-0 w-16">나는</span>
+        <div className="space-y-[1rem]">
+          <div className="flex items-center gap-[0.75rem]">
+            <span className="text-slate-700 font-bold text-[0.875rem] shrink-0 w-[3rem]">나는</span>
             <Input
               placeholder="예: 손녀"
               value={profile.memberRole}
               onChange={(e) => setProfile({ memberRole: e.target.value })}
+              className="bg-slate-50 border-slate-200"
             />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-zinc-900 font-medium shrink-0 w-16">상대는</span>
+          <div className="flex items-center gap-[0.75rem]">
+            <span className="text-slate-700 font-bold text-[0.875rem] shrink-0 w-[3rem]">상대는</span>
             <Input
               placeholder="예: 할머니"
               value={profile.avatarRole}
               onChange={(e) => setProfile({ avatarRole: e.target.value })}
+              className="bg-slate-50 border-slate-200"
             />
           </div>
         </div>
       </SurveySection>
 
-      <SurveySection title="현재 곁에 계시지 않은 분인가요? *">
-        <div className="flex gap-3">
+      <SurveySection title="돌아가신 분인가요? *">
+        <div className="flex gap-[0.75rem]">
           <div
             onClick={() => setProfile({ dead: true })}
-            className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
-              profile.dead === true ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+            className={`flex-1 p-[1rem] rounded-[1rem] border cursor-pointer transition-all text-center text-[0.875rem] font-bold ${
+              profile.dead === true 
+                ? "border-sky-500 bg-sky-50 text-sky-600 shadow-sm" 
+                : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
             }`}
           >
             네, 그렇습니다
           </div>
           <div
             onClick={() => setProfile({ dead: false })}
-            className={`flex-1 p-4 rounded-xl border-2 cursor-pointer transition-all text-center font-bold ${
-              profile.dead === false ? "border-blue-500 bg-blue-50 text-blue-600" : "border-zinc-200 text-zinc-500"
+            className={`flex-1 p-[1rem] rounded-[1rem] border cursor-pointer transition-all text-center text-[0.875rem] font-bold ${
+              profile.dead === false 
+                ? "border-sky-500 bg-sky-50 text-sky-600 shadow-sm" 
+                : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
             }`}
           >
             아니요, 계십니다
           </div>
         </div>
       </SurveySection>
-    </>
+    </div>
   );
 
+  const move = (path: string) => {
+    navigate(path);
+  };
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
-      
-      <header className="flex items-center justify-between px-6 py-6 shrink-0">
-        <IconButton onClick={handleBack} className="hover:bg-transparent">
-          <ChevronLeft className="w-6 h-6 text-zinc-500 hover:text-white transition-colors" />
-        </IconButton>
-        <StepIndicator steps={["업로드", "설문", "결과 확인"]} currentStep={1} />
-        <IconButton onClick={() => navigate("/")}><Home className="w-6 h-6" /></IconButton>
+    <div className="h-screen bg-[#f0f9ff] text-slate-900 flex flex-col relative overflow-hidden font-sans">
+      {/* 노이즈 배경 */}
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <StepIndicator type="create" steps={[]} currentStep={0} />
+        <button
+          type="button"
+          onClick={() => move("/")}
+          className="text-xl font-medium tracking-tighter text-slate-900"
+        >
+          Re:meet
+        </button>
+      </nav>
+
+      <header className="relative z-10 flex items-center justify-between px-6 py-3 shrink-0">
       </header>
 
       {/* 메인 콘텐츠 */}
-      <main className="flex-1 flex flex-col items-center justify-start pt-12 pb-32 p-6 w-full max-w-2xl mx-auto overflow-y-auto">
-        <h1 className="text-3xl font-bold mb-12 text-center">
-          {currentSubStep === 4 && "AI 동반자의 정보를 입력해주세요"}
-        </h1>
-
-        <div className="w-full space-y-12">
-          {currentSubStep <= 3 ? renderDynamicSection() : renderFixedSection()}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-[1rem] w-full max-w-[80rem] mx-auto h-full min-h-0">
+        <div className="shrink-0 mb-[0.75rem] text-center">
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+            {currentSubStep === 4 ? "마지막으로 기본 정보를 입력해주세요" : "AI 동반자의 성격을 파악하기 위한 질문입니다"}
+          </p>
         </div>
 
-        {/* 하단 버튼 */}
-        <div className="fixed bottom-0 left-0 right-0 p-6 bg-linear-to-t from-zinc-950 to-transparent flex justify-center pointer-events-none">
-          <div className="w-full max-w-sm flex flex-row items-center justify-center gap-4 pointer-events-auto">
-            <Button 
-              variant="secondary" 
-              className="flex-1 bg-white text-zinc-900" 
-              onClick={handleBack}
-            >
-              이전으로
-            </Button>
-            
-            <Button 
-              variant="primary" 
-              className={`flex-1 ${!isStepValid() ? "opacity-50" : ""}`}
-              onClick={handleNext}
-            >
-              {currentSubStep === 4 ? "다음으로" : "다음으로"}
-            </Button>
+        {/* Glass Container */}
+        <div className="w-full flex-1 min-h-0 max-h-[75vh] max-w-[48rem] bg-white/90 backdrop-blur-2xl rounded-[2rem] p-[2rem] shadow-2xl shadow-sky-900/5 border-2 border-white flex flex-col relative overflow-hidden">
+          
+          {/* [수정됨] Scrollable Content Area: ref 연결 */}
+          <div 
+            ref={scrollContainerRef}
+            className="flex-1 overflow-y-auto custom-scrollbar px-[0.5rem] pb-[4rem]"
+          >
+             <div className="space-y-[2.5rem]">
+                {currentSubStep <= 3 ? renderDynamicSection() : renderFixedSection()}
+             </div>
+          </div>
+
+          {/* Bottom Buttons */}
+          <div className="absolute bottom-0 left-0 right-0 p-[1.5rem] bg-linear-to-t from-white via-white/90 to-transparent flex justify-center items-end">
+            <div className="w-full flex gap-[0.75rem]">
+              <Button 
+                variant="secondary" 
+                className="flex-[1] bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100" 
+                onClick={handleBack}
+              >
+                <ChevronLeft className="w-[1rem] h-[1rem] mr-[0.25rem]" /> 이전으로
+              </Button>
+              
+              <Button 
+                variant="primary" 
+                className={`flex-[2] shadow-sky-500/20 ${!isStepValid() ? "opacity-50" : ""}`}
+                onClick={handleNext}
+              >
+                {currentSubStep === 4 ? "완료하기" : "다음 문항"}
+              </Button>
+            </div>
           </div>
         </div>
       </main>
@@ -255,42 +289,34 @@ const SurveyPage = () => {
   );
 };
 
-
+// 하위 컴포넌트들 (변동 없음)
 const SurveySection = ({ title, children }: { title: string, children: React.ReactNode }) => (
-  <section className="w-full space-y-4 text-center">
-    <h3 className="text-xl font-bold text-zinc-100">{title}</h3>
-    <div className="w-full bg-white rounded-3xl p-6 shadow-xl space-y-3 text-zinc-900">
+  <section className="w-full space-y-[1rem]">
+    <h3 className="text-[1.125rem] font-bold text-slate-800 border-l-4 border-sky-400 pl-[0.75rem] leading-none">
+      {title}
+    </h3>
+    <div className="w-full pl-[1rem]">
       {children}
     </div>
   </section>
 );
 
-const OptionButton = ({ 
-  selected, onClick, label 
-}: { 
-  selected: boolean; 
-  onClick: () => void; 
-  label: string; 
-}) => {
-  return (
-    <div className="w-full space-y-3">
-      <div
-        onClick={onClick}
-        className={`w-full flex items-center gap-3 p-4 rounded-full border-2 transition-all cursor-pointer ${
-          selected 
-            ? "border-blue-500 bg-blue-500 text-white" 
-            : "border-zinc-100 bg-zinc-50 text-zinc-900 hover:border-zinc-200"
-        }`}
-      >
-        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${selected ? "border-white" : "border-zinc-300"}`}>
-          {selected && <div className="w-2.5 h-2.5 bg-white rounded-full" />}
-        </div>
-        
-        <span className="font-medium text-left flex-1">{label}</span>
-        
-      </div>
+const OptionButton = ({ selected, onClick, label }: { selected: boolean; onClick: () => void; label: string; }) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center gap-[0.75rem] p-[1rem] rounded-[1rem] border transition-all duration-200 text-left group ${
+      selected 
+        ? "border-sky-500 bg-sky-500 text-white shadow-md shadow-sky-500/20" 
+        : "border-slate-100 bg-white text-slate-600 hover:border-sky-200 hover:bg-sky-50/50"
+    }`}
+  >
+    <div className={`w-[1.125rem] h-[1.125rem] rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+      selected ? "border-white" : "border-slate-300 group-hover:border-sky-300"
+    }`}>
+      {selected && <div className="w-[0.5rem] h-[0.5rem] bg-white rounded-full" />}
     </div>
-  );
-};
+    <span className="text-[0.875rem] font-medium leading-relaxed">{label}</span>
+  </button>
+);
 
 export default SurveyPage;

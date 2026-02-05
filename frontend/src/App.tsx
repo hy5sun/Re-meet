@@ -5,7 +5,8 @@ import { PhotoBoothPage } from "@/pages/PhotoBoothPage";
 import { fetchMe } from "@/api/meService";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { WebRTCTestPage } from "@/pages/WebRTCTestPage";
-import { PhotoDecoratePage } from "@/pages/PhotoDecoratePage";
+import { PhotoDecoratePage } from "@/pages/afterPhoto_DecoratePage";
+import  PhotoDownloadPage  from "@/pages/afterPhoto_DownloadPage";
 
 import PhotoUploadPage from "@/pages/PhotoUploadPage";
 import AudioUploadPage from "@/pages/AudioUploadPage";
@@ -108,6 +109,7 @@ function App() {
       <Route path="/booth" element={<PhotoBoothPage />} />
       {/* 사진 꾸미기 페이지 */}
       <Route path="/decorate" element={<PhotoDecoratePage />} />
+      <Route path="/download-photo" element={<PhotoDownloadPage />} />
     </Routes>
     </>
   );
