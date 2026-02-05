@@ -21,7 +21,6 @@ interface SessionState {
 
   // 선택값
   selectedAvatarId?: string; // UUID
-  selectedAvatarVideoId?: string; // UUID
   selectedBackgroundId?: string; // UUID
   capturedPhotos: string[]; // base64 또는 URL
 
@@ -31,7 +30,6 @@ interface SessionState {
   nextStage: () => void;
   previousStage: () => void;
   setSelectedAvatar: (avatarId: string) => void;
-  setSelectedAvatarVideo: (videoId: string) => void;
   setSelectedBackground: (backgroundId: string) => void;
   addCapturedPhoto: (photo: string) => void;
   reset: () => void;
@@ -96,11 +94,6 @@ export const useSessionStore = create<SessionState>()(
           set({ selectedAvatarId: avatarId });
         },
 
-        // 아바타 영상(버전) 선택
-        setSelectedAvatarVideo: (videoId) => {
-          set({ selectedAvatarVideoId: videoId });
-        },
-
         // 배경 선택
         setSelectedBackground: (backgroundId) => {
           set({ selectedBackgroundId: backgroundId });
@@ -117,14 +110,13 @@ export const useSessionStore = create<SessionState>()(
         reset: () => {
           set({
             currentStage: "select-avatar",
-            roomCode: null,
-            selectedAvatarId: undefined,
-            selectedAvatarVideoId: undefined,
-            selectedBackgroundId: undefined,
-            capturedPhotos: [],
-          });
-        },
-      }),
+          roomCode: null,
+          selectedAvatarId: undefined,
+          selectedBackgroundId: undefined,
+          capturedPhotos: [],
+        });
+      },
+    }),
       {
         name: "session-storage",
         // 새로고침 후 복구할 핵심 필드만 저장
@@ -132,7 +124,6 @@ export const useSessionStore = create<SessionState>()(
           currentStage: state.currentStage,
           roomCode: state.roomCode,
           selectedAvatarId: state.selectedAvatarId,
-          selectedAvatarVideoId: state.selectedAvatarVideoId,
           selectedBackgroundId: state.selectedBackgroundId,
         }),
       }

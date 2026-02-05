@@ -65,16 +65,12 @@ export default function PrePhotoWaitingRoom() {
   const [myReady, setMyReady] = useState(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
-  // 세션에 저장된 선택 영상 ID (방 정보가 없을 때 대비)
-  const selectedAvatarVideoId = useSessionStore(
-    (s) => s.selectedAvatarVideoId
-  );
-
   // AI 영상 상태 (5초 폴링)
+  // 명세/구현 필드명 모두 대응 (avatarVideoId | videoId)
   const [aiVideoStatus, setAiVideoStatus] =
     useState<AvatarVideoStatusResponse | null>(null);
   const AI_FALLBACK_IMAGE = "/mock/poodle.jpg";
-  const avatarVideoId = roomInfo?.avatarVideoId ?? selectedAvatarVideoId ?? null;
+  const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId ?? null;
 
   // AI 영상 상태 폴링 (5초 간격)
   useEffect(() => {

@@ -33,7 +33,9 @@ interface RoomInfo {
   roomId: string;              // UUID
   roomCode: string;            // 6자리 (예: "ABC123")
   hostId: string;              // UUID
-  avatarVideoId: string | null; // UUID (선택한 아바타 영상)
+  // 명세: avatarVideoId, 현재 구현: videoId (둘 다 호환)
+  avatarVideoId?: string | null; // UUID (명세 필드)
+  videoId?: string | null; // UUID (현재 구현 필드)
   backgroundPreviewId?: string; // UUID (업로드된 배경)
   status: 'WAITING' | 'SELECTING_BG' | 'IN_BOOTH' | 'DECORATING' | 'COMPLETE';
   totalCuts: number;
