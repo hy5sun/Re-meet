@@ -4,6 +4,9 @@ import { Menu, X, Home, LogOut } from "lucide-react"; // Home 아이콘 추가
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useUIStore } from "@/stores/uiStore";
+import { useLocation } from "react-router-dom";
+import { useAvatarStore } from "@/stores/avatarStore";
+
 
 /**
  * 랜딩/앨범 등에서 공통으로 재사용하는 헤더.
@@ -13,6 +16,8 @@ import { useUIStore } from "@/stores/uiStore";
  */
 export default function LandingHeader() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { setReturnPath } = useAvatarStore();
 
   const { user, logout, isAuthenticated } = useAuthStore();
   const { openLoginModal } = useUIStore();
@@ -42,6 +47,12 @@ export default function LandingHeader() {
     if (isProtected && !isAuthenticated) {
       openLoginModal();
       return;
+    }
+
+    // 동반자 생성으로 이동하는 경우에만 현재 경로 저장
+    if (path === "/upload/image") {
+       // 만약 현재 페이지가 이미 생성 페이지라면 저장하지 않음 (선택사항)
+       setReturnPath(location.pathname);
     }
 
     navigate(path);

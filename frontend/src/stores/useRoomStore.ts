@@ -1,4 +1,4 @@
-// src/stores/useRoomStore.ts
+﻿﻿﻿// src/stores/useRoomStore.ts
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 
@@ -33,7 +33,7 @@ interface RoomInfo {
   roomId: string;              // UUID
   roomCode: string;            // 6자리 (예: "ABC123")
   hostId: string;              // UUID
-  avatarVideoId: string;       // UUID (선택한 아바타)
+  avatarVideoId: string | null; // UUID (선택한 아바타 영상)
   backgroundPreviewId?: string; // UUID (업로드된 배경)
   status: 'WAITING' | 'SELECTING_BG' | 'IN_BOOTH' | 'DECORATING' | 'COMPLETE';
   totalCuts: number;

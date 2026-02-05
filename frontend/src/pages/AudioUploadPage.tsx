@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { Home, Music, Upload, XCircle, Mic, CheckCircle, Loader2 } from "lucide-react";
+import { Home, Music, Upload, XCircle, Mic, CheckCircle, Loader2, ChevronLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
@@ -20,9 +20,9 @@ const AudioUploadPage = () => {
     const file = e.target.files?.[0];
     if (file && file.type.startsWith("audio/")) {
       const url = URL.createObjectURL(file);
-      setAudio(url, file, file.name); // [변경] URL, File, Name 함께 저장
+      setAudio(url, file, file.name);
       trimRangeRef.current = null;
-      setStepCompleted(1, true); // 1단계(업로드) 완료 마킹
+      setStepCompleted(1, true);
     }
   };
 
@@ -32,14 +32,14 @@ const AudioUploadPage = () => {
     const file = e.dataTransfer.files?.[0];
     if (file && file.type.startsWith("audio/")) {
       const url = URL.createObjectURL(file);
-      setAudio(url, file, file.name); // [변경] URL, File, Name 함께 저장
+      setAudio(url, file, file.name);
       trimRangeRef.current = null;
       setStepCompleted(1, true);
     }
   };
 
   const handleRemove = () => {
-    if (audioUrl) URL.revokeObjectURL(audioUrl); // 기존 URL 해제
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
     setAudio(null, null, null);
     trimRangeRef.current = null;
     setStepCompleted(1, false);
@@ -47,102 +47,107 @@ const AudioUploadPage = () => {
   };
 
   const handleRegionChange = useCallback((start: number, end: number) => {
-    // 유효한 범위인지 확인 (end > start)
     if (end > start) {
       trimRangeRef.current = { start, end };
     }
   }, []);
 
   const handleNext = useCallback(async () => {
-    if (!audioFile) {
-      console.warn("No audio file selected");
-      return;
-    }
-
+    if (!audioFile) return;
     setIsProcessing(true);
-
     try {
-      // ref에서 최신 값을 가져옴
       const currentTrimRange = trimRangeRef.current;
-
-      // 구간 선택 있는 경우 크롭 진행
       if (currentTrimRange && currentTrimRange.end > currentTrimRange.start) {
-        console.log(`Cropping audio: ${currentTrimRange.start}s ~ ${currentTrimRange.end}s`);
-        
         const croppedBlob = await cropAudio(audioFile, currentTrimRange.start, currentTrimRange.end);
         const croppedFile = new File([croppedBlob], `trimmed_${audioFile.name}`, {
           type: "audio/wav",
           lastModified: Date.now(),
         });
-
-        // 잘린 파일로 교체
         const croppedUrl = URL.createObjectURL(croppedFile);
         if (audioUrl) URL.revokeObjectURL(audioUrl);
-
         setAudio(croppedUrl, croppedFile, croppedFile.name);
-      } else {
-        console.log("Using original audio file");
       }
-      
       setStepCompleted(1, true);
-      
       await new Promise(resolve => setTimeout(resolve, 150));
-      
       navigate("/survey");
     } catch (error) {
-      console.error("Audio processing failed:", error);
+      console.error(error);
       alert("오디오 편집 중 오류가 발생했습니다.");
     } finally {
       setIsProcessing(false);
     }
-  }, [audioFile, navigate, setAudio, setStepCompleted]);
+  }, [audioFile, navigate, setAudio, setStepCompleted, audioUrl]);
+
+  const move = (path: string) => {
+    navigate(path);
+  };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
-      <header className="flex items-center justify-between px-6 py-6 shrink-0">
-        <StepIndicator 
-          steps={["업로드", "설문", "결과 확인"]} 
-          currentStep={0} 
-        />
-        
-        <IconButton onClick={() => navigate("/")}>
-          <Home className="w-6 h-6" />
-        </IconButton>
+    <div className="h-screen bg-[#f0f9ff] text-slate-900 flex flex-col relative overflow-hidden font-sans">
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <StepIndicator type="create" steps={[]} currentStep={0} />
+        <button
+          type="button"
+          onClick={() => move("/")}
+          className="text-xl font-medium tracking-tighter text-slate-900"
+        >
+          Re:meet
+        </button>
+      </nav>
+
+      <header className="relative z-10 flex items-center justify-between px-6 py-3 shrink-0">
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-start pt-8 px-4 w-full max-w-6xl mx-auto">
-        <h1 className="text-3xl font-bold mb-8 text-center">
-          AI 동반자의 음성을 올려주세요
-        </h1>
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-[1rem] w-full max-w-[80rem] mx-auto h-full min-h-0">
+        <div className="shrink-0 mb-[0.75rem] text-center">
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+            동반자의 목소리가 담긴 오디오 파일을 업로드해주세요
+          </p>
+        </div>
 
-        <div className="w-full h-full bg-white rounded-2xl p-2 md:p-10 shadow-3xl flex flex-col md:flex-row gap-5 text-zinc-900">
-          <div className="flex-1 flex flex-col">
+        <div className="w-full flex-1 min-h-0 max-h-[75vh] max-w-[64rem] bg-white/90 backdrop-blur-2xl rounded-[2rem] p-[1.5rem] shadow-2xl shadow-sky-900/5 border-2 border-white flex flex-col md:flex-row gap-[1.5rem]">
+          
+          {/* Left Area: Upload Box */}
+          <div className="flex-1 flex flex-col min-h-0 relative">
             <div
-              className={`flex-1 min-h-125 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition-colors relative overflow-hidden bg-zinc-50 ${
-                isDragging ? "border-blue-500 bg-blue-50" : "border-zinc-200"
+              className={`flex-1 rounded-[1.25rem] border-2 border-dashed flex flex-col items-center justify-center transition-all relative overflow-hidden ${
+                isDragging 
+                  ? "border-sky-400 bg-sky-50" 
+                  : "border-slate-200 bg-slate-50 hover:border-sky-300 hover:bg-white"
               }`}
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
             >
               {audioUrl ? (
-                <div className="flex flex-col items-center gap-4 p-4">
-                  <div className="w-24 h-24 bg-zinc-900 rounded-2xl flex items-center justify-center shadow-xl">
-                    <Music className="w-10 h-10 text-white" />
+                <div className="absolute inset-0 bg-white flex flex-col items-center justify-center p-[1.5rem] z-10">
+                  <div className="w-[4rem] h-[4rem] bg-white rounded-full flex items-center justify-center shadow-lg text-sky-500 border border-sky-100 mb-[1rem]">
+                    <Music className="w-[1.75rem] h-[1.75rem]" />
                   </div>
-                  <p className="font-bold text-lg text-zinc-800 break-all text-center px-4">{audioName}</p>
-                  <button onClick={handleRemove} className="text-zinc-400 hover:text-red-500 flex items-center gap-2">
-                    <XCircle className="w-5 h-5" /> Remove File
+                  <p className="font-bold text-[0.75rem] text-slate-700 truncate w-4/5 text-center mb-[1rem]">{audioName}</p>
+                  <button 
+                    onClick={handleRemove} 
+                    className="absolute top-[1rem] right-[1rem] bg-white text-slate-400 p-[0.375rem] rounded-full hover:bg-rose-50 hover:text-rose-500 transition-colors shadow-md border border-slate-100"
+                  >
+                    <XCircle className="w-[1.25rem] h-[1.25rem]" />
+                  </button>
+                  <button onClick={handleRemove} className="px-[1rem] py-[0.5rem] bg-slate-50 border border-slate-200 rounded-full text-slate-500 hover:text-red-500 transition-colors text-[0.625rem] font-bold">
+                    다른 파일 선택하기
                   </button>
                 </div>
               ) : (
                 <>
-                  <div className="mb-4 p-4 bg-zinc-100 rounded-full">
-                    <Upload className="w-8 h-8 text-zinc-400" />
+                  <div className="mb-[0.5rem] p-[0.75rem] bg-white rounded-full text-sky-500 shadow-sm border border-sky-100">
+                    <Upload className="w-[1.5rem] h-[1.5rem]" />
                   </div>
-                  <p className="text-zinc-500 font-medium mb-2">Drag & drop audio file</p>
-                  <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
-                    Upload File
+                  <p className="text-slate-600 font-medium text-[0.75rem] mb-[0.25rem]">드래그 또는 클릭</p>
+                  <Button variant="secondary" onClick={() => fileInputRef.current?.click()} className="text-[0.625rem] py-[0.375rem] px-[0.75rem] bg-slate-800 text-white shadow-lg">
+                    파일 찾기
                   </Button>
                 </>
               )}
@@ -150,50 +155,71 @@ const AudioUploadPage = () => {
             </div>
           </div>
 
-          <div className="flex-1 flex flex-col justify-between gap-8">
-            <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-2 mb-2">
-                    <Mic className="w-5 h-5 text-blue-600" />
-                    <h3 className="text-xl font-bold">Audio Editing</h3>
+          {/* Right Area: Audio Editing */}
+          <div className="flex-1 flex flex-col justify-between gap-[1rem] min-h-0">
+            <div className="flex flex-col gap-[0.5rem] flex-1 min-h-0">
+                <div className="flex items-center gap-[0.5rem]">
+                    <Mic className="w-[1rem] h-[1rem] text-sky-600" />
+                    <span className="text-[0.625rem] font-bold uppercase tracking-widest text-slate-500">Audio Editing</span>
                 </div>
-                {audioUrl ? (
-                    <AudioWaveform url={audioUrl} onRegionChange={handleRegionChange} />
-                ) : (
-                    <div className="w-full h-32 bg-zinc-100 rounded-xl flex items-center justify-center text-zinc-400 text-sm">
-                        파일을 업로드하면 편집 도구가 나타납니다.
-                    </div>
-                )}
+                <div className={`rounded-[1rem] border transition-all p-[0.5rem] flex-1 flex items-center justify-center min-h-[6rem] ${
+                  audioUrl 
+                    ? "bg-white border-slate-100 shadow-none" 
+                    : "bg-slate-50 border-slate-200 shadow-inner"
+                }`}>
+                    {audioUrl ? (
+                        <AudioWaveform url={audioUrl} onRegionChange={handleRegionChange} />
+                    ) : (
+                        <div className="text-slate-400 text-[0.625rem] font-light text-center leading-relaxed">
+                            파일을 업로드하면<br/>편집 도구가 나타납니다.
+                        </div>
+                    )}
+                </div>
             </div>
 
-            <div className="p-5 bg-zinc-50 rounded-xl border border-zinc-100">
-                <h4 className="font-bold mb-3 flex items-center gap-2">
-                  <CheckCircle className="w-5 h-5 text-green-600" /> Good Audio
-                </h4>
-                <ul className="text-sm text-zinc-600 list-disc list-inside space-y-2">
-                    <li className="font-semibold text-blue-600">2분 이내의 목소리 파일을 권장합니다.</li>
-                    <li>주변 소음이 적고 목소리가 선명한 파일</li>
-                    <li>최소 10초 이상의 발화가 포함된 파일</li>
+            <div className="p-[0.75rem] bg-emerald-50/80 rounded-[1.25rem] border border-emerald-100 shrink-0">
+                <div className="flex items-center gap-[0.375rem] mb-[0.375rem] text-emerald-700 font-bold text-[0.75rem]">
+                  <CheckCircle className="w-[0.875rem] h-[0.875rem]" /> Good Audio
+                </div>
+                <ul className="text-[0.625rem] text-slate-600 list-disc list-inside space-y-[0.25rem] leading-relaxed">
+                    <li className="font-semibold text-emerald-600">2분 이내의 파일을 권장합니다.</li>
+                    <li>주변 소음이 적고 선명한 파일</li>
                 </ul>
             </div>
 
-            <div className="flex items-center justify-end gap-6 pt-4 border-t border-zinc-100">
-              <button className="text-zinc-500 underline text-sm font-medium" onClick={() => navigate("/survey")}>
-                음성이 필요 없나요? 건너뛰기
-              </button>
-              
-              {/* Button에 onClick={handleNext} 연결 및 로딩 상태 처리 */}
-              <Button 
-                variant="primary" 
-                className="px-8 py-3 w-32"
-                disabled={!audioUrl || isProcessing} 
-                onClick={handleNext}
-              >
-                {isProcessing ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  "다음으로"
-                )}
-              </Button>
+            {/* Bottom Buttons Area */}
+            <div className="mt-[0.25rem] pt-[1rem] border-t border-slate-100 shrink-0">
+              <div className="flex gap-[0.5rem] w-full items-center">
+                
+                <div className="flex-[1.2] flex justify-start">
+                  <button 
+                    className="text-slate-400 underline hover:text-sky-600 text-[0.625rem] font-medium transition-colors whitespace-nowrap"
+                    onClick={() => navigate("/survey")}
+                  >
+                    음성이 필요 없나요? 건너뛰기
+                  </button>
+                </div>
+                
+                <div className="flex-[2] flex gap-[0.5rem]">
+                  <Button 
+                    variant="secondary" 
+                    className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-[0.625rem] font-bold shadow-sm flex items-center justify-center gap-1"
+                    onClick={() => navigate("/upload/image")}
+                  >
+                    <ChevronLeft className="w-[0.75rem] h-[0.75rem]" /> 이전으로
+                  </Button>
+                  
+                  <Button 
+                    variant="primary" 
+                    className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-sky-500 hover:bg-sky-600 shadow-xl shadow-sky-500/20 text-[0.625rem] font-bold text-white flex items-center justify-center"
+                    disabled={!audioUrl || isProcessing} 
+                    onClick={handleNext}
+                  >
+                    {isProcessing ? <Loader2 className="w-[1rem] h-[1rem] animate-spin" /> : "다음으로"}
+                  </Button>
+                </div>
+
+              </div>
             </div>
           </div>
         </div>
