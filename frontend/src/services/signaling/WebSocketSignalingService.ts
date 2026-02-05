@@ -259,6 +259,15 @@ export class WebSocketSignalingService implements ISignalingService {
           useSessionStore.getState().setStage(stage);
         });
 
+        // avatar-selected 이벤트 (채팅용 아바타 ID 공유)
+        this._socket.on("avatar-selected", (data) => {
+          const avatarId = data?.payload?.avatarId;
+          if (avatarId) {
+            console.log(`📨 [Socket.IO] avatar-selected:`, avatarId);
+            useSessionStore.getState().setSelectedAvatar(avatarId);
+          }
+        });
+
         // ============================================
         // 연결 이벤트: join emit + ack resolve만 수행
         // ============================================

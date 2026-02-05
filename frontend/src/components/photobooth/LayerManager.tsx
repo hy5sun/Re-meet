@@ -13,8 +13,11 @@ interface LayerManagerProps {
 }
 
 export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
-  const { layers } = usePhotoBoothStore();
+  const { layers: rawLayers } = usePhotoBoothStore();
   const updateLayers = useWebRTCStore((state) => state.updateLayers);
+
+  // id가 없는 레이어 필터링 (draggableId 오류 방지)
+  const layers = rawLayers.filter((layer) => layer.id);
 
   const onDragEnd = (result: DropResult) => {
     if (!result.destination) {

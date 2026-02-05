@@ -251,7 +251,16 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       if (userVideoRef.current) {
         userVideoRef.current.srcObject = stream;
         userVideoRef.current.muted = true;
-        await userVideoRef.current.play();
+        try {
+          await userVideoRef.current.play();
+        } catch (playErr) {
+          // AbortError는 새 로드 요청으로 인한 것이므로 무시 (정상 동작)
+          if (playErr instanceof Error && playErr.name === "AbortError") {
+            console.log("[CompositionCanvas] Video play interrupted by new load (safe to ignore)");
+          } else {
+            throw playErr;
+          }
+        }
       }
     } catch (err) {
       console.error("Error starting camera:", err);
@@ -278,7 +287,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             });
             
             video.srcObject = stream;
-            video.play().catch((err) => console.warn("Video play failed:", err));
+            video.play().catch((err) => {
+              // AbortError는 새 로드 요청으로 인한 것이므로 무시
+              if (err.name !== "AbortError") {
+                console.warn("Video play failed:", err);
+              }
+            });
           }
           return;
         }
@@ -302,7 +316,12 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           });
           
           video.srcObject = stream;
-          video.play().catch((err) => console.warn("Video play failed:", err));
+          video.play().catch((err) => {
+            // AbortError는 새 로드 요청으로 인한 것이므로 무시
+            if (err.name !== "AbortError") {
+              console.warn("Video play failed:", err);
+            }
+          });
         } else {
           console.warn(`[CompositionCanvas] ⚠️ No stream available for ${layer.id}`);
         }
@@ -312,42 +331,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     });
   }, [videoLayers, myUserId, peers]);
 
-  // Listen to peer position updates
-  useEffect(() => {
-    const unsubscribe = useWebRTCStore.subscribe((state) => {
-      const peers = state.peers;
-      setVideoLayers((prev) =>
-        prev.map((layer) => {
-          if (layer.type === "user" && peers[layer.id]?.position) {
-            const { x, y } = peers[layer.id].position;
-            return { ...layer, x, y };
-          }
-          return layer;
-        })
-      );
-    });
-    return () => unsubscribe();
-  }, []);
-
-  // peers의 width/height 실시간 동기화
-  useEffect(() => {
-    setVideoLayers((prev) =>
-      prev.map((layer) => {
-        if (layer.type === "user" && peers[layer.id]) {
-          const peer = peers[layer.id];
-          // peer에 width/height가 있으면 반영
-          if (typeof peer.width === "number" && typeof peer.height === "number") {
-            return {
-              ...layer,
-              width: peer.width,
-              height: peer.height,
-            };
-          }
-        }
-        return layer;
-      })
-    );
-  }, [peers]);
+  // NOTE: peer position/size 동기화는 위의 메인 useEffect(participants, peers 의존)에서 처리
+  // 중복 구독 제거로 무한 루프 방지
 
   // Background removal ready callback
   useEffect(() => {
@@ -364,7 +349,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     if (isCapturing) {
       poseVideo.currentTime = 0;
       poseVideo.play().catch((err) => {
-        console.error("[CompositionCanvas] 포즈 영상 재생 오류:", err);
+        // AbortError는 새 로드 요청으로 인한 것이므로 무시
+        if (err.name !== "AbortError") {
+          console.error("[CompositionCanvas] 포즈 영상 재생 오류:", err);
+        }
       });
     } else {
       poseVideo.pause();
