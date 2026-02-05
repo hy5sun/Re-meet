@@ -87,3 +87,10 @@ fastapi:
 gemini:
   base-url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com
   api-key: ${GMS_API_KEY}
+
+# Gpt API
+openai:
+  model: ${GMS_MODEL}
+  api:
+    key: ${GMS_API_KEY}
+    url: ${GMS_BASE_URL}/v1/chat/completions
