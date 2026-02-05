@@ -1,4 +1,5 @@
 /**
+ * photoBoothStore.ts
  * PhotoBooth Zustand Store
  * 실시간 촬영 화면의 상태 관리
  */
@@ -62,6 +63,11 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
     idleVideoUrl: '/pre_video.webm',  // 기본값: 준비 자세 영상
     poseVideoUrl: '/pose_video.webm',  // 기본값: 포즈 영상
   },
+  
+  // ✅ 추가된 상태들
+  isCutProcessing: false,
+  enhancedImageUrl: null,
+  latestCutUrl: null,
 
   // Actions
   setMode: (mode: CaptureMode) => set({ mode }),
@@ -162,4 +168,13 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
       },
     }));
   },
+  
+  // ✅ 추가된 액션들
+  setCutProcessing: (isProcessing: boolean) => set({ isCutProcessing: isProcessing }),
+  
+  setEnhancedImageUrl: (url: string | null) => set({ enhancedImageUrl: url }),
+  
+  clearEnhancedImage: () => set({ enhancedImageUrl: null }),
+  
+  setLatestCutUrl: (url: string | null) => set({ latestCutUrl: url }),
 }));

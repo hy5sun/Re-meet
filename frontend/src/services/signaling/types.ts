@@ -1,4 +1,22 @@
-// ===================== 신규 시그널링 프로토콜 타입 =====================
+// src/services/signaling/types.ts
+/**
+ * Cut 처리 시작 이벤트
+ */
+export interface CutProcessingEvent {
+  status: "processing";
+  message: string;
+}
+
+/**
+ * Cut 처리 완료 이벤트
+ */
+export interface CutEnhancedEvent {
+  status: "completed" | "failed";
+  message: string;
+  cutId?: string;
+  cutIndex?: number;
+  imageUrl?: string;
+}
 
 /**
  * join ack 응답 객체
@@ -97,6 +115,36 @@ export interface ReadyUpdated {
   ready: boolean;
 }
 
+// ✅ AI 레이어 이동/리사이즈 관련 (신규)
+export interface AILayerRequest {
+  roomCode: string;
+  userId: string; // 방장 ID
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface AILayerUpdated {
+  roomCode: string;
+  userId: string; // 방장 ID
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+// ✅ 카운트다운 동기화 관련 (신규)
+export interface CountdownStartRequest {
+  roomCode: string;
+  userId: string; // 방장 ID
+}
+
+export interface CountdownStarted {
+  roomCode: string;
+  userId: string; // 방장 ID
+}
+
 // Z-Index 관련
 export interface LayerInfo {
   userId: string;
@@ -115,6 +163,21 @@ export interface ZIndexUpdated {
   roomCode: string;
   userId: string;
   layers: LayerInfo[];
+}
+
+// ✅ 크기 조절 관련
+export interface ResizeRequest {
+  roomCode: string;
+  userId: string;
+  width: number;
+  height: number;
+}
+
+export interface ResizeUpdated {
+  roomCode: string;
+  userId: string;
+  width: number;
+  height: number;
 }
 
 // WebRTC Signal 메시지 (백엔드 형식)
@@ -171,6 +234,16 @@ export interface ISignalingService {
     userId: string,
     nickname: string,
   ): Promise<JoinAckResponse>;
+
+  /**
+   * Cut 처리 시작 수신 콜백
+   */
+  onCutProcessing(callback: (data: CutProcessingEvent) => void): void;
+
+  /**
+   * Cut 처리 완료 수신 콜백
+   */
+  onCutEnhanced(callback: (data: CutEnhancedEvent) => void): void;
 
   /**
    * 시그널링 서버 연결 종료
@@ -230,11 +303,31 @@ export interface ISignalingService {
   ): void;
 
   /**
+   * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
+   */
+  sendAILayer(x: number, y: number, width: number, height: number): void;
+
+  /**
+   * ✅ 카운트다운 시작 전송
+   */
+  sendCountdownStart(): void;
+
+  /**
    * 신규 이벤트 리스너 등록
    */
   onUserDisconnected(callback: (data: UserDisconnectedEvent) => void): void;
   onUserReconnected(callback: (data: UserReconnectedEvent) => void): void;
   onUserKicked(callback: (data: UserKickedEvent) => void): void;
+
+  /**
+   * ✅ AI 레이어 업데이트 수신 콜백
+   */
+  onAILayerUpdate(callback: (data: AILayerUpdated) => void): void;
+
+  /**
+   * ✅ 카운트다운 시작 수신 콜백
+   */
+  onCountdownStart(callback: (data: CountdownStarted) => void): void;
 
   /**
    * 시그널링 메시지 수신 시 콜백 등록
@@ -268,6 +361,11 @@ export interface ISignalingService {
    * 레이어 순서 변경 수신 콜백
    */
   onZIndex(callback: (data: ZIndexUpdated) => void): void;
+
+  /**
+   * ✅ 크기 조절 수신 콜백
+   */
+  onResize(callback: (data: ResizeUpdated) => void): void;
 
   /**
    * 연결 상태 확인

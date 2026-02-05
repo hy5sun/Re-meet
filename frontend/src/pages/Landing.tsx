@@ -1,6 +1,5 @@
 ﻿import { useState } from "react";
 import { useSessionStore } from "@/stores/useSessionStore";
-import Button from "@/components/common/Button";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
@@ -29,7 +28,7 @@ export default function Landing() {
   const setSessionRoomCode = useSessionStore((s) => s.setRoomCode);
 
   // 로그인 UI 상태 (이메일/비밀번호)
-  const { isAuthenticated, user, logout } =
+  const { isAuthenticated, user } =
     useAuthStore();
   const { openLoginModal } = useUIStore();
 

@@ -1,7 +1,9 @@
-import React, { useRef, useState, useEffect } from "react";
+// src/pages/PhotoBoothPage.tsx
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useRoomStore } from "@/stores/useRoomStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { useSessionStore } from "@/stores/useSessionStore";
 import { useNavigate } from "react-router-dom";
 import CompositionCanvas from "@/components/photobooth/CompositionCanvas";
 import { LayerManager } from "@/components/photobooth/LayerManager";
@@ -9,21 +11,39 @@ import { PhotoPreview } from "@/components/photobooth/PhotoPreview";
 import { PosePreview } from "@/components/photobooth/PosePreview";
 import { usePhotoCapture } from "@/hooks/usePhotoCapture";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
+import { uploadCutOriginal, uploadCutEnhanced, getRoomCuts } from "@/api/roomService";
 
 export const PhotoBoothPage: React.FC = () => {
   // Auth
   const { user, isAuthenticated } = useAuthStore();
+  
   // Room
   const {
     myUserId: storeMyUserId,
     setMyUserId,
     setMyNickname,
+    roomInfo,
   } = useRoomStore();
 
+  // Session
+  const { roomCode, nextStage } = useSessionStore();
+
   // Layer
-  const { peers } = useWebRTCStore();
+  const { peers, sendToAll } = useWebRTCStore();
+  
   // compositionConfig, setLayers 등 한 번에 구조분해
-  const { setLayers, compositionConfig, capturedMedia, countdown, videoUrls, isCapturing, removeCapturedMedia } = usePhotoBoothStore();
+  const { 
+    setLayers, 
+    compositionConfig, 
+    capturedMedia, 
+    countdown, 
+    videoUrls, 
+    isCapturing,
+    isCutProcessing,
+    enhancedImageUrl,
+    removeCapturedMedia,
+    clearEnhancedImage,
+  } = usePhotoBoothStore();
 
   // myUserId 우선순위 (WebRTCStore, RoomStore, Auth)
   const {
@@ -32,6 +52,12 @@ export const PhotoBoothPage: React.FC = () => {
     joinRoom,
   } = useWebRTCStore();
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+
+  // 방장 여부 확인
+  const isHost = useMemo(() => {
+    if (!roomInfo || !myUserId) return false;
+    return roomInfo.hostId === myUserId;
+  }, [roomInfo, myUserId]);
 
   // ✅ peers/layers 동기화: peers의 position, width, height 등 실시간 반영
   useEffect(() => {
@@ -79,9 +105,6 @@ export const PhotoBoothPage: React.FC = () => {
     if (!myUserId || !user || !user.nickname) return;
     if (!isConnected) {
       // roomCode is not available, so skip joinRoom
-      // joinRoom(roomCode, myUserId, user.nickname).catch(() => {
-      //   alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
-      // });
     }
   }, [myUserId, user, isConnected, joinRoom]);
 
@@ -92,6 +115,7 @@ export const PhotoBoothPage: React.FC = () => {
     setMyUserId(myUserId);
     setMyNickname(user.nickname);
   }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
+  
   const canvasRef = useRef<HTMLCanvasElement>(null!);
   const [isCanvasReady, setIsCanvasReady] = useState(false);
   const [isBgRemovalReady, setIsBgRemovalReady] = useState(false);
@@ -102,6 +126,9 @@ export const PhotoBoothPage: React.FC = () => {
   const photoCapture = usePhotoCapture(canvasRef);
   const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  
+  // ✅ 촬영 후 업로드 상태 관리
+  const [isUploading, setIsUploading] = useState(false);
 
   const handleCanvasReady = (canvas: HTMLCanvasElement) => {
     canvasRef.current = canvas;
@@ -116,42 +143,160 @@ export const PhotoBoothPage: React.FC = () => {
     setResetLayerFn(() => resetFn);
   };
 
-  // 공통 촬영 함수 (에러/로딩 안내 포함)
-  const captureWithCountdown = () => {
+  // ✅ 공통 촬영 함수 (에러/로딩 안내 포함 + 카운트다운 동기화)
+  // 방장만 촬영 가능
+  const captureWithCountdown = async () => {
+    if (!isHost) {
+      setErrorMsg("방장만 촬영할 수 있습니다.");
+      return;
+    }
+
     if (countdown.isActive) return;
+    
     if (!isCanvasReady) {
       setErrorMsg("캔버스가 준비되지 않았습니다.");
       return;
     }
+    
     if (!isBgRemovalReady) {
       setErrorMsg("배경 제거 준비가 완료되지 않았습니다.");
       return;
     }
+    
+    if (!roomCode) {
+      setErrorMsg("방 코드를 찾을 수 없습니다.");
+      return;
+    }
+    
     setErrorMsg(null);
+    
+    // ✅ 카운트다운 동기화: 모든 참가자에게 전송
+    sendToAll("countdown-start", {});
+    
+    // 카운트다운 시작 (완료 시 촬영 + 업로드)
     photoCapture.capturePhotoWithCountdown();
   };
 
-  // 다시 찍기: 마지막 사진 삭제 후 재촬영
-  const handleRetake = () => {
+  // ✅ 촬영 완료 시 자동으로 원본 업로드
+  useEffect(() => {
+    const latestPhoto = capturedMedia.filter((m) => m.type === "photo")[0];
+    
+    if (!latestPhoto || !isHost || !roomCode) return;
+    
+    // 이미 업로드 중이거나 업로드된 사진이면 스킵
+    if (isUploading) return;
+    
+    const uploadPhoto = async () => {
+      try {
+        setIsUploading(true);
+        setErrorMsg(null);
+        
+        console.log('[PhotoBoothPage] 원본 이미지 업로드 시작');
+        
+        // Blob을 File로 변환
+        const file = new File([latestPhoto.blob], `photo-${Date.now()}.jpg`, {
+          type: 'image/jpeg',
+        });
+        
+        // POST /rooms/{roomCode}/cuts - 원본 업로드
+        const result = await uploadCutOriginal(roomCode, file);
+        
+        console.log('[PhotoBoothPage] 원본 이미지 업로드 완료:', result);
+        
+        // 다른 참가자들에게 촬영 완료 알림
+        sendToAll("photo-captured", {
+          cutId: result.cutId,
+          cutIndex: result.cutIndex,
+        });
+        
+      } catch (error: any) {
+        console.error('[PhotoBoothPage] 이미지 업로드 실패:', error);
+        setErrorMsg(error.message || "이미지 업로드에 실패했습니다.");
+      } finally {
+        setIsUploading(false);
+      }
+    };
+    
+    uploadPhoto();
+  }, [capturedMedia, isHost, roomCode, sendToAll, isUploading]);
+
+  // ✅ 다시 찍기: 마지막 사진 삭제 후 재촬영
+  const handleRetake = async () => {
+    if (!isHost) {
+      setErrorMsg("방장만 다시 찍을 수 있습니다.");
+      return;
+    }
+
     if (latestPhoto?.id) {
       removeCapturedMedia(latestPhoto.id);
     }
-    captureWithCountdown();
+    
+    // Enhanced 이미지도 초기화
+    clearEnhancedImage();
+    
+    // 재촬영 시작
+    await captureWithCountdown();
   };
 
   // 사진 촬영
   const handleCapture = captureWithCountdown;
 
-  // 다음으로 넘어가기
-  const handleGoToDecorate = () => {
-    if (latestPhotoUrl) {
-      navigate("/decorate", { state: { imageUrl: latestPhotoUrl } });
+  // ✅ 사진 꾸미러 가기: 화질 향상 후 다음 페이지로 이동
+  const handleGoToDecorate = async () => {
+    if (!isHost) {
+      setErrorMsg("방장만 다음 단계로 진행할 수 있습니다.");
+      return;
+    }
+
+    if (!latestPhoto || !roomCode) {
+      setErrorMsg("촬영된 사진이 없습니다.");
+      return;
+    }
+
+    try {
+      setErrorMsg(null);
+      
+      console.log('[PhotoBoothPage] 화질 향상 시작');
+      
+      // Blob을 File로 변환
+      const file = new File([latestPhoto.blob], `photo-${Date.now()}.jpg`, {
+        type: 'image/jpeg',
+      });
+      
+      // POST /rooms/{roomCode}/cuts/enhance - 화질 향상
+      // WebSocket 이벤트로 처리 상태를 받음 (cut-processing, cut-enhanced)
+      await uploadCutEnhanced(roomCode, file);
+      
+      console.log('[PhotoBoothPage] 화질 향상 요청 완료 (WebSocket 이벤트 대기 중)');
+      
+    } catch (error: any) {
+      console.error('[PhotoBoothPage] 화질 향상 실패:', error);
+      setErrorMsg(error.message || "화질 향상에 실패했습니다.");
     }
   };
+
+  // ✅ 화질 향상 완료 후 자동으로 다음 페이지 이동
+  useEffect(() => {
+    if (enhancedImageUrl && isHost) {
+      console.log('[PhotoBoothPage] 화질 향상 완료, 페이지 이동 준비');
+      
+      // 모든 참가자에게 stage-change 전파
+      sendToAll("stage-change", { stage: "decorate" });
+      nextStage();
+      
+      // 사진 꾸미기 페이지로 이동
+      navigate("/decorate");
+    }
+  }, [enhancedImageUrl, isHost, sendToAll, nextStage, navigate]);
 
   // 가장 최근에 촬영한 사진의 썸네일 URL 가져오기
   const latestPhoto = capturedMedia.filter((m) => m.type === "photo")[0];
   const latestPhotoUrl = latestPhoto?.thumbnailUrl || null;
+
+  // ✅ 버튼 비활성화 조건
+  const isCaptureDisabled = countdown.isActive || isUploading || !isHost;
+  const isRetakeDisabled = !latestPhotoUrl || isUploading || !isHost;
+  const isDecorateDisabled = !latestPhotoUrl || isCutProcessing || !isHost;
 
   return (
     <div className="min-h-screen bg-gray-900 text-white flex flex-col p-4 lg:p-6 overflow-x-hidden">
@@ -188,32 +333,71 @@ export const PhotoBoothPage: React.FC = () => {
         <aside className="flex flex-col gap-6 justify-center items-center">
           <PhotoPreview
             image={latestPhotoUrl}
-            onRetake={latestPhotoUrl ? handleRetake : undefined}
+            onRetake={latestPhotoUrl && isHost ? handleRetake : undefined}
           />
           <PosePreview videoUrl={videoUrls.poseVideoUrl} />
+          
+          {/* 에러 메시지 */}
           {errorMsg && (
             <div className="w-full text-center text-red-400 text-sm mb-2">
               {errorMsg}
             </div>
           )}
+          
+          {/* 업로드 중 표시 */}
+          {isUploading && (
+            <div className="w-full text-center text-blue-400 text-sm mb-2 animate-pulse">
+              🔄 이미지 업로드 중...
+            </div>
+          )}
+          
+          {/* 화질 향상 중 표시 */}
+          {isCutProcessing && (
+            <div className="w-full text-center text-blue-400 text-sm mb-2 animate-pulse">
+              ✨ 화질 향상 중...
+            </div>
+          )}
+          
           {latestPhotoUrl ? (
             <button
               onClick={handleGoToDecorate}
-              className="w-full py-4 text-lg font-bold text-white rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed bg-green-600 hover:bg-green-700"
+              disabled={isDecorateDisabled}
+              className={`w-full py-4 text-lg font-bold text-white rounded-full transition-all ${
+                isDecorateDisabled
+                  ? "opacity-50 cursor-not-allowed bg-gray-600"
+                  : "bg-green-600 hover:bg-green-700"
+              }`}
             >
-              사진 꾸미러 가기
+              {isCutProcessing ? "화질 향상 중..." : "사진 꾸미러 가기"}
             </button>
           ) : (
             <button
               onClick={handleCapture}
-              disabled={countdown.isActive}
-              className="w-full py-4 text-lg font-bold text-white rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ backgroundColor: "#2974FF" }}
+              disabled={isCaptureDisabled}
+              className={`w-full py-4 text-lg font-bold text-white rounded-full transition-all ${
+                isCaptureDisabled
+                  ? "opacity-50 cursor-not-allowed bg-gray-600"
+                  : ""
+              }`}
+              style={{ 
+                backgroundColor: isCaptureDisabled ? undefined : "#2974FF" 
+              }}
             >
               {countdown.isActive
-                ? `촬영 중... ${countdown.isActive}`
+                ? `촬영 중... ${countdown.count}`
+                : isUploading
+                ? "업로드 중..."
+                : !isHost
+                ? "사진 찍기 (방장만 가능)"
                 : "사진 찍기 시작"}
             </button>
+          )}
+          
+          {/* 방장이 아닌 경우 안내 메시지 */}
+          {!isHost && (
+            <div className="w-full text-center text-gray-400 text-xs">
+              방장이 촬영을 진행합니다
+            </div>
           )}
         </aside>
       </main>
