@@ -35,11 +35,11 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
 
   return (
     <div className={clsx("w-full  flex flex-col items-center", className)}>
-      <div className="relative flex justify-between items-center w-full max-w-lg px-4">
-        <div className="absolute top-[18px] left-8 right-8 h-[2px] bg-white/30 backdrop-blur-sm -z-10" />
+      <div className="relative flex justify-between items-center w-full max-w-md px-4">
+        <div className="absolute top-[14px] left-8 right-8 h-[1.5px] bg-white/30 backdrop-blur-sm -z-10" />
         
         <div 
-          className="absolute top-[18px] left-8 h-[2px] bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)] transition-all duration-500 ease-out -z-10"
+          className="absolute top-[14px] left-8 h-[1.5px] bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)] transition-all duration-500 ease-out -z-10"
           style={{ width: `calc(${(activeStep / (currentConfig.steps.length - 1)) * 100}% - 64px)` }}
         />
 
@@ -58,18 +58,18 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
             >
               {/* 원형 포인트 */}
               <div className={clsx(
-                "w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border-2",
                 isCurrent 
                   ? "bg-white border-sky-400 text-sky-500 shadow-lg scale-110 ring-4 ring-sky-100/50" 
                   : isActive 
                     ? "bg-sky-400 border-sky-400 text-white" 
                     : "bg-white/40 border-white/60 text-slate-400 backdrop-blur-md"
               )}>
-                <span className="text-sm font-bold">{index + 1}</span>
+                <span className="text-xs font-bold">{index + 1}</span>
               </div>
               
               <span className={clsx(
-                "text-[11px] font-medium transition-colors duration-300",
+                "text-[10px] font-medium transition-colors duration-300",
                 isActive ? "text-sky-600 font-bold" : "text-slate-400"
               )}>
                 {label}

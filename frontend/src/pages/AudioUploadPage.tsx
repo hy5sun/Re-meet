@@ -110,7 +110,7 @@ const AudioUploadPage = () => {
           transition={{ duration: 0.5 }}
           className="shrink-0 mb-[0.75rem] text-center"
         >
-          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1">Step 01</span>
+          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
             동반자의 목소리가 담긴 오디오 파일을 업로드해주세요
           </p>
