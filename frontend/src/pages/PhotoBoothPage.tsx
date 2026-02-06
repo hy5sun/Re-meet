@@ -27,7 +27,7 @@ export const PhotoBoothPage: React.FC = () => {
   } = useRoomStore();
 
   // Session
-  const { roomCode, nextStage } = useSessionStore();
+  const { roomCode, nextStage, currentStage } = useSessionStore();
 
   // Layer
   const { peers, sendToAll, signalingService, sendCountdownStart } = useWebRTCStore();
@@ -130,7 +130,10 @@ export const PhotoBoothPage: React.FC = () => {
         height: typeof peer.height === 'number' ? peer.height : compositionConfig.userHeight,
       }));
 
-    setLayers([aiLayer, myLayer, ...peerLayers]);
+    // id 기준 정렬로 모든 참가자에서 순서 일치
+    const allLayers = [aiLayer, myLayer, ...peerLayers];
+    allLayers.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    setLayers(allLayers);
   }, [peers, myUserId, user, compositionConfig, setLayers]);
 
 
@@ -285,7 +288,6 @@ export const PhotoBoothPage: React.FC = () => {
     }
 
     if (countdown.isActive) {
-      console.log('[PhotoBoothPage] ⏳ 이미 카운트다운 중 - 스킵');
       return;
     }
 
@@ -310,7 +312,6 @@ export const PhotoBoothPage: React.FC = () => {
     setErrorMsg(null);
 
     // ✅ 카운트다운 동기화: 모든 참가자에게 전송
-    console.log('[PhotoBoothPage] 📤 sendCountdownStart 호출 - 다른 참가자에게 카운트다운 전파');
     sendCountdownStart();
 
     // 카운트다운 시작 (완료 시 촬영 + 업로드)
@@ -331,21 +332,16 @@ export const PhotoBoothPage: React.FC = () => {
     });
 
     if (!latestPhoto || !isHost || !roomCode) {
-      console.log('[PhotoBoothPage] ⏭️ 업로드 조건 미충족 - 스킵', {
-        reason: !latestPhoto ? '사진 없음' : !isHost ? '방장 아님' : 'roomCode 없음',
-      });
       return;
     }
 
     // 이미 업로드 중이면 스킵
     if (isUploading) {
-      console.log('[PhotoBoothPage] ⏳ 이미 업로드 중 - 스킵');
       return;
     }
 
     // ✅ 이미 업로드된 사진이면 스킵 (무한 루프 방지)
     if (latestPhoto.id === uploadedPhotoId) {
-      console.log('[PhotoBoothPage] ✅ 이미 업로드된 사진 - 스킵', { photoId: latestPhoto.id });
       return;
     }
 
@@ -353,12 +349,6 @@ export const PhotoBoothPage: React.FC = () => {
       try {
         setIsUploading(true);
         setErrorMsg(null);
-
-        console.log('[PhotoBoothPage] 🚀 [STEP 1] POST /rooms/{roomCode}/cuts - 원본 이미지 업로드 시작', {
-          roomCode,
-          photoId: latestPhoto.id,
-          blobSize: latestPhoto.blob.size,
-        });
 
         // Blob을 File로 변환
         const file = new File([latestPhoto.blob], `photo-${Date.now()}.jpg`, {
@@ -368,39 +358,18 @@ export const PhotoBoothPage: React.FC = () => {
         // POST /rooms/{roomCode}/cuts - 원본 업로드
         const result = await uploadCutOriginal(roomCode, file);
 
-        console.log('[PhotoBoothPage] ✅ [STEP 1 완료] 원본 이미지 업로드 성공', {
-          cutId: result.cutId,
-          cutIndex: result.cutIndex,
-          result,
-        });
-
         // ✅ 업로드된 사진 ID 저장 (중복 업로드 방지)
         setUploadedPhotoId(latestPhoto.id);
 
         // ✅ 업로드 완료 후 서버에서 이미지 조회
-        console.log('[PhotoBoothPage] 🔍 [STEP 2] GET /rooms/{roomCode}/cuts - 이미지 URL 조회');
         const cutsData = await getRoomCuts(roomCode);
-        console.log('[PhotoBoothPage] ✅ [STEP 2 완료] 촬영 결과 조회 성공', cutsData);
-
-
+        
         // getRoomCuts는 이미 response.data.data를 반환하므로 직접 사용
         const imageUrl = cutsData?.imageUrl || cutsData?.originalUrl;
-
-        console.log('[PhotoBoothPage] 🔎 최신 cut 정보', {
-          cutsData,
-          imageUrl,
-        });
 
         if (imageUrl) {
           // 로컬 store에 저장
           setLatestCutUrl(imageUrl);
-
-          // 다른 참가자들에게 촬영 완료 및 이미지 URL 알림
-          console.log('[PhotoBoothPage] 📡 [STEP 3] WebSocket sendToAll("photo-captured") - 다른 참가자에게 전파', {
-            cutId: result.cutId,
-            cutIndex: result.cutIndex,
-            imageUrl,
-          });
 
           sendToAll("photo-captured", {
             cutId: result.cutId,
@@ -408,7 +377,6 @@ export const PhotoBoothPage: React.FC = () => {
             imageUrl: imageUrl,
           });
 
-          console.log('[PhotoBoothPage] ✅ [STEP 3 완료] 이미지 URL 설정 및 전파 완료');
         } else {
           console.warn('[PhotoBoothPage] ⚠️ imageUrl을 찾을 수 없음', { cutsData });
         }
@@ -454,7 +422,6 @@ export const PhotoBoothPage: React.FC = () => {
     setUploadedPhotoId(null);
 
     // 재촬영 시작 (새로운 cutIndex로 POST됨)
-    console.log('[PhotoBoothPage] 📸 [다시 찍기] POST /rooms/{roomCode}/cuts 호출 예정 (새로운 cutIndex)');
     await captureWithCountdown();
   };
 
@@ -485,11 +452,6 @@ export const PhotoBoothPage: React.FC = () => {
       setErrorMsg(null);
       setIsEnhanceFailed(false);
 
-      console.log('[PhotoBoothPage] ✨ POST /rooms/{roomCode}/cuts/enhance - 화질 향상 요청 시작', {
-        roomCode,
-        blobSize: latestPhoto.blob.size,
-      });
-
       // Blob을 File로 변환
       const file = new File([latestPhoto.blob], `photo-${Date.now()}.jpg`, {
         type: 'image/jpeg',
@@ -498,8 +460,6 @@ export const PhotoBoothPage: React.FC = () => {
       // POST /rooms/{roomCode}/cuts/enhance - 화질 향상
       // WebSocket 이벤트로 처리 상태를 받음 (cut-processing, cut-enhanced)
       await uploadCutEnhanced(roomCode, file);
-
-      console.log('[PhotoBoothPage] ✅ 화질 향상 요청 완료 (WebSocket cut-enhanced 이벤트 대기 중)');
 
     } catch (error: unknown) {
       // timeout 등 에러가 발생해도 WebSocket cut-enhanced 이벤트가 오면 정상 동작하므로,
@@ -515,28 +475,62 @@ export const PhotoBoothPage: React.FC = () => {
     await handleGoToDecorate();
   };
 
-  // ✅ 화질 향상 완료 후 자동으로 다음 페이지 이동
-  // Robust navigation sync: host triggers stage-change, all (including host) navigate on event or local state
-  useEffect(() => {
-    if (enhancedImageUrl) {
-      setErrorMsg(null);
-    }
-    console.log('[PhotoBoothPage] 🔍 화질 향상 완료 감지 useEffect', {
-      enhancedImageUrl,
-      isHost,
-    });
 
-    if (enhancedImageUrl && isHost) {
-      // Host: send stage-change to all, then navigate
-      console.log('[PhotoBoothPage] 📡 sendToAll("stage-change") - 다른 참가자에게 페이지 전환 알림');
+  // --- [NEW] Robust stage-change & navigation logic ---
+  // Host: send stage-change only on explicit action (e.g., after enhance)
+  useEffect(() => {
+    if (!isHost) return;
+    if (!enhancedImageUrl) return;
+    // Only send stage-change if currentStage is not already 'decorate'
+    if (currentStage !== "decorate") {
+      setErrorMsg(null);
       sendToAll("stage-change", { stage: "decorate" });
       nextStage();
-      // Host also navigates (will be handled by stage-change event, but ensure local navigation for robustness)
-      if (window.location.pathname !== '/decorate') {
-        navigate('/decorate');
+    }
+  }, [enhancedImageUrl, isHost, currentStage, sendToAll, nextStage]);
+
+  // Participant: listen for stage-change and update state only
+  useEffect(() => {
+    if (!signalingService?.socket) return;
+    const handleStageChange = (data: any) => {
+      const payload = data?.payload ?? data;
+      if (payload?.stage && payload.stage !== currentStage) {
+        useSessionStore.getState().setStage(payload.stage);
+      }
+    };
+    signalingService.socket.on("stage-change", handleStageChange);
+    return () => {
+      signalingService.socket?.off("stage-change", handleStageChange);
+    };
+  }, [signalingService, currentStage]);
+
+
+  // --- Robust navigation: 참가자는 사진+stage 모두 준비됐을 때만 이동 ---
+  useEffect(() => {
+    // 방장은 기존대로 stage만 바뀌면 이동
+    if (isHost) {
+      const stageToRoute: Record<string, string> = {
+        "decorate": "/after-photo/decorate",
+        "result": "/after-photo/download",
+      };
+      const route = stageToRoute[currentStage];
+      if (route && window.location.pathname !== route) {
+        navigate(route);
+      }
+      return;
+    }
+    // 참가자: 사진(최신 cutUrl)과 stage가 모두 준비됐을 때만 이동
+    if (currentStage === "decorate" && latestCutUrl) {
+      if (window.location.pathname !== "/after-photo/decorate") {
+        navigate("/after-photo/decorate");
       }
     }
-  }, [enhancedImageUrl, isHost, sendToAll, nextStage, navigate, setErrorMsg]);
+    if (currentStage === "result" && latestCutUrl) {
+      if (window.location.pathname !== "/after-photo/download") {
+        navigate("/after-photo/download");
+      }
+    }
+  }, [currentStage, latestCutUrl, isHost, navigate]);
 
   // 가장 최근에 촬영한 사진의 썸네일 URL 가져오기
   // ✅ 서버 URL(latestCutUrl)을 우선 사용, 없으면 로컬 Blob URL 사용

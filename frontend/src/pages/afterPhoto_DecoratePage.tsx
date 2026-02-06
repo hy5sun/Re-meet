@@ -1,23 +1,91 @@
-import React, { useCallback, useState } from "react";
+// src/pages/afterPhoto_DecoratePage.tsx
+import React, { useCallback, useState, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAuthStore } from "@/stores/useAuthStore";
+import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { Download, Trash2 } from "lucide-react";
 import { usePhotoEditor } from "@/hooks/usePhotoEditor";
 import { PhotoEditorCanvas } from "@/components/photoEditor/PhotoEditorCanvas";
 import { FilterPanel } from "@/components/photoEditor/FilterPanel";
 import { StickerPanel } from "@/components/photoEditor/StickerPanel";
 import { DrawingToolbar } from "@/components/photoEditor/DrawingToolbar";
+
 export const PhotoDecoratePage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  
+  // ✅ 추가: Auth & Room (페이지 동기화를 위해 필요)
+  const { user } = useAuthStore();
+  const { roomInfo, myUserId: storeMyUserId } = useRoomStore();
+  
   // 공통 store에서 상태 가져오기
-  const { roomCode } = useSessionStore();
+  const { roomCode, currentStage, nextStage } = useSessionStore(); // ✅ 추가: currentStage, nextStage
   const { enhancedImageUrl, latestCutUrl } = usePhotoBoothStore();
+  
+  // ✅ 추가: WebRTC (페이지 동기화를 위해 필요)
+  const {
+    myUserId: webrtcMyUserId,
+    signalingService,
+    sendToAll,
+  } = useWebRTCStore();
+  
+  // ✅ 추가: myUserId 우선순위
+  const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+  
+  // ✅ 추가: 방장 여부 확인
+  const isHost = useMemo(() => {
+    if (!roomInfo || !myUserId) return false;
+    return roomInfo.hostId === myUserId;
+  }, [roomInfo, myUserId]);
+  
   // imageUrl 우선순위: location.state > enhancedImageUrl > latestCutUrl
   const imageUrl = location.state?.imageUrl || enhancedImageUrl || latestCutUrl || null;
   const [showNoImageMsg, setShowNoImageMsg] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [imgError] = useState(false);
+
+
+  // --- [NEW] Robust stage-change & navigation logic ---
+  // Host: send stage-change only on explicit action (handleGoToResult)
+  const handleGoToResult = () => {
+    if (!isHost) {
+      alert("방장만 다음 단계로 진행할 수 있습니다.");
+      return;
+    }
+    // Only send if not already at result
+    if (currentStage !== "result") {
+      sendToAll("stage-change", { stage: "result" });
+      nextStage();
+    }
+  };
+
+  // Participant: listen for stage-change and update state only
+  React.useEffect(() => {
+    if (!signalingService?.socket) return;
+    const handleStageChange = (data: any) => {
+      const payload = data?.payload ?? data;
+      if (payload?.stage && payload.stage !== currentStage) {
+        useSessionStore.getState().setStage(payload.stage);
+      }
+    };
+    signalingService.socket.on("stage-change", handleStageChange);
+    return () => {
+      signalingService.socket?.off("stage-change", handleStageChange);
+    };
+  }, [signalingService, currentStage]);
+
+  // All: navigate based on currentStage changes (single source of truth)
+  React.useEffect(() => {
+    const stageToRoute: Record<string, string> = {
+      "result": "/after-photo/download",
+    };
+    const route = stageToRoute[currentStage];
+    if (route && window.location.pathname !== route) {
+      navigate(route);
+    }
+  }, [currentStage, navigate]);
 
   // imageUrl 또는 roomCode가 없으면 안내 메시지 표시 후 2초 뒤 홈으로 이동
   React.useEffect(() => {
@@ -68,6 +136,8 @@ export const PhotoDecoratePage: React.FC = () => {
     }
   };
 
+
+
   if (showNoImageMsg) {
     return (
       <div className="min-h-screen bg-gray-900 flex items-center justify-center">
@@ -113,6 +183,15 @@ export const PhotoDecoratePage: React.FC = () => {
                 <Download size={20} />
                 저장하기
               </button>
+              {/* ✅ 추가: 방장 전용 다음 단계로 버튼 */}
+              {isHost && (
+                <button
+                  onClick={handleGoToResult}
+                  className="flex items-center gap-2 px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-bold"
+                >
+                  다음 단계로
+                </button>
+              )}
             </div>
           </div>
 

@@ -108,8 +108,8 @@ function App() {
       {/* 포토부스 페이지 */}
       <Route path="/booth" element={<PhotoBoothPage />} />
       {/* 사진 꾸미기 페이지 */}
-      <Route path="/decorate" element={<PhotoDecoratePage />} />
-      <Route path="/download-photo" element={<PhotoDownloadPage />} />
+      <Route path="/after-photo/decorate" element={<PhotoDecoratePage />} />
+      <Route path="/after-photo/download" element={<PhotoDownloadPage />} />
     </Routes>
     </>
   );
