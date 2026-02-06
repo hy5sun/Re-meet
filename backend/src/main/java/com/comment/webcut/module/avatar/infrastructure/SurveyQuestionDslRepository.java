@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
+import com.comment.webcut.module.avatar.domain.value.QuestionCategory;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,14 @@ public class SurveyQuestionDslRepository {
 		return jpaQueryFactory
 			.selectFrom(surveyQuestion)
 			.where(surveyQuestion.active.isTrue())
+			.orderBy(surveyQuestion.sortOrder.asc())
+			.fetch();
+	}
+
+	public List<SurveyQuestion> findByCategoryInOrderBySortOrderAsc(List<QuestionCategory> categories) {
+		return jpaQueryFactory
+			.selectFrom(surveyQuestion)
+			.where(surveyQuestion.category.in(categories))
 			.orderBy(surveyQuestion.sortOrder.asc())
 			.fetch();
 	}
