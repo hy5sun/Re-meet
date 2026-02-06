@@ -8,6 +8,7 @@
  */
 import { io, Socket } from "socket.io-client";
 import { useSessionStore } from "@/stores/useSessionStore";
+import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import type {
   ISignalingService,
   SignalingMessage,
@@ -156,15 +157,16 @@ export class WebSocketSignalingService implements ISignalingService {
           this.userKickedCallbacks.forEach((cb) => cb(data));
         });
 
-        // ✅ Cut 처리 시작 이벤트
+        // ✅ Cut 처리 시작 이벤트 (화질 향상 시작)
         this._socket.on("cut-processing", (data: CutProcessingEvent) => {
-          console.log(`📨 [Socket.IO] cut-processing:`, data);
+          console.log(`📨 [Socket.IO] cut-processing 수신 - 화질 향상 처리 시작:`, data);
           this.cutProcessingCallbacks.forEach((cb) => cb(data));
         });
 
-        // ✅ Cut 처리 완료 이벤트
+        // ✅ Cut 처리 완료 이벤트 (화질 향상 완료)
         this._socket.on("cut-enhanced", (data: CutEnhancedEvent) => {
-          console.log(`📨 [Socket.IO] cut-enhanced:`, data);
+          console.log(`📨 [Socket.IO] cut-enhanced 수신 - 화질 향상 완료:`, data);
+          console.log(`📨 [Socket.IO] 향상된 이미지 URL:`, data.enhancedUrl || data);
           this.cutEnhancedCallbacks.forEach((cb) => cb(data));
         });
 
@@ -175,8 +177,10 @@ export class WebSocketSignalingService implements ISignalingService {
         });
 
         // ✅ 카운트다운 시작 이벤트
+        // 플로우 1단계: 방장이 촬영 시작 → 다른 참가자에게 카운트다운 전파
         this._socket.on("countdown-started", (data: CountdownStarted) => {
-          console.log(`📨 [Socket.IO] countdown-started:`, data);
+          console.log(`📨 [Socket.IO] countdown-started 수신 (플로우 STEP 1 - 참가자 측):`, data);
+          console.log(`📨 [Socket.IO] 카운트다운 시작됨 - 촬영 준비`);
           this.countdownStartCallbacks.forEach((cb) => cb(data));
         });
 
@@ -252,11 +256,34 @@ export class WebSocketSignalingService implements ISignalingService {
           this.zIndexCallbacks.forEach((cb) => cb(data));
         });
 
-        // stage-change 이벤트
+        // stage-change 이벤트 - 방장이 페이지 전환 시 다른 참가자에게 전파
         this._socket.on("stage-change", (data) => {
-          console.log(`📨 [Socket.IO] stage-change:`, data);
-          const { stage } = data.payload;
-          useSessionStore.getState().setStage(stage);
+          console.log(`📨 [Socket.IO] stage-change 수신 (참가자 측):`, data);
+          const { stage } = data.payload || {};
+          console.log(`📨 [Socket.IO] 페이지 전환 요청됨: ${stage}`);
+          if (stage) {
+            useSessionStore.getState().setStage(stage);
+          }
+        });
+
+        // ✅ photo-captured 이벤트 (촬영 완료 후 이미지 URL 수신)
+        // 플로우 3단계: 다른 참가자가 방장으로부터 이미지 URL 수신
+        this._socket.on("photo-captured", (data) => {
+          console.log(`📨 [Socket.IO] photo-captured 수신 (플로우 STEP 3 - 참가자 측):`, data);
+          const { imageUrl, cutId, cutIndex } = data.payload || {};
+          console.log(`📨 [Socket.IO] photo-captured 상세:`, {
+            imageUrl,
+            cutId,
+            cutIndex,
+            myUserId: this.userId,
+            note: '방장이 아닌 참가자: WebSocket으로 직접 imageUrl 수신 (GET API 호출 안함)',
+          });
+          if (imageUrl) {
+            console.log(`📨 [Socket.IO] setLatestCutUrl 호출:`, imageUrl);
+            usePhotoBoothStore.getState().setLatestCutUrl(imageUrl);
+          } else {
+            console.warn(`⚠️ [Socket.IO] photo-captured: imageUrl 없음`);
+          }
         });
 
         // avatar-selected 이벤트 (채팅용 아바타 ID 공유)

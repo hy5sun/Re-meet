@@ -12,6 +12,9 @@ export function useBackgroundRemoval() {
 
   const segmenterRef = useRef<SelfieSegmentation | null>(null);
   const isProcessingRef = useRef(false);
+  
+  // ✅ 추가: 프레임 처리가 완료되었음을 알리는 콜백용 Ref
+  const resolveFrameRef = useRef<((value: boolean) => void) | null>(null);
 
   const { processMask, resetSmoothing } = useMaskProcessing({
     enableBlur: true,
@@ -24,19 +27,18 @@ export function useBackgroundRemoval() {
     edgeBlendDepth: SEGMENTATION_CONFIG.EDGE_BLEND_DEPTH,
   });
 
-  /**
-   * MediaPipe 결과 처리
-   */
   const processMaskRef = useRef(processMask);
-  
   useEffect(() => {
     processMaskRef.current = processMask;
   }, [processMask]);
 
+  /**
+   * MediaPipe 결과 처리
+   */
   const handleSegmentationResults = useCallback((results: any) => {
-
     if (!results.segmentationMask || !results.image) {
       isProcessingRef.current = false;
+      if (resolveFrameRef.current) resolveFrameRef.current(false);
       return;
     }
 
@@ -44,6 +46,7 @@ export function useBackgroundRemoval() {
     const outputCanvas = outputCanvasRef.current;
     if (!maskCanvas || !outputCanvas) {
       isProcessingRef.current = false;
+      if (resolveFrameRef.current) resolveFrameRef.current(false);
       return;
     }
 
@@ -58,21 +61,20 @@ export function useBackgroundRemoval() {
     }
 
     const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
-    const outCtx = outputCanvas.getContext('2d');
+    const outCtx = outputCanvas.getContext('2d', { alpha: true });
+    
     if (!maskCtx || !outCtx) {
       isProcessingRef.current = false;
+      if (resolveFrameRef.current) resolveFrameRef.current(false);
       return;
     }
 
-    // ===== 마스크 처리 파이프라인 =====
-    
     // 1. 원본 마스크 그리기
     maskCtx.clearRect(0, 0, WIDTH, HEIGHT);
     maskCtx.drawImage(results.segmentationMask, 0, 0, WIDTH, HEIGHT);
 
-    // 2. Studio Effect: brightness + contrast (핵심!)
-    // - brightness(200%): 손/머리카락 같은 낮은 confidence 영역 부스팅
-    // - contrast(200%): 배경 노이즈 제거, 사람만 남김
+    // 2. Studio Effect (Brightness/Contrast)
+    // ✅ 팁: 크로마키 전송 시 경계선의 녹색 번짐을 줄이기 위해 대비(Contrast)를 약간 더 강하게 주면 좋습니다.
     maskCtx.filter = `brightness(${SEGMENTATION_CONFIG.BRIGHTNESS}%) contrast(${SEGMENTATION_CONFIG.CONTRAST}%) saturate(0%)`;
     maskCtx.drawImage(maskCanvas, 0, 0);
     maskCtx.filter = 'none';
@@ -80,21 +82,21 @@ export function useBackgroundRemoval() {
     // 3. Temporal smoothing + Blur
     processMaskRef.current(maskCtx, maskCanvas, WIDTH, HEIGHT);
 
-    // ===== 최종 합성 =====
-    
+    // 4. 최종 합성 (투명 배경)
     outCtx.clearRect(0, 0, WIDTH, HEIGHT);
-
-    // 마스크 먼저 그리기
     outCtx.globalCompositeOperation = 'source-over';
-    outCtx.drawImage(maskCanvas, 0, 0);
-
-    // 사람 합성 (마스크 영역에만)
-    outCtx.globalCompositeOperation = 'source-in';
     outCtx.drawImage(results.image, 0, 0, WIDTH, HEIGHT);
-
+    outCtx.globalCompositeOperation = 'destination-in';
+    outCtx.drawImage(maskCanvas, 0, 0);
     outCtx.globalCompositeOperation = 'source-over';
 
     isProcessingRef.current = false;
+    
+    // ✅ 처리가 끝났음을 알림
+    if (resolveFrameRef.current) {
+      resolveFrameRef.current(true);
+      resolveFrameRef.current = null;
+    }
   }, []);
 
   /**
@@ -113,8 +115,6 @@ export function useBackgroundRemoval() {
     });
 
     segmenter.onResults(handleSegmentationResults);
-
-    // 즉시 준비 상태로 전환 (initialize 사용하지 않음)
     segmenterRef.current = segmenter;
     setIsReady(true);
     console.log('[useBackgroundRemoval] ✅ Ready!');
@@ -131,48 +131,52 @@ export function useBackgroundRemoval() {
       segmenterRef.current = null;
       console.log('[useBackgroundRemoval] Cleanup completed');
     };
-  }, []); // 의존성 배열 비움 - 한 번만 실행
+  }, [handleSegmentationResults]);
 
   /**
    * 프레임 처리
+   * ✅ 수정 사항: Promise를 반환하여 CompositionCanvas가 처리가 끝날 때까지 기다릴 수 있게 함
    */
-  const processFrame = useCallback(async (video: HTMLVideoElement) => {
+  const processFrame = useCallback(async (video: HTMLVideoElement): Promise<boolean> => {
     if (
       !segmenterRef.current ||
       !isReady ||
       !inputCanvasRef.current ||
       isProcessingRef.current
     ) {
-      return;
+      return false;
     }
 
-    isProcessingRef.current = true;
+    return new Promise(async (resolve) => {
+      isProcessingRef.current = true;
+      resolveFrameRef.current = resolve; // 결과 콜백에서 resolve를 호출하도록 설정
 
-    const inputCanvas = inputCanvasRef.current;
-    const ctx = inputCanvas.getContext('2d');
-    if (!ctx) {
-      isProcessingRef.current = false;
-      return;
-    }
-
-    const WIDTH = SEGMENTATION_CONFIG.INPUT_WIDTH;
-    const HEIGHT = SEGMENTATION_CONFIG.INPUT_HEIGHT;
-
-    if (inputCanvas.width !== WIDTH) {
-      inputCanvas.width = WIDTH;
-      inputCanvas.height = HEIGHT;
-    }
-
-    ctx.drawImage(video, 0, 0, WIDTH, HEIGHT);
-
-    try {
-      if (segmenterRef.current) {
-        await segmenterRef.current.send({ image: inputCanvas });
+      const inputCanvas = inputCanvasRef.current;
+      const ctx = inputCanvas.getContext('2d');
+      if (!ctx) {
+        isProcessingRef.current = false;
+        resolve(false);
+        return;
       }
-    } catch (e) {
-      console.error('[MediaPipe send error]', e);
-      isProcessingRef.current = false;
-    }
+
+      const WIDTH = SEGMENTATION_CONFIG.INPUT_WIDTH;
+      const HEIGHT = SEGMENTATION_CONFIG.INPUT_HEIGHT;
+
+      if (inputCanvas.width !== WIDTH) {
+        inputCanvas.width = WIDTH;
+        inputCanvas.height = HEIGHT;
+      }
+
+      ctx.drawImage(video, 0, 0, WIDTH, HEIGHT);
+
+      try {
+        await segmenterRef.current!.send({ image: inputCanvas });
+      } catch (e) {
+        console.error('[MediaPipe send error]', e);
+        isProcessingRef.current = false;
+        resolve(false);
+      }
+    });
   }, [isReady]);
 
   return {

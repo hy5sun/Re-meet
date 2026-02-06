@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useSessionStore } from "@/stores/useSessionStore";
+import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import { Download, Trash2 } from "lucide-react";
 import { usePhotoEditor } from "@/hooks/usePhotoEditor";
 import { PhotoEditorCanvas } from "@/components/photoEditor/PhotoEditorCanvas";
@@ -9,20 +11,24 @@ import { DrawingToolbar } from "@/components/photoEditor/DrawingToolbar";
 export const PhotoDecoratePage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const imageUrl = location.state?.imageUrl || null;
+  // 공통 store에서 상태 가져오기
+  const { roomCode } = useSessionStore();
+  const { enhancedImageUrl, latestCutUrl } = usePhotoBoothStore();
+  // imageUrl 우선순위: location.state > enhancedImageUrl > latestCutUrl
+  const imageUrl = location.state?.imageUrl || enhancedImageUrl || latestCutUrl || null;
   const [showNoImageMsg, setShowNoImageMsg] = useState(false);
   const [imgError, setImgError] = useState(false);
 
-  // imageUrl이 없으면 안내 메시지 표시 후 2초 뒤 홈으로 이동
+  // imageUrl 또는 roomCode가 없으면 안내 메시지 표시 후 2초 뒤 홈으로 이동
   React.useEffect(() => {
-    if (!imageUrl) {
+    if (!imageUrl || !roomCode) {
       setShowNoImageMsg(true);
       const timer = setTimeout(() => {
         navigate("/", { replace: true });
       }, 2000);
       return () => clearTimeout(timer);
     }
-  }, [imageUrl, navigate]);
+  }, [imageUrl, roomCode, navigate]);
 
   const {
     canvas,

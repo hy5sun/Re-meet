@@ -79,6 +79,8 @@ export interface VideoUrls {
 /**
  * PhotoBooth UI 상태
  */
+import type { RoomBackground } from "./background";
+
 export interface PhotoBoothState {
   // 촬영 모드
   mode: CaptureMode;
@@ -111,7 +113,11 @@ export interface PhotoBoothState {
   isCutProcessing: boolean;        // 화질 향상 처리 중 여부
   enhancedImageUrl: string | null; // 화질 향상된 이미지 URL
   latestCutUrl: string | null;     // 서버에서 받은 최신 촬영 결과 URL
-  
+
+  // ✅ 배경 관련 상태/액션 추가
+  background: RoomBackground | null;
+  setBackground: (bg: RoomBackground | null) => void;
+
   // Actions
   setLayers: (layers: Layer[]) => void;
   setMode: (mode: CaptureMode) => void;
@@ -125,7 +131,7 @@ export interface PhotoBoothState {
   updateCompositionConfig: (config: Partial<CompositionConfig>) => void;
   clearAllMedia: () => void;
   setVideoUrls: (urls: Partial<VideoUrls>) => void;
-  
+
   // ✅ Cut 관련 액션 추가
   setCutProcessing: (isProcessing: boolean) => void;
   setEnhancedImageUrl: (url: string | null) => void;

@@ -128,4 +128,33 @@ export class PeerConnection {
   get connectionState(): RTCPeerConnectionState {
     return this.pc.connectionState;
   }
+
+  /**
+   * 비디오 트랙 교체 (배경 제거 스트림 전환용)
+   */
+  async replaceVideoTrack(newTrack: MediaStreamTrack): Promise<boolean> {
+    const senders = this.pc.getSenders();
+    const videoSender = senders.find((s) => s.track?.kind === "video");
+
+    if (videoSender) {
+      try {
+        await videoSender.replaceTrack(newTrack);
+        console.log("[PeerConnection] ✅ Video track replaced successfully");
+        return true;
+      } catch (error) {
+        console.error("[PeerConnection] ❌ Failed to replace video track:", error);
+        return false;
+      }
+    }
+
+    console.warn("[PeerConnection] ⚠️ No video sender found to replace track");
+    return false;
+  }
+
+  /**
+   * RTCPeerConnection의 Senders 반환
+   */
+  getSenders(): RTCRtpSender[] {
+    return this.pc.getSenders();
+  }
 }

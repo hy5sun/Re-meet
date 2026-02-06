@@ -151,6 +151,27 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
 
   setMyStream: (stream) => {
     console.log('[WebRTCStore][setMyStream] called', stream);
+
+    const { peers, myStream: previousStream } = get();
+
+    // ✅ 기존 Peer Connection들의 비디오 트랙 교체 (배경 제거 스트림 전환용)
+    if (previousStream && stream !== previousStream) {
+      const newVideoTrack = stream.getVideoTracks()[0];
+      if (newVideoTrack) {
+        console.log('[WebRTCStore][setMyStream] 🔄 Replacing video tracks for all peers...');
+        Object.entries(peers).forEach(([peerId, peer]) => {
+          if (peer.connection) {
+            peer.connection.replaceVideoTrack(newVideoTrack)
+              .then((success) => {
+                if (success) {
+                  console.log(`[WebRTCStore][setMyStream] ✅ Track replaced for peer: ${peerId}`);
+                }
+              });
+          }
+        });
+      }
+    }
+
     set({ myStream: stream });
 
     // RoomStore에도 반영 (connected: true로 명시)
@@ -426,6 +447,15 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     service.onZIndex((data) => {
       console.log(`📊 [z-index-updated] from ${data.userId}`, data.layers);
       set({ layers: data.layers });
+
+      // ✅ PhotoBoothStore의 layers도 업데이트 (CompositionCanvas에서 사용)
+      const photoBoothLayers = data.layers.map((layerInfo, idx) => ({
+        id: layerInfo.userId,
+        name: layerInfo.nickname,
+        type: layerInfo.type === 'bg' ? 'background' : layerInfo.type === 'ai' ? 'background' : 'user',
+        zIndex: idx + 1,
+      }));
+      usePhotoBoothStore.getState().setLayers(photoBoothLayers as any);
     });
 
     // ============================================
