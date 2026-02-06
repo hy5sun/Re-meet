@@ -30,7 +30,7 @@ export const PhotoBoothPage: React.FC = () => {
   const { roomCode, nextStage } = useSessionStore();
 
   // Layer
-  const { peers, sendToAll } = useWebRTCStore();
+  const { peers, sendToAll, signalingService } = useWebRTCStore();
   
   // compositionConfig, setLayers 등 한 번에 구조분해
   const { 
@@ -85,11 +85,12 @@ export const PhotoBoothPage: React.FC = () => {
     };
 
     // peers에서 본인 제외, 각 peer의 position/width/height 실시간 반영
+    // id가 없는 peer는 필터링 (draggableId 오류 방지)
     const peerLayers = Object.values(peers)
-      .filter((peer) => peer.id !== myUserId)
+      .filter((peer) => peer.id && peer.id !== myUserId)
       .map((peer, index) => ({
         id: peer.id,
-        name: peer.nickname,
+        name: peer.nickname || `참가자 ${index + 1}`,
         type: 'user' as const,
         zIndex: 2 + index,
         x: peer.position?.x ?? 0,
@@ -148,6 +149,7 @@ export const PhotoBoothPage: React.FC = () => {
   // AI 영상 URL 가져오기 (idle/action)
   // 명세/구현 필드명 모두 대응 (avatarVideoId | videoId)
   useEffect(() => {
+    if (!isHost) return;
     const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId;
     if (!avatarVideoId) return;
 
@@ -163,10 +165,14 @@ export const PhotoBoothPage: React.FC = () => {
           return;
         }
 
-        setVideoUrls({
+        const nextVideoUrls = {
           idleVideoUrl: data.idlePoseUrl || "/pre_video.webm",
           poseVideoUrl: data.actionPoseUrl || "/pose_video.webm",
-        });
+        };
+
+        setVideoUrls(nextVideoUrls);
+        // 참가자들에게 AI 영상 URL 전파
+        sendToAll("ai-video-urls", nextVideoUrls);
       } catch (error) {
         if (!cancelled) {
           setErrorMsg("AI 영상 정보를 불러오지 못했습니다.");
@@ -179,7 +185,34 @@ export const PhotoBoothPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [roomInfo?.avatarVideoId, roomInfo?.videoId, setVideoUrls]);
+  }, [roomInfo?.avatarVideoId, roomInfo?.videoId, setVideoUrls, isHost, sendToAll]);
+
+  // 참가자: 호스트가 전파한 AI 영상 URL 수신
+  useEffect(() => {
+    if (!signalingService?.socket) return;
+
+    const handleAiVideoUrls = (data: any) => {
+      const payload = data?.payload ?? data;
+      if (!payload) return;
+
+      const idleVideoUrl = payload.idleVideoUrl;
+      const poseVideoUrl = payload.poseVideoUrl;
+
+      if (idleVideoUrl || poseVideoUrl) {
+        setVideoUrls({
+          idleVideoUrl: idleVideoUrl || "/pre_video.webm",
+          poseVideoUrl: poseVideoUrl || "/pose_video.webm",
+        });
+        setErrorMsg(null);
+      }
+    };
+
+    signalingService.socket.on("ai-video-urls", handleAiVideoUrls);
+
+    return () => {
+      signalingService.socket?.off("ai-video-urls", handleAiVideoUrls);
+    };
+  }, [signalingService, setVideoUrls]);
 
   // ✅ 공통 촬영 함수 (에러/로딩 안내 포함 + 카운트다운 동기화)
   // 방장만 촬영 가능

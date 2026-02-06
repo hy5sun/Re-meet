@@ -7,6 +7,7 @@ import type { LayerInfo } from "@/services/signaling/types";
 import { useRoomStore } from "./useRoomStore";
 import { useAuthStore } from "./useAuthStore";
 import { usePhotoBoothStore } from "./photoBoothStore";
+import { useSessionStore } from "./useSessionStore";
 
 interface PeerState {
   id: string;
@@ -348,6 +349,18 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
           connected: true,
           audioEnabled: true,
           videoEnabled: true,
+        });
+      }
+
+      // 채팅용 아바타 ID 전파 (새로 들어온 참가자에게)
+      const selectedAvatarId = useSessionStore.getState().selectedAvatarId;
+      if (selectedAvatarId && service.socket) {
+        service.socket.emit("send-to", {
+          roomCode,
+          senderId: actualUserId,
+          targetId: peerId,
+          eventType: "avatar-selected",
+          payload: { avatarId: selectedAvatarId },
         });
       }
 
