@@ -18,6 +18,7 @@ import com.comment.webcut.module.avatar.domain.SurveyOption;
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
 import com.comment.webcut.module.avatar.domain.value.QuestionCategory;
 import com.comment.webcut.module.avatar.infrastructure.AvatarRepository;
+import com.comment.webcut.module.avatar.infrastructure.SurveyRepository;
 import com.comment.webcut.module.chat.domain.ChatMessage;
 import com.comment.webcut.module.chat.domain.ChatSession;
 import com.comment.webcut.module.chat.domain.value.MessagePurpose;
@@ -31,9 +32,6 @@ import com.comment.webcut.module.chat.infrastructure.ChatSessionRepository;
 import com.comment.webcut.module.chat.infrastructure.GptService;
 import com.comment.webcut.module.member.domain.Member;
 import com.comment.webcut.module.member.infrastructure.MemberRepository;
-import com.comment.webcut.module.survey.infrastructure.SurveyAnswerRepository;
-import com.comment.webcut.module.survey.infrastructure.SurveyOptionRepository;
-import com.comment.webcut.module.survey.infrastructure.SurveyQuestionRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -48,9 +46,8 @@ public class ChatService {
 	private final MemberRepository memberRepository;
 
 	// 설문 관련
-	private final SurveyAnswerRepository surveyAnswerRepository;
-	private final SurveyQuestionRepository surveyQuestionRepository;
-	private final SurveyOptionRepository surveyOptionRepository;
+	// 설문 관련
+	private final SurveyRepository surveyRepository;
 
 	// 프롬프트 빌더
 	private final ChatPromptBuilder chatPromptBuilder;
@@ -158,8 +155,8 @@ public class ChatService {
 
 	// 프롬프트 생성
 	private String generatePersonaSystemPrompt(Avatar avatar) {
-		List<SurveyAnswer> answers = surveyAnswerRepository.findAllByAvatarId(avatar.getId());
-		List<SurveyQuestion> questions = surveyQuestionRepository.findAllByCategoryIn(
+		List<SurveyAnswer> answers = surveyRepository.findAllAnswersByAvatarId(avatar.getMemberId(), avatar.getId());
+		List<SurveyQuestion> questions = surveyRepository.findQuestionsByCategories(
 			List.of(
 				QuestionCategory.LANGUAGE_STYLE,
 				QuestionCategory.DIALOGUE_STYLE,
@@ -171,7 +168,7 @@ public class ChatService {
 		Map<UUID, SurveyQuestion> questionMap = questions.stream()
 			.collect(Collectors.toMap(SurveyQuestion::getId, Function.identity()));
 
-		List<SurveyOption> options = surveyOptionRepository.findAll();
+		List<SurveyOption> options = surveyRepository.findAllOptions();
 		Map<UUID, SurveyOption> optionMap = options.stream()
 			.collect(Collectors.toMap(SurveyOption::getId, Function.identity()));
 

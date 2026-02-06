@@ -43,7 +43,8 @@ public interface ChatControllerDocs {
 		@ApiResponse(responseCode = "401", description = "인증 실패 (로그인 필요)"),
 		@ApiResponse(responseCode = "403", description = "권한 없음 (본인의 세션이 아님)"),
 		@ApiResponse(responseCode = "404", description = "회원 또는 채팅 세션을 찾을 수 없음"),
-		@ApiResponse(responseCode = "500", description = "서버 내부 오류")
+		@ApiResponse(responseCode = "500", description = "서버 내부 오류"),
+		@ApiResponse(responseCode = "503", description = "AI 서비스 연결 실패")
 	})
 	ResponseEntity<Response<ChatMessageResponse>> sendMessage(
 		@Parameter(hidden = true) @Login
