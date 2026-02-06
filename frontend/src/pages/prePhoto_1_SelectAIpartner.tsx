@@ -220,7 +220,7 @@ export default function PrePhotoSelectAIpartner() {
                 className="w-72 h-[30rem] shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
                 onClick={() => {
                   setReturnPath('/pre-photo/select-ai');
-                  navigate("/upload/image");
+                  navigate("/AIgenerate/upload/image");
                 }}          
               >
                 <motion.div 
