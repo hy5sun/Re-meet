@@ -6,7 +6,6 @@ import java.util.UUID;
 import com.comment.webcut.module.avatar.domain.SurveyAnswer;
 import com.comment.webcut.module.avatar.domain.SurveyOption;
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
-import com.comment.webcut.module.avatar.domain.value.QuestionCategory;
 import com.comment.webcut.module.avatar.domain.value.PromptType;
 import com.comment.webcut.module.avatar.domain.value.QuestionCategory;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
