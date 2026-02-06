@@ -7,56 +7,60 @@ INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category
 VALUES (X'8d010054578d4e9cba53a018ad06c5be', 'AI 동반자의 전체적인 분위기(Aura)는?', 'OBJECTIVE', 1, 'VIDEO', 'AURA', true, true, NOW(), NOW());
 
 -- Options for Q1 (프롬프트 값 포함 - Python 양식에 맞게 수정)
+-- Options for Q1 (프롬프트 값 포함 - Python 양식에 맞게 수정)
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
                                                                                                       (X'8d010054578d4e9cba53a018ad060101', X'8d010054578d4e9cba53a018ad06c5be', '다정하고 온화한 타입',
-                                                                                                       'Warm and welcoming atmosphere. Lighting must be natural, clear, and fully consistent with the source image.', 1, NOW(), NOW()),
+                                                                                                       'warm', 1, NOW(), NOW()),
                                                                                                       (X'8d010054578d4e9cba53a018ad060102', X'8d010054578d4e9cba53a018ad06c5be', '차갑고 세련된 타입',
-                                                                                                       'Cool and professional atmosphere. Lighting must be clean, neutral, and consistent with the source image.', 2, NOW(), NOW()),
+                                                                                                       'cool', 2, NOW(), NOW()),
                                                                                                       (X'8d010054578d4e9cba53a018ad060103', X'8d010054578d4e9cba53a018ad06c5be', '장난스럽고 활기찬 타입',
-                                                                                                       'Bright and cheerful atmosphere. Lighting must be soft, clear, and consistent with the source image.', 3, NOW(), NOW()),
+                                                                                                       'playful', 3, NOW(), NOW()),
                                                                                                       (X'8d010054578d4e9cba53a018ad060104', X'8d010054578d4e9cba53a018ad06c5be', '성숙하고 무게감 있는 타입',
-                                                                                                       'Mature, dignified, and weighty atmosphere with natural studio lighting.', 4, NOW(), NOW());
+                                                                                                       'mature', 4, NOW(), NOW());
 
 -- Q2. 움직임 (Movement)
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
 VALUES (X'a8f45d18d7ca46c9bfeceba75e566dcb', '대화할 때 움직임의 스타일은?', 'OBJECTIVE', 2, 'VIDEO', 'MOVEMENT', true, true, NOW(), NOW());
 
 -- Options for Q2 (프롬프트 값 포함)
+-- Options for Q2 (프롬프트 값 포함)
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
                                                                                                       (X'a8f45d18d7ca46c9bfeceba75e560201', X'a8f45d18d7ca46c9bfeceba75e566dcb', '차분하게 고정된 자세',
-                                                                                                       'Calm and stable posture, minimal body movement, grounded presence.', 1, NOW(), NOW()),
+                                                                                                       'calm', 1, NOW(), NOW()),
                                                                                                       (X'a8f45d18d7ca46c9bfeceba75e560202', X'a8f45d18d7ca46c9bfeceba75e566dcb', '크고 시원한 제스처',
-                                                                                                       'Broad, confident, and open gestures, occupying space dynamically.', 2, NOW(), NOW()),
+                                                                                                       'big', 2, NOW(), NOW()),
                                                                                                       (X'a8f45d18d7ca46c9bfeceba75e560203', X'a8f45d18d7ca46c9bfeceba75e566dcb', '활기차고 리듬감 있는 동작',
-                                                                                                       'Light and casual posture, relaxed and friendly presence with rhythmic energy.', 3, NOW(), NOW());
+                                                                                                       'rhythmic', 3, NOW(), NOW());
 
 -- Q3. 매력 포인트 (Smile Point)
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
 VALUES (X'870ab6fbd3374ba8bbada92ab9d92add', '웃을 때 가장 매력적인 포인트는?', 'OBJECTIVE', 3, 'VIDEO', 'SMILE', true, true, NOW(), NOW());
 
 -- Options for Q3 (프롬프트 값 포함)
+-- Options for Q3 (프롬프트 값 포함)
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
                                                                                                       (X'870ab6fbd3374ba8bbada92ab9d90301', X'870ab6fbd3374ba8bbada92ab9d92add', '휘어지는 눈매',
-                                                                                                       'Genuine smile reaching the eyes (crinkling crescent shape).', 1, NOW(), NOW()),
+                                                                                                       'eye_smile', 1, NOW(), NOW()),
                                                                                                       (X'870ab6fbd3374ba8bbada92ab9d90302', X'870ab6fbd3374ba8bbada92ab9d92add', '살짝 올라가는 입꼬리',
-                                                                                                       'Subtle and polite smile, corners of mouth gently lifted.', 2, NOW(), NOW()),
+                                                                                                       'soft_smile', 2, NOW(), NOW()),
                                                                                                       (X'870ab6fbd3374ba8bbada92ab9d90303', X'870ab6fbd3374ba8bbada92ab9d92add', '수줍게 붉어지는 볼',
-                                                                                                       'Shy demeanor, slight head tilt, sweet expression.', 3, NOW(), NOW()),
+                                                                                                       'cheek', 3, NOW(), NOW()),
                                                                                                       (X'870ab6fbd3374ba8bbada92ab9d90304', X'870ab6fbd3374ba8bbada92ab9d92add', '들썩이는 눈썹',
-                                                                                                       'Expressive eyebrows, animated and engaging face.', 4, NOW(), NOW());
+                                                                                                       'brows', 4, NOW(), NOW());
 
 -- Q4. 시선 처리 (Gaze)
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
 VALUES (X'647b3687295547fdac0436bb1880e9c7', '카메라(나)를 바라보는 시선의 깊이는?', 'OBJECTIVE', 4, 'VIDEO', 'GAZE', true, true, NOW(), NOW());
 
 -- Options for Q4 (프롬프트 값 포함)
+-- Options for Q4 (프롬프트 값 포함)
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
                                                                                                       (X'647b3687295547fdac0436bb18800401', X'647b3687295547fdac0436bb1880e9c7', '깊고 진한 아이컨택',
-                                                                                                       'Deep, intense eye contact directly with the viewer.', 1, NOW(), NOW()),
+                                                                                                       'deep', 1, NOW(), NOW()),
                                                                                                       (X'647b3687295547fdac0436bb18800402', X'647b3687295547fdac0436bb1880e9c7', '편안하고 자연스러운 시선',
-                                                                                                       'Relaxed and comfortable gaze, treating the lens like a friend.', 2, NOW(), NOW()),
+                                                                                                       'natural', 2, NOW(), NOW()),
                                                                                                       (X'647b3687295547fdac0436bb18800403', X'647b3687295547fdac0436bb1880e9c7', '반짝이고 호기심 어린 시선',
-                                                                                                       'Curious and engaging gaze with sparkles in the eyes.', 3, NOW(), NOW());
+                                                                                                       'sparkle', 3, NOW(), NOW());
 
 -- --------------------------------------------------------
 -- 2. 음성/챗봇 섹션
@@ -128,7 +132,7 @@ VALUES (X'41fed9ae56d5437698a12c62674265c5', '사용자를 부르는 호칭은 �
 
 -- frontal_smile: warm, calm, playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'f602fa0d3b4540af936f13636f6f6f6f', 'frontal_smile', 'facing the camera directly and offering a warm, natural smile', 'ACTION', NOW(), NOW());
+    (X'f602fa0d3b4540af936f13636f6f6f6f', 'frontal_smile', 'standing naturally, facing the camera directly and offering a warm, natural smile', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'f602fa0d3b4540af936f13636f6f6f6f', 'WARM'),
                                                        (X'f602fa0d3b4540af936f13636f6f6f6f', 'CALM'),
@@ -136,17 +140,9 @@ INSERT INTO pose_emotions (pose_id, personalities) VALUES
 
 -- wink: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'07130b1e4c5641b0a470147470707070', 'wink', 'giving a playful wink with one eye while looking straight at the camera lens', 'ACTION', NOW(), NOW());
+    (X'07130b1e4c5641b0a470147470707070', 'wink', 'standing comfortably, giving a playful wink with one eye while looking straight at the camera lens', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'07130b1e4c5641b0a470147470707070', 'PLAYFUL');
-
--- hand_v_sign: warm, calm, playful
-INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'18241c2f5d6742c1b581158581818181', 'hand_v_sign', 'lifting one hand near the eye to make a cute V-sign gesture', 'ACTION', NOW(), NOW());
-INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'18241c2f5d6742c1b581158581818181', 'WARM'),
-                                                       (X'18241c2f5d6742c1b581158581818181', 'CALM'),
-                                                       (X'18241c2f5d6742c1b581158581818181', 'PLAYFUL');
 
 -- head_tilt: warm, calm
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
@@ -239,6 +235,6 @@ INSERT INTO pose_emotions (pose_id, personalities) VALUES
 
 -- double_thumbs_up: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'29352d906e7843d2c692a69692929292', 'double_thumbs_up', 'extending both arms forward to show an enthusiastic double thumbs-up', 'ACTION', NOW(), NOW());
+    (X'29352d906e7843d2c692a69692929292', 'double_thumbs_up', 'keeping elbows close to the body, extending both forearms forward to show an enthusiastic double thumbs-up without overstretching', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'29352d906e7843d2c692a69692929292', 'PLAYFUL');
