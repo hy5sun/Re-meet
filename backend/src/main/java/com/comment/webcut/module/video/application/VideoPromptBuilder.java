@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -26,31 +25,30 @@ import lombok.RequiredArgsConstructor;
 public class VideoPromptBuilder {
 
 	// 16:9 비율 + 얼굴 보존 강화
-	private static final String BASE_PROMPT =
-		"Aspect Ratio: 16:9 Cinematic Widescreen. " +
-			"A high-quality, photorealistic video of the person in the input image. " +
-			"CRITICAL IDENTITY LOCK: The person's identity must remain EXACTLY the same as the input image. " +
-			"Lock facial geometry and landmarks: same face shape, eye size/position, nose shape, mouth shape, jawline, proportions, and head size. " +
-			"Preserve original skin texture, pores, and natural imperfections. " +
-			"Preserve glasses EXACTLY (shape, size, position, reflections). " +
-			"NO beautification, NO retouching, NO smoothing, NO face reconstruction, NO stylization. " +
-			"Only natural micro-expressions and subtle eye movements are allowed.";
+	private static final String BASE_PROMPT = "Aspect Ratio: 16:9 Cinematic Widescreen. " +
+		"A high-quality, photorealistic video of the person in the input image. " +
+		"CRITICAL IDENTITY LOCK: The person's identity must remain EXACTLY the same as the input image. " +
+		"Lock facial geometry and landmarks: same face shape, eye size/position, nose shape, mouth shape, jawline, proportions, and head size. "
+		+
+		"Preserve original skin texture, pores, and natural imperfections. " +
+		"Preserve glasses EXACTLY (shape, size, position, reflections). " +
+		"NO beautification, NO retouching, NO smoothing, NO face reconstruction, NO stylization. " +
+		"Only natural micro-expressions and subtle eye movements are allowed.";
 
 	// 부정 프롬프트 강화 (얼굴 변형, 광각 왜곡, 세로 영상 방지)
-	private static final String NEGATIVE_PROMPT =
-		"Ensure high quality and avoid the following: " +
-			"changing identity, face swap, different person, morphing face, AI generated face, new face, " +
-			"face reconstruction, face re-render, facial feature drift, landmark drift, changing face shape, " +
-			"beautification, makeup changes, skin smoothing, plastic skin, de-aging, " +
-			"wide-angle distortion, fisheye, lens warp, perspective distortion, stretched face, " +
-			"inconsistent glasses, changing glasses size/position, " +
-			"camera shake, handheld wobble, aggressive camera move, dynamic camera, " +
-			"portrait orientation, vertical video, 4:3 aspect ratio, narrow frame, square video, " +
-			"extreme close-up, headshot, face only, portrait crop, tight zoom-in, " +
-			"distorted, blurry, grainy, low quality, pixelated, cartoon, anime, 3d render, " +
-			"bad anatomy, deformed, disfigured, mutation, extra limbs, missing limbs, ghost hands, " +
-			"audio, sound, speech, talking, voice, noise, breathing sound, " +
-			"text, watermark, logo, signature, username, subtitles, caption.";
+	private static final String NEGATIVE_PROMPT = "Ensure high quality and avoid the following: " +
+		"changing identity, face swap, different person, morphing face, AI generated face, new face, " +
+		"face reconstruction, face re-render, facial feature drift, landmark drift, changing face shape, " +
+		"beautification, makeup changes, skin smoothing, plastic skin, de-aging, " +
+		"wide-angle distortion, fisheye, lens warp, perspective distortion, stretched face, " +
+		"inconsistent glasses, changing glasses size/position, " +
+		"camera shake, handheld wobble, aggressive camera move, dynamic camera, " +
+		"portrait orientation, vertical video, 4:3 aspect ratio, narrow frame, square video, " +
+		"extreme close-up, headshot, face only, portrait crop, tight zoom-in, " +
+		"distorted, blurry, grainy, low quality, pixelated, cartoon, anime, 3d render, " +
+		"bad anatomy, deformed, disfigured, mutation, extra limbs, missing limbs, ghost hands, " +
+		"audio, sound, speech, talking, voice, noise, breathing sound, " +
+		"text, watermark, logo, signature, username, subtitles, caption.";
 
 	private static final Personality DEFAULT_PERSONALITY = Personality.WARM;
 
@@ -74,7 +72,8 @@ public class VideoPromptBuilder {
 		String gazePrompt = findPromptByCategory(surveyAnswers, questionMap, optionMap, QuestionCategory.GAZE);
 
 		// Step 5: Q8 - PERSONALITY (성격 키워드 → Aura 기반 동작 필터링에 사용)
-		String personalityKeyword = findPromptByCategory(surveyAnswers, questionMap, optionMap, QuestionCategory.PERSONALITY);
+		String personalityKeyword = findPromptByCategory(surveyAnswers, questionMap, optionMap,
+			QuestionCategory.PERSONALITY);
 		Personality personality = parsePersonality(personalityKeyword);
 
 		// Step 6: Aura 기반 동작 선택 (Python과 동일한 로직)
@@ -88,7 +87,7 @@ public class VideoPromptBuilder {
 	}
 
 	private String findPromptByCategory(List<SurveyAnswer> answers, Map<UUID, SurveyQuestion> questionMap,
-										Map<UUID, SurveyOption> optionMap, QuestionCategory targetCategory) {
+		Map<UUID, SurveyOption> optionMap, QuestionCategory targetCategory) {
 		return answers.stream()
 			.filter(answer -> {
 				SurveyQuestion question = questionMap.get(answer.getQuestionId());
@@ -115,10 +114,14 @@ public class VideoPromptBuilder {
 
 	// Aura 프롬프트에서 태그 추출 (warm/cool/playful/mature)
 	private String extractAuraTag(String auraPrompt) {
-		if (auraPrompt.toLowerCase().contains("warm")) return "warm";
-		if (auraPrompt.toLowerCase().contains("cool")) return "cool";
-		if (auraPrompt.toLowerCase().contains("playful")) return "playful";
-		if (auraPrompt.toLowerCase().contains("mature")) return "mature";
+		if (auraPrompt.toLowerCase().contains("warm"))
+			return "warm";
+		if (auraPrompt.toLowerCase().contains("cool"))
+			return "cool";
+		if (auraPrompt.toLowerCase().contains("playful"))
+			return "playful";
+		if (auraPrompt.toLowerCase().contains("mature"))
+			return "mature";
 		return "warm"; // 기본값
 	}
 
@@ -141,7 +144,8 @@ public class VideoPromptBuilder {
 		}
 
 		if (candidatePoses.isEmpty()) {
-			throw new IllegalStateException("No ACTION poses found for aura " + auraTag + " or personality " + personality);
+			throw new IllegalStateException(
+				"No ACTION poses found for aura " + auraTag + " or personality " + personality);
 		}
 
 		return candidatePoses.get(random.nextInt(candidatePoses.size()));
@@ -150,17 +154,22 @@ public class VideoPromptBuilder {
 	// Aura 태그 → Personality enum 매핑
 	private Personality mapAuraToPersonality(String auraTag) {
 		switch (auraTag.toLowerCase()) {
-			case "warm": return Personality.WARM;
-			case "cool": return Personality.CALM; // cool → calm 매핑
-			case "playful": return Personality.PLAYFUL;
-			case "mature": return Personality.STRICT; // mature → strict 매핑
-			default: return Personality.WARM;
+			case "warm":
+				return Personality.WARM;
+			case "cool":
+				return Personality.CALM; // cool → calm 매핑
+			case "playful":
+				return Personality.PLAYFUL;
+			case "mature":
+				return Personality.STRICT; // mature → strict 매핑
+			default:
+				return Personality.WARM;
 		}
 	}
 
 	// 최종 프롬프트 조립 (Python 타임라인 반영)
 	private String assemblePrompt(String auraPrompt, String movementPrompt, String smilePrompt,
-								  String gazePrompt, String actionPosePrompt) {
+		String gazePrompt, String actionPosePrompt) {
 		return "**Subject**: " + BASE_PROMPT + " " +
 			"Shot with a **standard lens (35mm–50mm equivalent), NO wide-angle distortion** " +
 			"to capture the full upper body in a **horizontal 16:9 cinematic frame**.\n\n" +

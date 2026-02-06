@@ -163,7 +163,9 @@ public class ChatService {
 				QuestionCategory.PERSONALITY,
 				QuestionCategory.VERBAL_HABITS,
 				QuestionCategory.USER_NICKNAME,
-				QuestionCategory.SHARED_MEMORY));
+				QuestionCategory.SHARED_MEMORY,
+				QuestionCategory.SPEECH_EXAMPLES,
+				QuestionCategory.CATCHPHRASE));
 
 		Map<UUID, SurveyQuestion> questionMap = questions.stream()
 			.collect(Collectors.toMap(SurveyQuestion::getId, Function.identity()));

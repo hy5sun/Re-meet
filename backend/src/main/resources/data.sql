@@ -15,9 +15,7 @@ INSERT INTO survey_options (id, question_id, content, prompt, sort_order, create
                                                                                                       (X'8d010054578d4e9cba53a018ad060103', X'8d010054578d4e9cba53a018ad06c5be', '장난스럽고 활기찬 타입',
                                                                                                        'Bright and cheerful atmosphere. Lighting must be soft, clear, and consistent with the source image.', 3, NOW(), NOW()),
                                                                                                       (X'8d010054578d4e9cba53a018ad060104', X'8d010054578d4e9cba53a018ad06c5be', '성숙하고 무게감 있는 타입',
-                                                                                                       'Dignified and weighty atmosphere. Lighting must be natural and consistent with the source image.', 4, NOW(), NOW()),
-                                                                                                      (X'8d010054578d4e9cba53a018ad060105', X'8d010054578d4e9cba53a018ad06c5be', '에너지 넘치는 타입',
-                                                                                                       'Bright and lively atmosphere. Lighting must be clear and consistent with the source image.', 5, NOW(), NOW());
+                                                                                                       'Mature, dignified, and weighty atmosphere with natural studio lighting.', 4, NOW(), NOW());
 
 -- Q2. 움직임 (Movement)
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
@@ -30,7 +28,7 @@ INSERT INTO survey_options (id, question_id, content, prompt, sort_order, create
                                                                                                       (X'a8f45d18d7ca46c9bfeceba75e560202', X'a8f45d18d7ca46c9bfeceba75e566dcb', '크고 시원한 제스처',
                                                                                                        'Broad, confident, and open gestures, occupying space dynamically.', 2, NOW(), NOW()),
                                                                                                       (X'a8f45d18d7ca46c9bfeceba75e560203', X'a8f45d18d7ca46c9bfeceba75e566dcb', '활기차고 리듬감 있는 동작',
-                                                                                                       'Rhythmic and bouncy energy, light movements.', 3, NOW(), NOW());
+                                                                                                       'Light and casual posture, relaxed and friendly presence with rhythmic energy.', 3, NOW(), NOW());
 
 -- Q3. 매력 포인트 (Smile Point)
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
@@ -69,8 +67,8 @@ INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category
 VALUES (X'20c31b56bf674d9b803b9eecf172f153', '기본 언어 스타일을 선택해주세요', 'OBJECTIVE', 5, 'SPEECH', 'LANGUAGE_STYLE', true, true, NOW(), NOW());
 
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
-                                                                                                      (X'20c31b56bf674d9b803b9eecf1720501', X'20c31b56bf674d9b803b9eecf172f153', '존댓말', 'formal', 1, NOW(), NOW()),
-                                                                                                      (X'20c31b56bf674d9b803b9eecf1720502', X'20c31b56bf674d9b803b9eecf172f153', '반말', 'casual', 2, NOW(), NOW());
+                                                                                                      (X'20c31b56bf674d9b803b9eecf1720501', X'20c31b56bf674d9b803b9eecf172f153', '존댓말', 'honorific', 1, NOW(), NOW()),
+                                                                                                      (X'20c31b56bf674d9b803b9eecf1720502', X'20c31b56bf674d9b803b9eecf172f153', '반말', 'informal', 2, NOW(), NOW());
 
 -- Q6. 말하는 속도
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
@@ -85,11 +83,12 @@ INSERT INTO survey_options (id, question_id, content, prompt, sort_order, create
 INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category, active, required, created_at, updated_at)
 VALUES (X'b8508704bb34431fb63939b6614aef8d', '대화 스타일은 어떠한 편인가요?', 'OBJECTIVE', 7, 'SPEECH', 'DIALOGUE_STYLE', true, true, NOW(), NOW());
 
+-- Options for Q2 (프롬프트 값 키 매핑 수정: ChatPromptBuilder와 일치)
 INSERT INTO survey_options (id, question_id, content, prompt, sort_order, created_at, updated_at) VALUES
-                                                                                                      (X'b8508704bb34431fb63939b6614a0701', X'b8508704bb34431fb63939b6614aef8d', '설명하듯 또박또박 말하는 스타일', 'explanatory', 1, NOW(), NOW()),
-                                                                                                      (X'b8508704bb34431fb63939b6614a0702', X'b8508704bb34431fb63939b6614aef8d', '자연스럽고 편안하게 이어가는 스타일', 'natural', 2, NOW(), NOW()),
-                                                                                                      (X'b8508704bb34431fb63939b6614a0703', X'b8508704bb34431fb63939b6614aef8d', '친화력이 강하게 느껴지는 스타일', 'friendly', 3, NOW(), NOW()),
-                                                                                                      (X'b8508704bb34431fb63939b6614a0704', X'b8508704bb34431fb63939b6614aef8d', '조용하며 부드러운 스타일', 'gentle', 4, NOW(), NOW());
+                                                                                                      (X'b8508704bb34431fb63939b6614a0701', X'b8508704bb34431fb63939b6614aef8d', '설명하듯 또박또박 말하는 스타일', 'articulate_clear', 1, NOW(), NOW()),
+                                                                                                      (X'b8508704bb34431fb63939b6614a0702', X'b8508704bb34431fb63939b6614aef8d', '자연스럽고 편안하게 이어가는 스타일', 'natural_conversational', 2, NOW(), NOW()),
+                                                                                                      (X'b8508704bb34431fb63939b6614a0703', X'b8508704bb34431fb63939b6614aef8d', '친화력이 강하게 느껴지는 스타일', 'friendly_extroverted', 3, NOW(), NOW()),
+                                                                                                      (X'b8508704bb34431fb63939b6614a0704', X'b8508704bb34431fb63939b6614aef8d', '조용하며 부드러운 스타일', 'soft_soothing', 4, NOW(), NOW());
 
 -- Q8. 성격 키워드 (Personality)
 -- prompt_type = 'VIDEO', category = 'PERSONALITY' → QuestionCategory.PERSONALITY와 매핑
@@ -117,54 +116,37 @@ INSERT INTO survey_questions (id, title, type, sort_order, prompt_type, category
 VALUES (X'41fed9ae56d5437698a12c62674265c5', '사용자를 부르는 호칭은 무엇인가요?', 'SUBJECTIVE', 11, 'CHAT', 'USER_NICKNAME', true, false, NOW(), NOW());
 
 -- --------------------------------------------------------
--- 4. Pose 데이터 (IDLE + ACTION)
+-- 4. Pose 데이터 (ACTION)
 -- --------------------------------------------------------
 -- Personality enum과의 매핑:
 --   survey_options.prompt (소문자) → toUpperCase() → Personality enum
---   calm  → CALM, warm → WARM, strict → STRICT, playful → PLAYFUL, energetic → ENERGETIC
+--   calm → CALM, warm → WARM, strict → STRICT, playful → PLAYFUL
 -- pose_emotions.personalities는 Personality enum의 STRING 값(대문자)으로 저장
 
--- IDLE Poses (personality당 1개씩 - Python IDLE_POSES 양식에 맞게 수정)
-INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-                                                                            (X'a1b7a5b8e6f04f5a8e1a9e1e1a1a1a1a', 'calm_idle',     'standing with a calm and professional posture, maintaining a steady gaze with minimal movement',          'IDLE', NOW(), NOW()),
-                                                                            (X'b2c8b6c9f7014f6b9f2b0f2f2b2b2b2b', 'warm_idle',     'standing comfortably with a gentle smile, displaying subtle chest movements indicating calmness',          'IDLE', NOW(), NOW()),
-                                                                            (X'c3d9c7da08124f7ca03c10303c3c3c3c', 'strict_idle',   'standing with a dignified and stable posture, looking calmly at the camera',                              'IDLE', NOW(), NOW()),
-                                                                            (X'd4e0d8eb19234f8db14d11414d4d4d4d', 'playful_idle',  'standing with a light and cheerful vibe, showing subtle rhythmic body swaying',                           'IDLE', NOW(), NOW()),
-                                                                            (X'e5f1e9fc2a344f9ec25e12525e5e5e5e', 'energetic_idle','standing with an open chest and active posture, looking ready to move',                                   'IDLE', NOW(), NOW());
-
-INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'a1b7a5b8e6f04f5a8e1a9e1e1a1a1a1a', 'CALM'),
-                                                       (X'b2c8b6c9f7014f6b9f2b0f2f2b2b2b2b', 'WARM'),
-                                                       (X'c3d9c7da08124f7ca03c10303c3c3c3c', 'STRICT'),
-                                                       (X'd4e0d8eb19234f8db14d11414d4d4d4d', 'PLAYFUL'),
-                                                       (X'e5f1e9fc2a344f9ec25e12525e5e5e5e', 'ENERGETIC');
 
 -- ACTION Poses (Python ACTION_DB 양식에 맞게 수정 - 하나의 pose가 여러 personality 태그를 가질 수 있음)
 
--- frontal_smile: warm, calm, playful, energetic
+-- frontal_smile: warm, calm, playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'f602fa0d3b4540af936f13636f6f6f6f', 'frontal_smile', 'facing the camera directly and offering a warm, natural smile', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'f602fa0d3b4540af936f13636f6f6f6f', 'WARM'),
                                                        (X'f602fa0d3b4540af936f13636f6f6f6f', 'CALM'),
-                                                       (X'f602fa0d3b4540af936f13636f6f6f6f', 'PLAYFUL'),
-                                                       (X'f602fa0d3b4540af936f13636f6f6f6f', 'ENERGETIC');
+                                                       (X'f602fa0d3b4540af936f13636f6f6f6f', 'PLAYFUL');
 
--- wink: playful, energetic
+-- wink: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'07130b1e4c5641b0a470147470707070', 'wink', 'giving a playful wink with one eye while looking straight at the camera lens', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'07130b1e4c5641b0a470147470707070', 'PLAYFUL'),
-                                                       (X'07130b1e4c5641b0a470147470707070', 'ENERGETIC');
+                                                       (X'07130b1e4c5641b0a470147470707070', 'PLAYFUL');
 
--- hand_v_sign: warm, calm, playful, energetic
+-- hand_v_sign: warm, calm, playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'18241c2f5d6742c1b581158581818181', 'hand_v_sign', 'lifting one hand near the eye to make a cute V-sign gesture', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'18241c2f5d6742c1b581158581818181', 'WARM'),
                                                        (X'18241c2f5d6742c1b581158581818181', 'CALM'),
-                                                       (X'18241c2f5d6742c1b581158581818181', 'PLAYFUL'),
-                                                       (X'18241c2f5d6742c1b581158581818181', 'ENERGETIC');
+                                                       (X'18241c2f5d6742c1b581158581818181', 'PLAYFUL');
 
 -- head_tilt: warm, calm
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
@@ -173,37 +155,33 @@ INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'29352d306e7843d2c692169692929292', 'WARM'),
                                                        (X'29352d306e7843d2c692169692929292', 'CALM');
 
--- arms_crossed: warm, calm, energetic, strict
+-- arms_crossed: warm, calm, strict
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'3a463e417f8944e3d7a317a7a3a3a3a3', 'arms_crossed', 'confidently crossing arms across the chest while maintaining a bright smile', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'3a463e417f8944e3d7a317a7a3a3a3a3', 'WARM'),
                                                        (X'3a463e417f8944e3d7a317a7a3a3a3a3', 'CALM'),
-                                                       (X'3a463e417f8944e3d7a317a7a3a3a3a3', 'ENERGETIC'),
                                                        (X'3a463e417f8944e3d7a317a7a3a3a3a3', 'STRICT');
 
--- cheek_poke: playful, energetic
+-- cheek_poke: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'4b574f52809a45f4e8b418b8b4b4b4b4', 'cheek_poke', 'poking one cheek with an index finger while slightly puffing out the cheeks cutely', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'4b574f52809a45f4e8b418b8b4b4b4b4', 'PLAYFUL'),
-                                                       (X'4b574f52809a45f4e8b418b8b4b4b4b4', 'ENERGETIC');
+                                                       (X'4b574f52809a45f4e8b418b8b4b4b4b4', 'PLAYFUL');
 
--- fists_under_chin: playful, energetic, warm
+-- fists_under_chin: playful, warm
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'5c68506391ab4605f9c519c9c5c5c5c5', 'fists_under_chin', 'placing two clenched fists or palms under the chin in a cute flower cup pose', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'5c68506391ab4605f9c519c9c5c5c5c5', 'PLAYFUL'),
-                                                       (X'5c68506391ab4605f9c519c9c5c5c5c5', 'ENERGETIC'),
                                                        (X'5c68506391ab4605f9c519c9c5c5c5c5', 'WARM');
 
--- finger_heart: warm, playful, energetic
+-- finger_heart: warm, playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'6d796174a2bc47160ad61adada6d6d6d', 'finger_heart', 'crossing the thumb and index finger to make a small Korean finger heart gesture', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'6d796174a2bc47160ad61adada6d6d6d', 'WARM'),
-                                                       (X'6d796174a2bc47160ad61adada6d6d6d', 'PLAYFUL'),
-                                                       (X'6d796174a2bc47160ad61adada6d6d6d', 'ENERGETIC');
+                                                       (X'6d796174a2bc47160ad61adada6d6d6d', 'PLAYFUL');
 
 -- chin_rest: calm, warm
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
@@ -212,52 +190,24 @@ INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'7e8a7285b3cd48271be71bebeb7e7e7e', 'CALM'),
                                                        (X'7e8a7285b3cd48271be71bebeb7e7e7e', 'WARM');
 
--- look_side_laugh: calm, warm, playful, energetic
-INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'8f9b8396c4de49382cf81cfcfc8f8f8f', 'look_side_laugh', 'Solo shot. Turning head slightly to interact with invisible friend, then turning back with a big joyful smile.', 'ACTION', NOW(), NOW());
-INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'8f9b8396c4de49382cf81cfcfc8f8f8f', 'CALM'),
-                                                       (X'8f9b8396c4de49382cf81cfcfc8f8f8f', 'WARM'),
-                                                       (X'8f9b8396c4de49382cf81cfcfc8f8f8f', 'PLAYFUL'),
-                                                       (X'8f9b8396c4de49382cf81cfcfc8f8f8f', 'ENERGETIC');
-
--- half_heart: calm, warm, playful, energetic
-INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'90ac9407d5ef4a493d091d0d0d909090', 'half_heart', 'Solo shot. Arching one arm over head to make a large half-heart shape.', 'ACTION', NOW(), NOW());
-INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'90ac9407d5ef4a493d091d0d0d909090', 'CALM'),
-                                                       (X'90ac9407d5ef4a493d091d0d0d909090', 'WARM'),
-                                                       (X'90ac9407d5ef4a493d091d0d0d909090', 'PLAYFUL'),
-                                                       (X'90ac9407d5ef4a493d091d0d0d909090', 'ENERGETIC');
-
--- shoulder_lean: calm, warm
-INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
-    (X'a1bda518e6f04b5a4e1a2e1e1ea1a1a1', 'shoulder_lean', 'Solo shot. Leaning head and body sideways against empty air as if resting on a shoulder.', 'ACTION', NOW(), NOW());
-INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'a1bda518e6f04b5a4e1a2e1e1ea1a1a1', 'CALM'),
-                                                       (X'a1bda518e6f04b5a4e1a2e1e1ea1a1a1', 'WARM');
-
--- cover_mouth_laugh: calm, warm, playful, energetic
+-- cover_mouth_laugh: calm, warm, playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'cover_mouth_laugh', 'bringing one hand up to cover the mouth while smiling shyly', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'CALM'),
                                                        (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'WARM'),
-                                                       (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'PLAYFUL'),
-                                                       (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'ENERGETIC');
+                                                       (X'b2ceb629f7014c6b5f2b3f2f2fb2b2b2', 'PLAYFUL');
 
--- funny_face: playful, energetic
+-- funny_face: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'c3dfc73a08124d7c603c4030303c3c3c', 'funny_face', 'making a playful and silly face by scrunching the nose', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'c3dfc73a08124d7c603c4030303c3c3c', 'PLAYFUL'),
-                                                       (X'c3dfc73a08124d7c603c4030303c3c3c', 'ENERGETIC');
+                                                       (X'c3dfc73a08124d7c603c4030303c3c3c', 'PLAYFUL');
 
--- open_mouth_smile: energetic, warm, calm
+-- open_mouth_smile: warm, calm
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'd4e0d84b19234e8d714d5141414d4d4d', 'open_mouth_smile', 'showing a candid, refreshing smile with the mouth slightly parted', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'd4e0d84b19234e8d714d5141414d4d4d', 'ENERGETIC'),
                                                        (X'd4e0d84b19234e8d714d5141414d4d4d', 'WARM'),
                                                        (X'd4e0d84b19234e8d714d5141414d4d4d', 'CALM');
 
@@ -275,23 +225,20 @@ INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'f602fa6d3b4540af936f7363636f6f6f', 'STRICT'),
                                                        (X'f602fa6d3b4540af936f7363636f6f6f', 'CALM');
 
--- hands_on_waist: energetic, strict
+-- hands_on_waist: strict
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'07130b7e4c5641b0a470847470707070', 'hands_on_waist', 'standing in a confident power pose with both hands on the waist', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'07130b7e4c5641b0a470847470707070', 'ENERGETIC'),
                                                        (X'07130b7e4c5641b0a470847470707070', 'STRICT');
 
--- playful_salute: energetic, playful
+-- playful_salute: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'18241c8f5d6742c1b581958581818181', 'playful_salute', 'raising one hand to the eyebrow in a playful salute gesture', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'18241c8f5d6742c1b581958581818181', 'ENERGETIC'),
                                                        (X'18241c8f5d6742c1b581958581818181', 'PLAYFUL');
 
--- double_thumbs_up: energetic, playful
+-- double_thumbs_up: playful
 INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'29352d906e7843d2c692a69692929292', 'double_thumbs_up', 'extending both arms forward to show an enthusiastic double thumbs-up', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
-                                                       (X'29352d906e7843d2c692a69692929292', 'ENERGETIC'),
                                                        (X'29352d906e7843d2c692a69692929292', 'PLAYFUL');
