@@ -79,10 +79,16 @@ import { apiClient } from "./instance";
 
 /**
  * 방 생성
- * - avatarId를 전달하면 백엔드에서 새 영상 생성 시작
+ *
+ * [변경] videoId 파라미터 추가
+ * - videoId가 있으면 → 백엔드에서 해당 영상을 재사용 (새로 생성하지 않음)
+ * - videoId가 없으면 → 기존처럼 백엔드에서 새 영상 자동 생성
+ *
+ * prePhoto_1_SelectAIpartner.tsx에서 모달을 통해 선택된 videoId를 전달
  */
 export const createRoom = async (data: {
   avatarId: string;
+  videoId?: string | null;
   backgroundPreviewId?: string | null;
   totalCuts: number;
 }) => {
