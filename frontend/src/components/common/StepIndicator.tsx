@@ -13,7 +13,7 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
   const config = {
     create: {
       steps: ['업로드', '설문', '결과'],
-      paths: ['/upload/image', '/survey', '/result'],
+      paths: ['/AIgenerate/upload/image', '/AIgenerate/survey', '/AIgenerate/result'],
       currentStep: 0,
     },
     prePhoto: {
