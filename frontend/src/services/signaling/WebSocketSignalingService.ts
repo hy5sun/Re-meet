@@ -159,14 +159,11 @@ export class WebSocketSignalingService implements ISignalingService {
 
         // ✅ Cut 처리 시작 이벤트 (화질 향상 시작)
         this._socket.on("cut-processing", (data: CutProcessingEvent) => {
-          console.log(`📨 [Socket.IO] cut-processing 수신 - 화질 향상 처리 시작:`, data);
           this.cutProcessingCallbacks.forEach((cb) => cb(data));
         });
 
         // ✅ Cut 처리 완료 이벤트 (화질 향상 완료)
         this._socket.on("cut-enhanced", (data: CutEnhancedEvent) => {
-          console.log(`📨 [Socket.IO] cut-enhanced 수신 - 화질 향상 완료:`, data);
-          console.log(`📨 [Socket.IO] 향상된 이미지 URL:`, data.enhancedUrl || data);
           this.cutEnhancedCallbacks.forEach((cb) => cb(data));
         });
 
@@ -224,9 +221,6 @@ export class WebSocketSignalingService implements ISignalingService {
 
         // ICE Candidate 수신
         this._socket.on("ice-candidate", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] ice-candidate 수신:`, data);
-          console.log(`📨 [Socket.IO] ice-candidate 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
-
           if (data.targetId === this.userId) {
             const message: SignalingMessage = {
               type: "ice-candidate",
@@ -240,13 +234,11 @@ export class WebSocketSignalingService implements ISignalingService {
 
         // Move 수신
         this._socket.on("move-updated", (data: MoveUpdated) => {
-          console.log(`📨 [Socket.IO] move-updated:`, data);
           this.moveCallbacks.forEach((cb) => cb(data));
         });
 
         // Ready 수신
         this._socket.on("ready-updated", (data: ReadyUpdated) => {
-          console.log(`📨 [Socket.IO] ready-updated:`, data);
           this.readyCallbacks.forEach((cb) => cb(data));
         });
 
@@ -260,26 +252,20 @@ export class WebSocketSignalingService implements ISignalingService {
         this._socket.on("stage-change", (data) => {
           console.log(`📨 [Socket.IO] stage-change 수신 (참가자 측):`, data);
           const { stage } = data.payload || {};
-          console.log(`📨 [Socket.IO] 페이지 전환 요청됨: ${stage}`);
-          if (stage) {
+          const currentStage = useSessionStore.getState().currentStage;
+          console.log(`📨 [Socket.IO] 페이지 전환 요청됨: ${stage}, 현재 스테이지: ${currentStage}`);
+          if (stage && currentStage !== stage) {
             useSessionStore.getState().setStage(stage);
+          } else {
+            console.log(`[stage-change] 이미 해당 스테이지(${stage})이므로 무시함.`);
           }
         });
 
         // ✅ photo-captured 이벤트 (촬영 완료 후 이미지 URL 수신)
         // 플로우 3단계: 다른 참가자가 방장으로부터 이미지 URL 수신
         this._socket.on("photo-captured", (data) => {
-          console.log(`📨 [Socket.IO] photo-captured 수신 (플로우 STEP 3 - 참가자 측):`, data);
-          const { imageUrl, cutId, cutIndex } = data.payload || {};
-          console.log(`📨 [Socket.IO] photo-captured 상세:`, {
-            imageUrl,
-            cutId,
-            cutIndex,
-            myUserId: this.userId,
-            note: '방장이 아닌 참가자: WebSocket으로 직접 imageUrl 수신 (GET API 호출 안함)',
-          });
+          const { imageUrl } = data.payload || {};
           if (imageUrl) {
-            console.log(`📨 [Socket.IO] setLatestCutUrl 호출:`, imageUrl);
             usePhotoBoothStore.getState().setLatestCutUrl(imageUrl);
           } else {
             console.warn(`⚠️ [Socket.IO] photo-captured: imageUrl 없음`);
@@ -290,7 +276,6 @@ export class WebSocketSignalingService implements ISignalingService {
         this._socket.on("avatar-selected", (data) => {
           const avatarId = data?.payload?.avatarId;
           if (avatarId) {
-            console.log(`📨 [Socket.IO] avatar-selected:`, avatarId);
             useSessionStore.getState().setSelectedAvatar(avatarId);
           }
         });
@@ -299,9 +284,6 @@ export class WebSocketSignalingService implements ISignalingService {
         // 연결 이벤트: join emit + ack resolve만 수행
         // ============================================
         this._socket.on("connect", () => {
-          console.log(
-            `✅ [Socket.IO] 연결 성공 (Socket ID: ${this._socket?.id}, userId: ${this.userId})`,
-          );
           this.connected = true;
 
           // 중복 join 방지: 이미 join했으면 스킵
@@ -317,7 +299,6 @@ export class WebSocketSignalingService implements ISignalingService {
           };
           console.log(`📤 [Socket.IO] join 전송:`, joinData);
           this._socket?.emit("join", joinData, (ack: JoinAckResponse) => {
-            console.log("📥 [Socket.IO] join ack:", ack);
             this.hasJoined = true; // join 완료 표시
             resolve(ack);
           });
@@ -422,7 +403,6 @@ export class WebSocketSignalingService implements ISignalingService {
       width,
       height,
     };
-    console.log(`📤 [Socket.IO] ai-layer 전송:`, data);
     this._socket.emit("ai-layer", data);
   }
 
@@ -433,7 +413,6 @@ export class WebSocketSignalingService implements ISignalingService {
       roomCode: this.roomCode,
       userId: this.userId,
     };
-    console.log(`📤 [Socket.IO] countdown-start 전송:`, data);
     this._socket.emit("countdown-start", data);
   }
 
@@ -480,7 +459,6 @@ export class WebSocketSignalingService implements ISignalingService {
       targetId,
       payload: offer,
     };
-    console.log(`📤 [Socket.IO] offer 전송:`, data);
     this.socket?.emit("offer", data);
   }
 
@@ -491,7 +469,6 @@ export class WebSocketSignalingService implements ISignalingService {
       targetId,
       payload: answer,
     };
-    console.log(`📤 [Socket.IO] answer 전송:`, data);
     this.socket?.emit("answer", data);
   }
 
@@ -506,7 +483,6 @@ export class WebSocketSignalingService implements ISignalingService {
         sdpMid: candidate.sdpMid,
       },
     };
-    console.log(`📤 [Socket.IO] ice-candidate 전송:`, data);
     this.socket?.emit("ice-candidate", data);
   }
 
@@ -517,7 +493,6 @@ export class WebSocketSignalingService implements ISignalingService {
       x,
       y,
     };
-    console.log(`📤 [Socket.IO] move 전송:`, data);
     this.socket?.emit("move", data);
   }
 
@@ -527,7 +502,6 @@ export class WebSocketSignalingService implements ISignalingService {
       userId: this.userId,
       ready,
     };
-    console.log(`📤 [Socket.IO] ready 전송:`, data);
     this.socket?.emit("ready", data);
   }
 

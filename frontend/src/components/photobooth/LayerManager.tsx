@@ -57,12 +57,12 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
             <h2 className="text-base sm:text-lg font-bold mb-1 sm:mb-2 text-black">레이어</h2>
             <p className="text-xs sm:text-sm text-[#6a6a6a] mb-2 sm:mb-4 whitespace-nowrap">누가 더 앞에 있을지 정해주세요</p>
           </div>
-          <Droppable droppableId="layers" direction="horizontal">   
-            {(provided) => (
-              <div className="pl-3 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200">
-                <ul 
-                  {...provided.droppableProps} 
-                  ref={provided.innerRef} 
+          <div className="pl-3 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200">
+            <Droppable droppableId="layers" direction="horizontal">
+              {(provided) => (
+                <ul
+                  {...provided.droppableProps}
+                  ref={provided.innerRef}
                   className="gap-2 sm:gap-3 flex flex-row items-center min-h-12 sm:min-h-16 pb-1"
                 >
                   {layers.map((layer, index) => (
@@ -110,9 +110,9 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
                   ))}
                   {provided.placeholder}
                 </ul>
-              </div>
-            )}
-          </Droppable>
+              )}
+            </Droppable>
+          </div>
         </div>
       </div>
     </DragDropContext>
