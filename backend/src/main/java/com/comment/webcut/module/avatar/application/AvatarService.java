@@ -7,6 +7,7 @@ import static com.comment.webcut.common.exception.value.ErrorCode.FILE_EMPTY;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ import com.comment.webcut.module.avatar.dto.response.AvatarDetailResponse;
 import com.comment.webcut.module.avatar.dto.response.AvatarDto;
 import com.comment.webcut.module.avatar.dto.response.AvatarListResponse;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
+import com.comment.webcut.module.avatar.event.AvatarCreatedEvent;
 import com.comment.webcut.module.avatar.infrastructure.AvatarRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class AvatarService {
 	private final SurveyService surveyService;
 	private final FileStorageService fileStorageService;
 	private final FileValidationService fileValidationService;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional
 	public AvatarDto createAvatar(UUID memberId, MultipartFile image, MultipartFile voice,
@@ -54,6 +57,11 @@ public class AvatarService {
 
 		Avatar avatar = saveAvatar(memberId, image, voice, request.avatarInfo());
 		surveyService.saveSurveyAnswer(memberId, avatar.getId(), request.answers());
+
+		// 음성 파일이 있으면 트랜잭션 커밋 후 비동기로 음성 클로닝 실행
+		if (voice != null && !voice.isEmpty()) {
+			eventPublisher.publishEvent(new AvatarCreatedEvent(avatar.getId()));
+		}
 
 		return AvatarDto.from(avatar, fileStorageService.getFullUrl(avatar.getImagePath()));
 	}

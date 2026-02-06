@@ -85,6 +85,21 @@ public class GcpFileStorageService implements FileStorageService {
 		return toPublicUrl(relativePath);
 	}
 
+	@Override
+	public String store(byte[] bytes, String directory, String filename, String contentType) {
+		String fullPath = createPath(directory, filename);
+
+		BlobId blobId = BlobId.of(properties.bucket(), fullPath);
+		BlobInfo blobInfo = BlobInfo.newBuilder(blobId)
+			.setContentType(contentType)
+			.build();
+
+		storage.create(blobInfo, bytes);
+		log.info("File uploaded to GCS: {}", fullPath);
+
+		return fullPath;
+	}
+
 	private String createPath(String directory, String filename) {
 		String normalizedDirectory = directory == null ? "" : directory.trim();
 		while (normalizedDirectory.startsWith("/")) {
