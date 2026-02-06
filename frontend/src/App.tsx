@@ -84,13 +84,13 @@ function App() {
       {/* 랜딩 페이지 확인용 경로 */}
       <Route path="/landing2" element={<Landing2 />} />
       {/* /upload/image는 사진 업로드 페이지 */}
-      <Route path="/upload/image" element={<PhotoUploadPage />} />
+      <Route path="/AIgenerate/upload/image" element={<PhotoUploadPage />} />
       {/* /upload/audio 주소는 음성 업로드 페이지 */}
-      <Route path="/upload/audio" element={<AudioUploadPage />} />
+      <Route path="/AIgenerate/upload/audio" element={<AudioUploadPage />} />
       {/* /survey 주소는 설문 페이지 */}
-      <Route path="/survey" element={<SurveyPage />} />
+      <Route path="/AIgenerate/survey" element={<SurveyPage />} />
       {/* /result 주소는 결과 확인 페이지 */}
-      <Route path="/result" element={<ResultPage />} />
+      <Route path="/AIgenerate/result" element={<ResultPage />} />
       {/* /mypage 주소는 마이페이지 */}
       <Route path="/mypage" element={<MyPage />} />
       {/* /mypage 주소는 마이페이지 */}

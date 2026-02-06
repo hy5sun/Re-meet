@@ -69,7 +69,7 @@ const AudioUploadPage = () => {
       }
       setStepCompleted(1, true);
       await new Promise(resolve => setTimeout(resolve, 150));
-      navigate("/survey");
+      navigate("/AIgenerate/survey");
     } catch (error) {
       console.error(error);
       alert("오디오 편집 중 오류가 발생했습니다.");
@@ -235,7 +235,7 @@ const AudioUploadPage = () => {
                 <div className="flex-[1.2] flex justify-start">
                   <button 
                     className="text-slate-400 underline hover:text-sky-600 text-[0.625rem] font-medium transition-colors whitespace-nowrap"
-                    onClick={() => navigate("/survey")}
+                    onClick={() => navigate("/AIgenerate/survey")}
                   >
                     음성이 필요 없나요? 건너뛰기
                   </button>
@@ -245,7 +245,7 @@ const AudioUploadPage = () => {
                   <Button 
                     variant="secondary" 
                     className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-[0.625rem] font-bold shadow-sm flex items-center justify-center gap-1"
-                    onClick={() => navigate("/upload/image")}
+                    onClick={() => navigate("/AIgenerate/upload/image")}
                   >
                     <ChevronLeft className="w-[0.75rem] h-[0.75rem]" /> 이전으로
                   </Button>

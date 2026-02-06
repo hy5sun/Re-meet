@@ -41,7 +41,7 @@ export default function LandingHeader() {
     closeMenu();
 
     // 공개 페이지(예: 홈, 앨범 등)가 아니라면 로그인 체크
-    const protectedRoutes = ["/pre-photo", "/upload", "/mypage", "/album"];
+    const protectedRoutes = ["/pre-photo", "/AIgenerate/upload", "/mypage", "/album"];
     const isProtected = protectedRoutes.some(route => path.startsWith(route));
 
     if (isProtected && !isAuthenticated) {
@@ -50,7 +50,7 @@ export default function LandingHeader() {
     }
 
     // 동반자 생성으로 이동하는 경우에만 현재 경로 저장
-    if (path === "/upload/image") {
+    if (path === "/AIgenerate/upload/image") {
        // 만약 현재 페이지가 이미 생성 페이지라면 저장하지 않음 (선택사항)
        setReturnPath(location.pathname);
     }
@@ -143,7 +143,7 @@ export default function LandingHeader() {
                   <button type="button" onClick={() => move("/album")} className={menuItemClass}>
                     앨범
                   </button>
-                  <button type="button" onClick={() => move("/upload/image")} className={menuItemClass}>
+                  <button type="button" onClick={() => move("/AIgenerate/upload/image")} className={menuItemClass}>
                     동반자 생성
                   </button>
                   <button type="button" onClick={() => move("/mypage")} className={menuItemClass}>

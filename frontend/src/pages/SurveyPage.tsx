@@ -92,7 +92,7 @@ const SurveyPage = () => {
       setCurrentSubStep(prev => prev + 1);
     } else {
       setStepCompleted(2, true);
-      navigate("/result");
+      navigate("/AIgenerate/result");
     }
   };
 
@@ -100,7 +100,7 @@ const SurveyPage = () => {
     if (currentSubStep > 1) {
       setCurrentSubStep(prev => prev - 1);
     } else {
-      navigate("/upload/audio");
+      navigate("/AIgenerate/upload/audio");
     }
   };
 

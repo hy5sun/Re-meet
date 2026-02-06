@@ -350,7 +350,7 @@ const PhotoUploadPage = () => {
                     : "bg-slate-200 text-slate-400 cursor-not-allowed"}
                 `}
                 disabled={!photoUrl || isCropping}
-                onClick={() => navigate("/upload/audio")}
+                onClick={() => navigate("/AIgenerate/upload/audio")}
               >
                 다음 단계로 진행하기
               </Button>

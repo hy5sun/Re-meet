@@ -118,7 +118,7 @@ const MyPage = () => {
 
   const handleCreateNew = () => {
     setReturnPath('/mypage'); // 돌아올 경로는 마이페이지
-    navigate('/upload/image');
+    navigate('/AIgenerate/upload/image');
   };
 
 
