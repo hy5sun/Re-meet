@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 import com.comment.webcut.module.avatar.domain.SurveyAnswer;
+import com.comment.webcut.module.avatar.domain.value.PromptType;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
 import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.Expressions;
@@ -58,5 +59,29 @@ public class SurveyAnswerDslRepository {
 				surveyAnswer.memberId.eq(memberId),
 				surveyAnswer.avatarId.eq(avatarId))
 			.execute();
+	}
+
+	/**
+	 * 특정 카테고리의 설문 답변에서 prompt 값들을 조회합니다.
+	 *
+	 * @param memberId 회원 ID
+	 * @param avatarId 아바타 ID
+	 * @param promptType 프롬프트 타입 (SPEECH, VIDEO, CHAT)
+	 * @return prompt 값 목록
+	 */
+	public List<String> findPromptsByPromptType(UUID memberId, UUID avatarId, PromptType promptType) {
+		return jpaQueryFactory
+			.select(surveyOption.prompt)
+			.from(surveyAnswer)
+			.join(surveyQuestion).on(surveyAnswer.questionId.eq(surveyQuestion.id))
+			.join(surveyOption).on(surveyAnswer.optionId.eq(surveyOption.id))
+			.where(
+				surveyAnswer.memberId.eq(memberId),
+				surveyAnswer.avatarId.eq(avatarId),
+				surveyQuestion.promptType.eq(promptType),
+				surveyAnswer.optionId.isNotNull())
+			.orderBy(surveyQuestion.sortOrder.asc())
+			.fetch();
+
 	}
 }

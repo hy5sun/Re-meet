@@ -94,3 +94,8 @@ openai:
   api:
     key: ${GMS_API_KEY}
     url: ${GMS_BASE_URL}/v1/chat/completions
+
+# Minimax API 설정
+minimax:
+  base-url: https://api.minimaxi.chat
+  api-key: ${MINIMAX_API_KEY}

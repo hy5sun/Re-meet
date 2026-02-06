@@ -41,4 +41,15 @@ public interface FileStorageService {
 	 * @return 전체 URL (null 또는 빈 문자열인 경우 null 반환)
 	 */
 	String getFullUrl(String relativePath);
+
+	/**
+	 * byte 배열을 직접 저장하고, 저장된 "파일 키"(상대 경로)를 반환합니다.
+	 *
+	 * @param bytes 저장할 바이트 배열
+	 * @param directory 하위 디렉토리 (예: "avatars/voices")
+	 * @param filename 파일명 (예: "uuid.mp3")
+	 * @param contentType 콘텐츠 타입 (예: "audio/mpeg")
+	 * @return 저장된 파일 키(상대 경로)
+	 */
+	String store(byte[] bytes, String directory, String filename, String contentType);
 }

@@ -43,6 +43,9 @@ public enum ErrorCode {
 	AVATAR_VIDEO_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "AVATAR_VIDEO_NOT_FOUND", "존재하지 않는 아바타 영상입니다."),
 	SURVEY_ANSWER_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "SURVEY_ANSWER_NOT_FOUND", "설문 답변을 찾을 수 없습니다."),
 
+	// voice
+	VOICE_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "VOICE_NOT_FOUND", "음성 데이터가 존재하지 않습니다."),
+
 	// room
 	ROOM_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "ROOM_NOT_FOUND", "존재하지 않는 방입니다."),
 
@@ -52,6 +55,9 @@ public enum ErrorCode {
 
 	// background
 	BACKGROUND_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "BACKGROUND_NOT_FOUND", "존재하지 않는 배경입니다."),
+
+	// voice
+	INSUFFICIENT_VOICE(HttpStatus.BAD_REQUEST.value(), "INSUFFICIENT_VOICE", "음성 클론에 필요한 음성이 부족합니다."),
 
 	// file
 	FILE_NOT_FOUND(HttpStatus.NOT_FOUND.value(), "FILE_NOT_FOUND", "존재하지 않는 파일입니다."),

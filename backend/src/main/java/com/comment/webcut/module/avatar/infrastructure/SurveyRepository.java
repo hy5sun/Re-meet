@@ -6,6 +6,7 @@ import java.util.UUID;
 import com.comment.webcut.module.avatar.domain.SurveyAnswer;
 import com.comment.webcut.module.avatar.domain.SurveyOption;
 import com.comment.webcut.module.avatar.domain.SurveyQuestion;
+import com.comment.webcut.module.avatar.domain.value.PromptType;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
 
 public interface SurveyRepository {
@@ -25,4 +26,6 @@ public interface SurveyRepository {
 	List<SurveyAnswer> findAllAnswersByAvatarId(UUID memberId, UUID avatarId);
 
 	void delete(UUID memberId, UUID avatarId);
+
+	List<String> findPromptsByPromptType(UUID memberId, UUID avatarId, PromptType promptType);
 }

@@ -110,6 +110,30 @@ public class LocalFileStorageService implements FileStorageService {
 		return baseUrl + "/" + normalizedPath;
 	}
 
+	@Override
+	public String store(byte[] bytes, String directory, String filename, String contentType) {
+		try {
+			Path relativePath = createRelativePath(directory, filename);
+			Path targetPath = this.rootLocation.resolve(relativePath).normalize();
+			validatePathWithinRoot(targetPath);
+
+			Path parent = targetPath.getParent();
+			if (parent == null) {
+				throw new BusinessException(ErrorCode.FILE_UPLOAD_FAILED);
+			}
+			Files.createDirectories(parent);
+
+			Files.write(targetPath, bytes);
+
+			String relativePathString = toUrlPath(relativePath);
+			log.info("파일 저장 완료: {}", relativePathString);
+			return relativePathString;
+		} catch (IOException e) {
+			log.error("파일 저장 실패", e);
+			throw new BusinessException(ErrorCode.FILE_UPLOAD_FAILED);
+		}
+	}
+
 	private Path createRelativePath(String directory, String filename) {
 		String normalizedDirectory = directory == null ? "" : directory.trim();
 		while (normalizedDirectory.startsWith("/")) {

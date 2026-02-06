@@ -43,6 +43,9 @@ public class Avatar extends BaseCreatedTimeEntity {
 	@Column(nullable = true)
 	private String voicePath;
 
+	@Column(nullable = true)
+	private String minimaxFileId;
+
 	@Column(nullable = false)
 	private String name;
 
@@ -58,4 +61,8 @@ public class Avatar extends BaseCreatedTimeEntity {
 	@Builder.Default
 	@Column(nullable = false)
 	private Boolean dead = false;
+
+	public void updateMinimaxFileId(String minimaxFileId) {
+		this.minimaxFileId = minimaxFileId;
+	}
 }
