@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Send, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
@@ -9,6 +9,7 @@ import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { createChatSession, sendChatMessage } from "@/api/chatService";
 import { getRoomInfo } from "@/api/roomService";
 import { getAvatarVideoStatus } from "@/api/avatarService";
+import { prefetchAvatarVoice, scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
 import type { ChatRole, ChatSession } from "@/types/chat";
 
@@ -77,6 +78,7 @@ export default function PrePhotoWaitingPage() {
   const [isChatLoading, setIsChatLoading] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const hasStartedRef = useRef(false);
+  const gettingReadyPlayedRef = useRef(false);
 
   // Stage 변경 감지용 ref (페이지 진입 후 변경되었을 때만 이동)
   const initialStageRef = useRef<string | null>(null);
@@ -186,6 +188,25 @@ export default function PrePhotoWaitingPage() {
     };
   }, [selectedAvatarId, chatSession]);
 
+  // Prefetch getting-ready voice while waiting page is open
+  useEffect(() => {
+    if (!selectedAvatarId) return;
+    return prefetchAvatarVoice(selectedAvatarId, "GETTING_READY", {
+      retryIntervalMs: 2000,
+      maxWaitMs: 40000,
+    });
+  }, [selectedAvatarId]);
+
+  const playGettingReady = useCallback(() => {
+    if (!selectedAvatarId || gettingReadyPlayedRef.current) return;
+    gettingReadyPlayedRef.current = true;
+    scheduleAvatarVoice(selectedAvatarId, "GETTING_READY", {
+      delayMs: 0,
+      retryIntervalMs: 2000,
+      maxWaitMs: 40000,
+    });
+  }, [selectedAvatarId]);
+
   // Chat START message
   useEffect(() => {
     if (!chatSession || hasStartedRef.current) return;
@@ -285,6 +306,7 @@ export default function PrePhotoWaitingPage() {
         return;
       }
       console.log("[WaitingPage] 게스트: stage 변경 감지됨 - /booth로 이동");
+      playGettingReady();
       navigate("/booth");
       return;
     }
@@ -313,7 +335,7 @@ export default function PrePhotoWaitingPage() {
         setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
       }
     }
-  }, [currentStage, videoStatus, navigate, isHostMemo]);
+  }, [currentStage, videoStatus, navigate, isHostMemo, playGettingReady]);
 
   // Next 버튼: 반장만 보임, 클릭 시 모든 참가자 booth로 이동
   const [loading, setLoading] = useState(false);
@@ -345,6 +367,7 @@ export default function PrePhotoWaitingPage() {
         return;
       }
     }
+    playGettingReady();
     sendToAll("stage-change", { stage: "booth" });
     setLoading(false);
     // 호스트도 이동

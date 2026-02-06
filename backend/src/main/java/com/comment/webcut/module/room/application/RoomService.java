@@ -37,10 +37,36 @@ public class RoomService {
 	private final VideoService videoService;
 	private final VideoRepository videoRepository;
 
+	/**
+	 * 방 생성
+	 *
+	 * [변경] videoId 분기 처리 추가
+	 * - 기존: 무조건 videoService.generateVideo()를 호출해서 새 영상을 생성했음
+	 * - 변경: 프론트에서 선택한 videoId가 있으면 그 영상을 그대로 재사용
+	 *
+	 * 왜 이렇게 바꿨는가:
+	 * - AI 영상 생성에 시간이 오래 걸림 (Veo3 → 크롭 → 배경제거 → 분할 → 업로드)
+	 * - 매번 대기실 입장할 때마다 새로 만드는 건 비효율적
+	 * - 프론트에서 모달을 통해 기존 영상 목록에서 선택하거나, "포즈 추가하기"로 새로 생성 가능
+	 * - videoId가 null이면 기존 동작과 100% 동일 (하위 호환)
+	 */
 	@Transactional
 	public RoomResponse createRoom(UUID hostId, CreateRoomRequest request) {
-		// 영상 생성 요청
-		VideoGenerateResponse videoResponse = videoService.generateVideo(hostId, request.avatarId());
+		UUID videoId;
+		VideoStatus videoStatus;
+
+		if (request.videoId() != null) {
+			// [영상 재사용] 프론트 모달에서 이미 COMPLETED된 영상을 선택한 경우
+			// → generateVideo()를 호출하지 않고, DB에서 해당 영상의 상태만 조회
+			videoId = request.videoId();
+			videoStatus = getVideoStatus(videoId);
+		} else {
+			// [새 영상 생성] videoId가 없으면 기존 로직 그대로 실행
+			// → FastAPI로 비동기 영상 생성 요청 → PROCESSING 상태로 시작
+			VideoGenerateResponse videoResponse = videoService.generateVideo(hostId, request.avatarId());
+			videoId = videoResponse.videoId();
+			videoStatus = videoResponse.status();
+		}
 
 		// 6자리 랜덤 방 코드 생성
 		String roomCode = generateRoomCode();
@@ -49,7 +75,7 @@ public class RoomService {
 		Room room = Room.builder()
 			.hostId(hostId)
 			.roomCode(roomCode)
-			.videoId(videoResponse.videoId())
+			.videoId(videoId)
 			.backgroundPreviewId(request.backgroundPreviewId())
 			.totalCuts(request.totalCuts())
 			.status(RoomStatus.WAITING)
@@ -59,9 +85,9 @@ public class RoomService {
 
 		// 방장 참가자는 웹소켓 join 시 추가됨 (자동 추가 제거)
 
-		log.info("Room created: roomCode={}, hostId={}, videoId={}", roomCode, hostId, videoResponse.videoId());
+		log.info("Room created: roomCode={}, hostId={}, videoId={}", roomCode, hostId, videoId);
 
-		return RoomResponse.from(savedRoom, List.of(), videoResponse.status());
+		return RoomResponse.from(savedRoom, List.of(), videoStatus);
 	}
 
 	public RoomResponse getRoomByCode(String roomCode) {

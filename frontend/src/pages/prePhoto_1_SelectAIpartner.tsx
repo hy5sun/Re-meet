@@ -1,3 +1,20 @@
+/**
+ * prePhoto_1_SelectAIpartner - AI 동반자(아바타) 및 영상(포즈) 선택 페이지
+ *
+ * [변경 내용]
+ * 기존: 아바타 카드 클릭 → 선택/해제 토글 → "다음" 클릭 → 방 생성 (영상 자동 생성)
+ * 변경: 아바타 카드 클릭 → 모달에서 영상 선택 → "다음" 클릭 → 방 생성 (선택된 영상 재사용)
+ *
+ * [왜 바꿨는가]
+ * - 기존에는 방을 만들 때마다 AI 영상을 새로 생성하여 매번 대기 시간이 발생
+ * - 이제 이미 만들어진 영상을 재사용하거나, 모달에서 새로 생성할 수 있음
+ *
+ * [핵심 변경 포인트]
+ * 1. handlePartnerClick: 기존 선택/해제 토글 → 모달 열기로 변경
+ * 2. handleVideoSelect: 모달에서 (avatar, videoId) 받아서 상태 저장
+ * 3. handleNext: createRoom 호출 시 videoId를 함께 전달
+ * 4. 버튼 활성화 조건: selectedPartner만 → selectedPartner && selectedVideoId 둘 다 필요
+ */
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, Plus, ChevronLeft } from "lucide-react";
@@ -6,6 +23,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
 import ImageDisplay from "@/components/common/ImageDisplay";
+import AvatarVideoModal from "@/components/selectAI/AvatarVideoModal";
 import { getAvatars } from "@/api/avatarService";
 import { createRoom } from "@/api/roomService";
 import { usePrePhotoStore } from "@/stores/prePhotoStore";
@@ -29,12 +47,18 @@ export default function PrePhotoSelectAIpartner() {
   const [partners, setPartners] = useState<AvatarSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [selectedPartner, setSelectedPartner] = useState<AvatarSummary | null>(
-    null
-  );
   const [isCreating, setIsCreating] = useState(false);
 
-  // 아바타 목록 조회
+  // [추가] 모달 상태: 어떤 아바타의 모달을 열 것인지
+  // null이면 모달 닫힘, AvatarSummary면 해당 아바타의 영상 모달 열림
+  const [modalAvatar, setModalAvatar] = useState<AvatarSummary | null>(null);
+
+  // [변경] 기존에는 selectedPartner만 있었지만, 이제 selectedVideoId도 필요
+  // 두 값이 모두 있어야 "다음으로 넘어가기" 버튼이 활성화됨
+  const [selectedPartner, setSelectedPartner] = useState<AvatarSummary | null>(null);
+  const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+
+  // 아바타 목록 조회 (기존 로직 그대로)
   useEffect(() => {
     let cancelled = false;
 
@@ -61,20 +85,35 @@ export default function PrePhotoSelectAIpartner() {
     };
   }, []);
 
-  // 아바타 카드 클릭 시 선택/해제
+  /**
+   * [변경] 아바타 카드 클릭 핸들러
+   * 기존: 선택/해제 토글 (setSelectedPartner)
+   * 변경: 해당 아바타의 영상 목록 모달을 열기 (setModalAvatar)
+   */
   const handlePartnerClick = (partner: AvatarSummary) => {
-    if (selectedPartner?.avatarId === partner.avatarId) {
-      // 이미 선택된 아바타를 다시 클릭하면 해제
-      setSelectedPartner(null);
-    } else {
-      setSelectedPartner(partner);
-    }
+    setModalAvatar(partner);
   };
 
-  // 다음 단계 이동
+  /**
+   * [추가] 모달에서 영상 선택 완료 콜백
+   * AvatarVideoModal에서 "선택하기" 버튼을 누르면 호출됨
+   * - avatar: 선택된 아바타 정보 (카드에 "선택됨" 표시용)
+   * - videoId: 선택된 영상 ID (createRoom 호출 시 전달용)
+   */
+  const handleVideoSelect = (avatar: AvatarSummary, videoId: string) => {
+    setSelectedPartner(avatar);
+    setSelectedVideoId(videoId);
+    setModalAvatar(null); // 모달 닫기
+  };
+
+  /**
+   * [변경] 다음 단계 이동 핸들러
+   * 기존: createRoom({ avatarId }) → 백엔드에서 영상 자동 생성
+   * 변경: createRoom({ avatarId, videoId }) → 선택된 영상 재사용 (새로 생성하지 않음)
+   */
   const handleNext = async () => {
-    if (!selectedPartner) {
-      alert("아바타를 먼저 선택해주세요.");
+    if (!selectedPartner || !selectedVideoId) {
+      alert("아바타와 포즈를 먼저 선택해주세요.");
       return;
     }
     if (!user) {
@@ -86,7 +125,7 @@ export default function PrePhotoSelectAIpartner() {
       setIsCreating(true);
       setErrorMsg(null);
 
-      // 전역 상태에 아바타 정보 저장
+      // 전역 상태에 아바타 정보 저장 (기존 로직 그대로)
       selectAI({
         id: selectedPartner.avatarId,
         name: selectedPartner.name,
@@ -95,9 +134,11 @@ export default function PrePhotoSelectAIpartner() {
       });
       setSelectedAvatar(selectedPartner.avatarId);
 
-      // 방 생성 시 avatarId 전달 → 백엔드에서 새 영상 생성 시작
+      // [변경] 방 생성 시 선택된 videoId를 함께 전달
+      // 백엔드에서 videoId가 있으면 generateVideo()를 호출하지 않고 그대로 사용
       const roomCode = await createRoom({
         avatarId: selectedPartner.avatarId,
+        videoId: selectedVideoId,
         backgroundPreviewId: null,
         totalCuts: 4,
       });
@@ -199,7 +240,7 @@ export default function PrePhotoSelectAIpartner() {
                   </div>
 
                   {selectedPartner?.avatarId === partner.avatarId && (
-                    <motion.div 
+                    <motion.div
                       initial={{ scale: 0, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
                       className="absolute top-6 right-6 z-20 bg-sky-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-md uppercase tracking-wider"
@@ -221,9 +262,9 @@ export default function PrePhotoSelectAIpartner() {
                 onClick={() => {
                   setReturnPath('/pre-photo/select-ai');
                   navigate("/AIgenerate/upload/image");
-                }}          
+                }}
               >
-                <motion.div 
+                <motion.div
                   whileHover={{ rotate: 90, scale: 1.1 }}
                   className="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mb-4 transition-transform text-sky-400"
                 >
@@ -237,28 +278,38 @@ export default function PrePhotoSelectAIpartner() {
           </div>
         </div>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }} 
-          animate={{ opacity: 1, y: 0 }} 
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
           className="shrink-0 w-full max-w-xs"
         >
           <Button
             as={motion.button}
-            whileHover={selectedPartner && !isCreating ? { scale: 1.02, y: -2 } : {}}
-            whileTap={selectedPartner && !isCreating ? { scale: 0.98 } : {}}
+            whileHover={selectedPartner && selectedVideoId && !isCreating ? { scale: 1.02, y: -2 } : {}}
+            whileTap={selectedPartner && selectedVideoId && !isCreating ? { scale: 0.98 } : {}}
             className={`w-full mb-4 py-4 rounded-2xl text-[13px] font-bold tracking-widest transition-all shadow-xl
-              ${selectedPartner && !isCreating
+              ${selectedPartner && selectedVideoId && !isCreating
                 ? "bg-sky-500 text-white shadow-sky-200 hover:bg-sky-600"
                 : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
             }`}
-            disabled={!selectedPartner || isCreating}
+            disabled={!selectedPartner || !selectedVideoId || isCreating}
             onClick={handleNext}
           >
             {isCreating ? "방 생성 중..." : "다음 단계로 진행하기"}
           </Button>
         </motion.div>
       </main>
+
+      {/* [추가] 영상 선택 모달: modalAvatar가 있을 때만 렌더링 */}
+      {modalAvatar && (
+        <AvatarVideoModal
+          isOpen={true}
+          avatar={modalAvatar}
+          onClose={() => setModalAvatar(null)}
+          onSelect={handleVideoSelect}
+        />
+      )}
     </div>
   );
 }
