@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { Home, Image as ImageIcon, CheckCircle, XCircle, Crop as CropIcon, RotateCcw, Check, X, ZoomIn, ZoomOut, RectangleHorizontal, RectangleVertical, Square } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion"; // [Motion] 추가
+import { motion, AnimatePresence } from "framer-motion";
 import Cropper from "react-easy-crop";
 
 import Button from "@/components/common/Button";
@@ -107,7 +107,7 @@ const PhotoUploadPage = () => {
 
   return (
     <div className="h-screen bg-[#f0f9ff] text-slate-900 flex flex-col relative overflow-hidden font-sans">
-      {/* 배경 노이즈 필터 (Landing 통일) */}
+      {/* 배경 노이즈 필터 */}
       <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
       />
@@ -125,20 +125,19 @@ const PhotoUploadPage = () => {
       </nav>
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-4 w-full max-w-5xl mx-auto h-full min-h-0">
-        {/* [Motion] 상단 가이드 문구 */}
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
           className="shrink-0 mb-4 text-center"
         >
-          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1">Step 01</span>
+          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
             가장 자연스러운 표정이 담긴 사진을 골라주세요
           </p>
         </motion.div>
 
-        {/* [Motion] 메인 카드 컨테이너 (Glassmorphism 강화) */}
+        {/* 메인 카드 컨테이너 */}
         <motion.div 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -146,7 +145,7 @@ const PhotoUploadPage = () => {
           className="w-full flex-1 min-h-0 max-h-[75vh] bg-white/60 backdrop-blur-2xl rounded-[2.5rem] p-6 shadow-2xl shadow-sky-900/5 border border-white flex flex-col md:flex-row gap-8"
         >
           
-          {/* Left: Upload & Edit Area */}
+          {/* 왼쪽 업로드 영역 */}
           <div className="flex-1 flex flex-col min-h-0">
             <div
               className={`flex-1 rounded-[2rem] border-2 border-dashed flex flex-col items-center justify-center transition-all relative overflow-hidden ${
@@ -287,7 +286,7 @@ const PhotoUploadPage = () => {
             </div>
           </div>
 
-          {/* Right: Requirements Area */}
+          {/* 오른쪽 요구사항 영역 */}
           <div className="flex-1 flex flex-col justify-between min-h-0 py-2">
             <div className="overflow-y-auto pr-2 custom-scrollbar space-y-6">
               <motion.div 
@@ -335,7 +334,7 @@ const PhotoUploadPage = () => {
               </motion.div>
             </div>
 
-            {/* Bottom Button [Motion] */}
+            {/* Bottom Button */}
             <motion.div 
               initial={{ opacity: 0 }} 
               animate={{ opacity: 1 }} 

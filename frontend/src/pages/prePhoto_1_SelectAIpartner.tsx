@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Home, Plus } from "lucide-react";
+import { Home, Plus, ChevronLeft } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 import Button from "@/components/common/Button";
 import IconButton from "@/components/common/IconButton";
-import StepIndicator from "@/components/common/StepIndicator";
 import ImageDisplay from "@/components/common/ImageDisplay";
 import { getAvatars } from "@/api/avatarService";
 import { createRoom } from "@/api/roomService";
@@ -13,8 +13,7 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useAvatarStore } from "@/stores/avatarStore";
 import type { AvatarSummary } from "@/types/avatar";
-
-const PRE_PHOTO_STEPS = ["동반자 선택", "대기실", "배경 선택", "촬영 준비"];
+import StepIndicator from "@/components/common/StepIndicator";
 
 export default function PrePhotoSelectAIpartner() {
   const navigate = useNavigate();
@@ -113,102 +112,152 @@ export default function PrePhotoSelectAIpartner() {
     }
   };
 
+
   return (
-    <div className="min-h-screen bg-[#23262d] text-white flex flex-col overflow-hidden">
-      <header className="flex items-center justify-between px-6 py-6 shrink-0">
-        <IconButton onClick={() => navigate(-1)}>
-          <ChevronLeft className="w-6 h-6 text-white" />
+    <div className="h-screen bg-[#f0f9ff] text-slate-900 flex flex-col relative overflow-hidden font-sans">
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+      <motion.div
+        animate={{ filter: ["blur(60px) saturate(1.0)", "blur(60px) saturate(1.4)", "blur(60px) saturate(1.0)"] }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <div className="absolute top-[-10%] left-[-10%] h-[50vw] w-[50vw] rounded-full bg-sky-200/40 mix-blend-multiply blur-3xl" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[60vw] w-[60vw] rounded-full bg-blue-100/40 mix-blend-multiply blur-3xl" />
+      </motion.div>
+
+      {/* --- Section 1: Header (네비게이션 스타일 이식) --- */}
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <IconButton onClick={() => navigate(-1)} className="hover:bg-white/50">
+          <ChevronLeft className="w-6 h-6 text-slate-700" />
         </IconButton>
-        <div className="opacity-0 md:opacity-100">
-          <StepIndicator type="prePhoto" steps={PRE_PHOTO_STEPS} currentStep={0} />
-        </div>
-        <IconButton onClick={() => navigate("/")}>
-          <Home className="w-8 h-8 text-[#3b82f6] fill-current" />
-        </IconButton>
+        <StepIndicator type="prePhoto" steps={[]} currentStep={0} />
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
+        >
+          Re:meet
+        </button>
+      </nav>
+
+      <header className="w-full flex flex-col items-center pt-[12vh] gap-[1rem] relative z-20">
+        <motion.div 
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col items-center gap-2"
+        >
+          <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+            함께 촬영할 동반자를 선택하거나 새로 만들어보세요.
+          </p>
+        </motion.div>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center p-6 w-full max-w-7xl mx-auto">
-        <h1 className="text-3xl font-bold mb-12 text-center">
-          사진을 같이 찍을 동반자를 선택해주세요
-        </h1>
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center w-full mx-auto h-full min-h-0">
 
-        {loading && (
-          <p className="mb-6 text-sm text-zinc-400">아바타 목록 로딩 중...</p>
-        )}
-        {errorMsg && (
-          <p className="mb-6 text-sm text-red-400">{errorMsg}</p>
-        )}
+        <div className="w-full flex-1 flex flex-col justify-center min-h-[30rem] max-h-[75vh]">
+          <div className="flex gap-6 items-stretch overflow-x-auto w-full pt-5 pb-6 px-4 justify-start md:justify-center custom-scrollbar">
+            <AnimatePresence mode="popLayout">
+              {partners.map((partner, idx) => (
+                <motion.div
+                  key={partner.avatarId}
+                  initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                  animate={{ 
+                    opacity: 1, 
+                    scale: selectedPartner?.avatarId === partner.avatarId ? 1.05 : 1,
+                    y: 0 
+                  }}
+                  whileHover={{ y: -10 }}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ 
+                    delay: idx * 0.05,
+                    type: "spring",
+                    stiffness: 260,
+                    damping: 20
+                  }}
+                  className={`group relative flex flex-col w-72 h-[30rem] shrink-0 rounded-[3rem] overflow-hidden border transition-colors duration-300 cursor-pointer 
+                    ${selectedPartner?.avatarId === partner.avatarId
+                      ? "ring-4 ring-sky-400 shadow-2xl shadow-sky-200/40"
+                      : "bg-white/60 backdrop-blur-xl border-white hover:bg-white/80 shadow-xl shadow-sky-900/5"
+                    }`}
+                  onClick={() => handlePartnerClick(partner)}
+                >
+                  <div className="h-full w-full relative">
+                    <ImageDisplay src={partner.imageUrl} alt={partner.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/10 to-transparent opacity-80" />
+                    <div className="absolute bottom-0 left-0 right-0 p-8 flex flex-col gap-1">
+                      <h3 className={`text-2xl font-bold transition-colors ${selectedPartner?.avatarId === partner.avatarId ? 'text-sky-300' : 'text-white'}`}>
+                        {partner.name}
+                      </h3>
+                      <p className="text-xs text-slate-200 line-clamp-2 leading-relaxed font-light opacity-90 whitespace-pre-line">
+                        {partner.description}
+                      </p>
+                    </div>
+                  </div>
 
-        {/* 아바타 카드 목록 */}
-        <div className="flex gap-6 items-stretch mb-16 overflow-x-auto w-full pb-4 justify-center">
-          {partners.map((partner) => (
-            <div
-              key={partner.avatarId}
-              className={`relative flex flex-col w-64 shrink-0 rounded-3xl overflow-hidden transition-all cursor-pointer shadow-2xl ${
-                selectedPartner?.avatarId === partner.avatarId
-                  ? "ring-4 ring-[#3b82f6] scale-105"
-                  : "opacity-90 hover:opacity-100"
-              }`}
-              onClick={() => handlePartnerClick(partner)}
-            >
-              {/* 선택됨 표시 */}
-              {selectedPartner?.avatarId === partner.avatarId && (
-                <div className="absolute top-3 right-3 z-10 bg-[#3b82f6] text-white text-xs font-bold px-2 py-1 rounded-full">
-                  선택됨
-                </div>
-              )}
-              <div className="h-72 w-full">
-                <ImageDisplay
-                  src={partner.imageUrl}
-                  alt={partner.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="bg-white/95 p-4 min-h-22.5">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-zinc-900 font-bold text-lg">
-                    {partner.name}
-                  </span>
-                </div>
-                <p className="text-[11px] text-zinc-500 leading-snug whitespace-pre-line">
-                  {partner.description}
-                </p>
-              </div>
-            </div>
-          ))}
+                  {selectedPartner?.avatarId === partner.avatarId && (
+                    <motion.div 
+                      initial={{ scale: 0, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      className="absolute top-6 right-6 z-20 bg-sky-500 text-white text-[10px] font-bold px-3 py-1 rounded-full shadow-md uppercase tracking-wider"
+                    >
+                      Selected
+                    </motion.div>
+                  )}
+                </motion.div>
+              ))}
 
-          {/* 아바타 생성 카드 */}
-          <div
-            className="w-64 shrink-0 rounded-3xl border-2 border-dashed border-zinc-400 flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
-            onClick={() => {
-              setReturnPath('/pre-photo/select-ai'); // [추가] 여기로 복귀 설정
-              navigate("/AIgenerate/upload/image");
-            }}          
-          >
-            <div className="w-14 h-14 rounded-full border-2 border-white flex items-center justify-center mb-4">
-              <Plus className="w-8 h-8 text-white" />
-            </div>
-            <span className="text-sm font-medium text-zinc-300">
-              아바타 생성
-            </span>
+              <motion.div
+                key="create-new"
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                whileHover={{ y: -10, backgroundColor: "rgba(255, 255, 255, 0.7)" }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ delay: partners.length * 0.05, type: "spring", stiffness: 260, damping: 20 }}
+                className="w-72 h-[30rem] shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
+                onClick={() => {
+                  setReturnPath('/pre-photo/select-ai');
+                  navigate("/upload/image");
+                }}          
+              >
+                <motion.div 
+                  whileHover={{ rotate: 90, scale: 1.1 }}
+                  className="w-16 h-16 rounded-full bg-white shadow-sm flex items-center justify-center mb-4 transition-transform text-sky-400"
+                >
+                  <Plus className="w-8 h-8" />
+                </motion.div>
+                <span className="text-sm font-bold text-slate-500 group-hover:text-sky-600 uppercase tracking-widest">
+                  새 동반자 만들기
+                </span>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* 다음 버튼 */}
-        <div className="flex justify-center w-full">
+        <motion.div 
+          initial={{ opacity: 0, y: 10 }} 
+          animate={{ opacity: 1, y: 0 }} 
+          transition={{ delay: 0.3 }}
+          className="shrink-0 w-full max-w-xs"
+        >
           <Button
-            variant="primary"
-            className={`px-16 py-4 rounded-full text-lg font-bold transition-all ${
-              selectedPartner && !isCreating
-                ? "bg-[#3b82f6] hover:bg-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.4)]"
-                : "bg-zinc-700 opacity-50"
+            as={motion.button}
+            whileHover={selectedPartner && !isCreating ? { scale: 1.02, y: -2 } : {}}
+            whileTap={selectedPartner && !isCreating ? { scale: 0.98 } : {}}
+            className={`w-full mb-4 py-4 rounded-2xl text-[13px] font-bold tracking-widest transition-all shadow-xl
+              ${selectedPartner && !isCreating
+                ? "bg-sky-500 text-white shadow-sky-200 hover:bg-sky-600"
+                : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
             }`}
             disabled={!selectedPartner || isCreating}
             onClick={handleNext}
           >
-            {isCreating ? "방 생성 중..." : "다음으로 넘어가기"}
+            {isCreating ? "방 생성 중..." : "다음 단계로 진행하기"}
           </Button>
-        </div>
+        </motion.div>
       </main>
     </div>
   );

@@ -133,7 +133,7 @@ const SurveyPage = () => {
           animate={{ opacity: 1 }}
           className="shrink-0 mb-[0.75rem] text-center"
         >
-          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1">Step 02</span>
+          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
             {currentSubStep === 4 ? "마지막으로 기본 정보를 입력해주세요" : "AI 동반자의 성격을 파악하기 위한 질문입니다"}
           </p>

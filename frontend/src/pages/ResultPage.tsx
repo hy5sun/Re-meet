@@ -129,7 +129,7 @@ const ResultPage = () => {
           transition={{ duration: 0.5 }}
           className="shrink-0 mb-[1rem] text-center"
         >
-          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1">Step 03</span>
+          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">AI 동반자 생성을 위해 최종 정보를 확인해주세요</p>
         </motion.div>
 
