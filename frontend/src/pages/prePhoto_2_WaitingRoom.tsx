@@ -1,10 +1,10 @@
 ﻿﻿﻿﻿// src/pages/prePhoto_2_WaitingRoom.tsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Home, UserPlus, Mic, MicOff, Video, VideoOff, User } from "lucide-react";
-import Button from "@/components/common/Button";
+import { Home, UserPlus, Mic, MicOff, Video, VideoOff, User, Copy, Check, Info, ChevronLeft } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import StepIndicator from "@/components/common/StepIndicator";
 import IconButton from "@/components/common/IconButton";
-import ImageDisplay from "@/components/common/ImageDisplay";
 import InviteModal from "@/components/waitingRoom/InviteModal";
 import RoomFullModal from "@/components/waitingRoom/RoomFullModal";
 
@@ -20,7 +20,7 @@ import { getAvatarVideoStatus } from "@/api/avatarService";
 import { scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
 
-export default function PrePhotoWaitingRoom() {  
+export default function PrePhotoWaitingRoom() {
   const navigate = useNavigate();
 
   // Auth
@@ -34,7 +34,7 @@ export default function PrePhotoWaitingRoom() {
     hasJoined,
     setHasJoined,
     resetHasJoined,
-    setParticipantReady, // RoomStore의 상태 업데이트 함수
+    setParticipantReady,
   } = useRoomStore();
 
   // Session
@@ -65,16 +65,27 @@ export default function PrePhotoWaitingRoom() {
   // UI State
   const [isInviteModalOpen, setInviteModalOpen] = useState(false);
   const [myReady, setMyReady] = useState(false);
+  const [copied, setCopied] = useState(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const greetingEntryAtRef = useRef<number>(Date.now());
   const greetingScheduledRef = useRef(false);
 
   // AI 영상 상태 (5초 폴링)
-  // 명세/구현 필드명 모두 대응 (avatarVideoId | videoId)
   const [aiVideoStatus, setAiVideoStatus] =
     useState<AvatarVideoStatusResponse | null>(null);
   const AI_FALLBACK_IMAGE = "/mock/poodle.jpg";
   const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId ?? null;
+
+  // 방 코드 복사 핸들러
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(roomCode || "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("복사 실패:", err);
+    }
+  };
 
   // AI 영상 상태 폴링 (5초 간격)
   useEffect(() => {
@@ -126,7 +137,7 @@ export default function PrePhotoWaitingRoom() {
 
     return cancel;
   }, [selectedAvatarId]);
-  
+
   // myUserId 우선순위
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
 
@@ -272,8 +283,6 @@ export default function PrePhotoWaitingRoom() {
 
   /**
    * Ready 토글 핸들러
-   * - 버튼 클릭 시 즉시 내 로컬 상태와 RoomStore 상태를 업데이트 (Optimistic Update)
-   * - 서버로 상태 전송
    */
   const handleReadyToggle = () => {
     const newReadyState = !myReady;
@@ -298,14 +307,14 @@ export default function PrePhotoWaitingRoom() {
       alert("방장만 시작할 수 있습니다.");
       return;
     }
-    
+
     // 모든 참가자가 ready 상태인지 확인
     const allReady = roomInfo!.participants.length > 0 && roomInfo!.participants.every((p) => p.ready);
     if (!allReady) {
       alert("모든 참가자가 준비 완료해야 다음 단계로 넘어갈 수 있습니다.");
       return;
     }
-    
+
     // ✅ 1. 먼저 모든 참가자에게 메시지 전송 (방장 본인 포함)
     useWebRTCStore.getState().sendToAll("stage-change", { stage: "select-bg" });
     // ...existing code...
@@ -314,19 +323,19 @@ export default function PrePhotoWaitingRoom() {
   // 로딩 화면
   if (!roomInfo) {
     return (
-      <div className="h-screen w-full bg-[#2A2D34] text-white flex items-center justify-center">
-        <div className="text-xl">방 정보를 불러오는 중...</div>
+      <div className="h-screen w-full bg-slate-50 text-slate-400 flex items-center justify-center">
+        <div className="text-xl animate-pulse">방 정보를 불러오는 중...</div>
       </div>
     );
   }
 
   const participants = roomInfo.participants;
 
-  // AI ?? ?? ? ??
+  // AI 영상 준비 상태
   const aiIsReady = aiVideoStatus?.status === "COMPLETED";
   const aiIdleUrl = aiVideoStatus?.idlePoseUrl ?? null;
 
-  // ?? ??: ?? 3 + AI 1
+  // 슬롯 구성: 참가자 3 + AI 1
   type SlotItem =
     | { type: "participant"; participant: (typeof participants)[number] | null }
     | { type: "ai" };
@@ -339,230 +348,179 @@ export default function PrePhotoWaitingRoom() {
   ];
 
   return (
-    // Flex-col Layout: Header / Main(Grid) / Footer(Buttons)
-    <div className="h-screen w-full bg-[#2A2D34] text-white flex flex-col font-sans overflow-hidden p-4 md:p-6">
+    <div className="min-h-screen w-full bg-[#f0f9ff] text-slate-900 flex flex-col font-sans relative overflow-hidden">
+
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+      <motion.div
+        animate={{ filter: ["blur(60px) saturate(1.0)", "blur(60px) saturate(1.4)", "blur(60px) saturate(1.0)"] }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <div className="absolute top-[-10%] left-[-10%] h-[50vw] w-[50vw] rounded-full bg-sky-200/40 mix-blend-multiply blur-3xl" />
+        <div className="absolute bottom-[-10%] right-[-10%] h-[60vw] w-[60vw] rounded-full bg-blue-100/40 mix-blend-multiply blur-3xl" />
+      </motion.div>
+
       {/* --- Section 1: Header --- */}
-      <div className="shrink-0 mb-4">
-        <div className="relative flex items-center justify-center">
-          {/* Debug Info (개발 모드 전용) */}
-          {import.meta.env.DEV && (
-            <div className="absolute top-0 left-0 p-3 bg-red-900/50 rounded-lg text-xs max-w-xs z-50 pointer-events-none hidden md:block opacity-50 hover:opacity-100">
-              <p className="font-bold mb-1">🔍 Debug Info</p>
-              <p>user.id: {user?.id || "null"}</p>
-              <p>hostId: {roomInfo?.hostId || "null"}</p>
-              <p>isHost: {isHostMemo ? "Yes" : "No"}</p>
-            </div>
-          )}
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <IconButton onClick={() => navigate(-1)} className="hover:bg-white/50">
+          <ChevronLeft className="w-6 h-6 text-slate-700" />
+        </IconButton>
+        <StepIndicator type="prePhoto" steps={[]} currentStep={0} />
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
+        >
+          Re:meet
+        </button>
+      </nav>
 
-          <h1 className="text-[#3b82f6] text-xl font-bold text-center w-full">
-            대기실 {isHostMemo && "👑"}
-          </h1>
+      <header className="w-full flex flex-col items-center pt-[12vh] pb-[2vh] gap-[1rem] relative z-20">
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col items-center gap-2"
+        >
+          <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+            함께 촬영할 멤버들을 확인하고 준비를 마쳐주세요.
+          </p>
+        </motion.div>
 
-          <IconButton
-            onClick={() => {
-              if (confirm("대기실을 나가시겠습니까?")) {
-                leaveRoom();
-                navigate("/");
-              }
-            }}
-            className="absolute right-0 hover:bg-white/10"
-          >
-            <Home className="w-8 h-8 text-[#3b82f6]" />
-          </IconButton>
-        </div>
+        <div className="flex items-center gap-[0.8rem] mt-2">
+          {/* 내 정보 배지 */}
+          <div className="flex items-center gap-2 px-[1.5rem] py-[0.6rem] bg-white text-slate-900 rounded-full shadow-xl shadow-sky-900/10">
+            {isHostMemo && <span className="ml-1 text-sky-400 text-[0.7rem] font-black tracking-widest">HOST</span>}
+            <span className="font-bold text-[0.9rem]">{user?.nickname}</span>
+            <span className="text-[0.8rem] opacity-60">(나)</span>
+          </div>
 
-        {/* 참가자 태그 리스트 */}
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-          {participants.map((participant) => (
-            <div
-              key={participant.id}
-              className={`px-4 py-1.5 rounded-full font-bold text-sm shadow-lg transition-all border border-white/10 ${
-                participant.ready
-                  ? "bg-green-500 text-white"
-                  : "bg-white/10 text-white"
-              }`}
-            >
-              {participant.nickname}
-              {participant.isHost && " 👑"}
-              {participant.id === myUserId && " (나)"}
-            </div>
-          ))}
-
+          {/* 초대 버튼 */}
           {isHostMemo && !isFull() && (
             <button
               onClick={() => setInviteModalOpen(true)}
-              className="px-4 py-1.5 bg-[#3b82f6] text-white rounded-full font-bold flex items-center gap-2 hover:bg-blue-500 transition-colors shadow-lg text-sm"
+              className="flex items-center gap-2 px-[1.5rem] py-[0.6rem] bg-white border border-white text-slate-700 rounded-full font-bold shadow-xl shadow-sky-900/5 hover:bg-sky-50 transition-all active:scale-95"
             >
-              <UserPlus size={14} /> Invite
+              <UserPlus size={18} className="text-sky-500" />
+              <span className="text-[0.9rem]">초대하기</span>
             </button>
           )}
+
+        {/* 방 정보 및 클릭 복사 영역 */}
+        <div
+          onClick={handleCopyCode}
+          className="group mt-2 flex items-center gap-3 text-slate-500 text-[0.85rem] font-medium bg-white/60 backdrop-blur-xl px-5 py-2 rounded-full border border-white cursor-pointer hover:bg-white/90 transition-all shadow-sm shadow-sky-900/5"
+        >
+          <div className="flex items-center gap-2">
+            <span className="opacity-50">Room ID</span>
+            <span className="font-bold text-slate-800 tracking-wider">{roomCode}</span>
+          </div>
+          <div className="ml-2 text-sky-500 transition-transform group-hover:scale-110">
+            {copied ? <Check size={16} className="text-green-500" /> : <Copy size={16} />}
+          </div>
+          <div className="w-[1px] h-3 bg-slate-200 mx-1" />
+          <div className="flex items-center gap-2">
+            <span className="opacity-50">참가자</span>
+            <span className="font-bold text-slate-800">{participants.length}/{MAX_PARTICIPANTS}</span>
+          </div>
         </div>
 
-        <div className="mt-2 text-center text-xs text-gray-400">
-          방 코드: <span className="font-mono text-white">{roomCode}</span>
-          {" • "}
-          참가자:{" "}
-          <span className="text-white">
-            {participants.length}/{MAX_PARTICIPANTS}
-          </span>
         </div>
-      </div>
+
+      </header>
 
       {/* --- Section 2: Main Video Grid --- */}
-      <main className="flex-1 w-full flex flex-col items-center justify-center min-h-0 relative">
-        <div className="grid grid-cols-2 grid-rows-2 gap-3 w-full h-full max-w-5xl place-items-stretch">
+      <main className="flex-1 w-full flex items-center justify-center px-[5vw] pb-[12vh] relative z-10">
+        <div className="grid grid-cols-2 gap-[2rem] w-full max-w-[60rem]">
           {slots.map((slot, idx) => {
-              // AI 슬롯은 별도로 렌더링
-              if (slot.type === "ai") {
-                return (
-                  <div
-                    key={`ai-slot-${idx}`}
-                    className="relative rounded-2xl overflow-hidden bg-zinc-800 shadow-xl border border-white/5 w-full h-full flex items-center justify-center"
-                  >
-                    {aiIsReady && aiIdleUrl ? (
-                      <video
-                        src={aiIdleUrl}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : (
-                      <ImageDisplay
-                        src={AI_FALLBACK_IMAGE}
-                        alt="AI avatar processing"
-                        ratio="video"
-                        className="w-full h-full filter blur-md"
-                      />
-                    )}
-
-                    <div className="absolute bottom-4 left-4 font-bold text-lg drop-shadow-md bg-black/30 px-3 py-1 rounded-lg backdrop-blur-sm z-20">
-                      AI 아바타
-                    </div>
-
-                    {!aiIsReady && (
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-10">
-                        <div className="text-white text-sm font-bold">생성 중</div>
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
-              const participant = slot.participant;
-            const cardBg = participant ? "bg-zinc-800" : "bg-[#14171D]";
+            const isAI = slot.type === "ai";
+            const participant = !isAI ? slot.participant : null;
             const isMe = participant?.id === myUserId;
-            // RoomStore의 상태를 우선 사용 (동기화 로직에 의해 업데이트됨)
             const isReady = participant?.ready;
 
             return (
-              <div
-                key={participant?.id ?? `slot-${idx}`}
-                className={`relative rounded-2xl overflow-hidden ${cardBg} shadow-xl border border-white/5 w-full h-full flex items-center justify-center group`}
+              <motion.div
+                key={isAI ? "ai-slot" : participant?.id ?? `empty-${idx}`}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: idx * 0.05 }}
+                className={`relative aspect-[7/3] rounded-[1rem] overflow-hidden shadow-2xl transition-all duration-500 border
+                  ${participant || isAI
+                    ? 'bg-white/60 backdrop-blur-3xl border-white shadow-sky-900/5'
+                    : 'bg-white/30 border-dashed border-sky-200 opacity-60'}`}
               >
-                {participant ? (
+                {isAI ? (
+                  <div className="w-full h-full flex items-center justify-center">
+                    {aiIsReady && aiIdleUrl ? (
+                      <video src={aiIdleUrl} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-8 h-8 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin" />
+                        <span className="font-bold text-[0.8rem] text-slate-400 tracking-widest uppercase">AI Avatar Loading</span>
+                      </div>
+                    )}
+                    <div className="absolute bottom-5 left-8 bg-sky-500 text-white px-4 py-1.5 rounded-full text-[0.7rem] font-black tracking-widest shadow-lg uppercase">나의 동반자</div>
+                  </div>
+                ) : participant ? (
                   <>
                     <video
-                      ref={(el) => {
-                        videoRefs.current[participant.id] = el;
-                      }}
-                      autoPlay
-                      playsInline
-                      muted={isMe} // 나는 내 소리 안 들리게
-                      className="absolute inset-0 w-full h-full object-cover"
+                      ref={(el) => { if (participant.id) videoRefs.current[participant.id] = el; }}
+                      autoPlay playsInline muted={isMe}
+                      className="w-full h-full object-cover"
                       style={{ transform: "scaleX(-1)" }}
                     />
-
-                    {/* 이름표 */}
-                    <div className="absolute bottom-4 left-4 font-bold text-lg drop-shadow-md bg-black/30 px-3 py-1 rounded-lg backdrop-blur-sm z-20">
-                      {participant.nickname} {isMe && "(나)"}
+                    <div className="absolute bottom-5 left-8 bg-white/80 backdrop-blur-md px-4 py-1.5 rounded-full text-[0.85rem] font-bold text-slate-800 shadow-sm border border-white">
+                      {participant.nickname} {isMe && <span className="text-sky-500 ml-1">나</span>}
                     </div>
 
-                    {/* Ready Overlay (준비 완료 시 화면 덮기) */}
+                    {/* Ready Overlay */}
                     {isReady && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 z-10 pointer-events-none">
-                        <div className="text-[#3b82f6] font-black text-4xl italic tracking-tighter drop-shadow-2xl bg-white/10 px-6 py-2 rounded-xl backdrop-blur-sm border border-blue-500/30 animate-pulse">
-                          Ready!
-                        </div>
+                      <div className="absolute inset-0 bg-sky-500/10 backdrop-blur-[2px] flex items-center justify-center">
+                        <motion.div
+                          initial={{ scale: 0.8, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className="bg-sky-500 text-white font-black text-[1.8rem] tracking-tighter italic px-8 py-2 rounded-2xl shadow-2xl shadow-sky-500/30 border-4 border-white animate-pulse"
+                        >
+                          READY
+                        </motion.div>
                       </div>
                     )}
 
-                    {/* 미디어 컨트롤 (나일 때만) - z-index를 높여서(z-30) 오버레이보다 위에 배치 */}
-                    {isMe ? (
-                      <div className="absolute top-3 right-3 flex gap-2 z-30">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // 이벤트 전파 방지
-                            toggleAudio();
-                          }}
-                          className={`p-2 rounded-full transition-all backdrop-blur-sm cursor-pointer hover:scale-110 active:scale-95 ${
-                            isAudioEnabled
-                              ? "bg-black/30 hover:bg-black/50 text-white"
-                              : "bg-red-500 hover:bg-red-600 text-white"
-                          }`}
-                        >
-                          {isAudioEnabled ? (
-                            <Mic size={18} />
-                          ) : (
-                            <MicOff size={18} />
-                          )}
+                    {isMe && (
+                      <div className="absolute top-5 right-8 flex gap-2">
+                        <button onClick={toggleAudio} className={`p-3 rounded-full shadow-lg transition-all active:scale-90 ${isAudioEnabled ? "bg-white/90 text-slate-600 hover:bg-white" : "bg-rose-500 text-white"}`}>
+                          {isAudioEnabled ? <Mic size={18} /> : <MicOff size={18} />}
                         </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation(); // 이벤트 전파 방지
-                            toggleVideo();
-                          }}
-                          className={`p-2 rounded-full transition-all backdrop-blur-sm cursor-pointer hover:scale-110 active:scale-95 ${
-                            isVideoEnabled
-                              ? "bg-black/30 hover:bg-black/50 text-white"
-                              : "bg-red-500 hover:bg-red-600 text-white"
-                          }`}
-                        >
-                          {isVideoEnabled ? (
-                            <Video size={18} />
-                          ) : (
-                            <VideoOff size={18} />
-                          )}
+                        <button onClick={toggleVideo} className={`p-3 rounded-full shadow-lg transition-all active:scale-90 ${isVideoEnabled ? "bg-white/90 text-slate-600 hover:bg-white" : "bg-rose-500 text-white"}`}>
+                          {isVideoEnabled ? <Video size={18} /> : <VideoOff size={18} />}
                         </button>
-                      </div>
-                    ) : (
-                      // 상대방 상태 아이콘
-                      <div className="absolute top-3 right-3 flex gap-2 z-20">
-                        {!participant.audioEnabled && (
-                          <div className="p-2 bg-red-500/80 rounded-full backdrop-blur-sm">
-                            <MicOff size={14} />
-                          </div>
-                        )}
-                        {!participant.videoEnabled && (
-                          <div className="p-2 bg-red-500/80 rounded-full backdrop-blur-sm">
-                            <VideoOff size={14} />
-                          </div>
-                        )}
                       </div>
                     )}
 
                     {/* 연결 상태 오버레이 (WebRTC 미연결) */}
                     {!participant.connected && (
-                      <div className="absolute inset-0 bg-black/80 flex items-center justify-center z-10">
+                      <div className="absolute inset-0 bg-white/80 flex items-center justify-center z-10">
                         <div className="text-center">
-                          <div className="text-3xl mb-2 animate-pulse">⏳</div>
-                          <p className="text-white text-sm font-bold">
+                          <div className="w-8 h-8 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin mx-auto mb-2" />
+                          <p className="text-slate-400 text-sm font-bold">
                             연결 중...
                           </p>
                         </div>
                       </div>
                     )}
 
-                    {/* 카메라 꺼짐 표시 (내 화면) - z-0으로 비디오와 동일 레벨로 두거나, 컨트롤보다 낮게 설정 */}
+                    {/* 카메라 꺼짐 표시 (내 화면) */}
                     {isMe && !isVideoEnabled && (
-                      <div className="absolute inset-0 bg-zinc-900 flex items-center justify-center z-0">
+                      <div className="absolute inset-0 bg-slate-100 flex items-center justify-center z-0">
                         <div className="text-center">
                           <VideoOff
                             size={40}
-                            className="mx-auto mb-2 text-gray-500"
+                            className="mx-auto mb-2 text-slate-300"
                           />
-                          <p className="text-gray-500 text-sm">
+                          <p className="text-slate-400 text-sm">
                             카메라가 꺼져있습니다
                           </p>
                         </div>
@@ -570,63 +528,57 @@ export default function PrePhotoWaitingRoom() {
                     )}
                   </>
                 ) : (
-                  // 빈 슬롯
-                  <div className="text-zinc-600 font-bold text-center flex flex-col items-center">
-                    <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-2">
-                      <User size={24} className="opacity-50" />
-                    </div>
-                    <p className="text-sm">참가자 대기 중</p>
+                  <div className="w-full h-full flex flex-col items-center justify-center text-sky-200 gap-3">
+                    <User size={36} strokeWidth={1.5} className="opacity-30" />
+                    <span className="font-bold text-[0.7rem] opacity-40 tracking-[0.25em] uppercase">Empty Slot</span>
                   </div>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>
       </main>
 
-      {/* --- Section 3: Footer Buttons --- */}
-      <div className="shrink-0 w-full max-w-5xl mx-auto h-20 grid grid-cols-3 items-center mt-4">
-        <div className="flex justify-start"></div> {/* Spacer */}
-        {/* Center: Ready Button */}
-        <div className="flex justify-center">
-          <Button
-            onClick={handleReadyToggle}
-            className={`px-10 py-3 rounded-full font-bold text-lg shadow-xl transition-all min-w-40 ${
-              myReady
-                ? "bg-green-500 hover:bg-green-600 text-white ring-4 ring-green-500/30"
-                : "bg-white hover:bg-gray-100 text-zinc-900"
-            }`}
-          >
-            {myReady ? "준비 완료!" : "준비하기"}
-          </Button>
-        </div>
-        {/* Right: Start Button (방장) */}
-        <div className="flex justify-end">
-          {isHostMemo && (
-            <Button
-              className={`px-8 py-3 rounded-full text-lg font-black shadow-xl transition-all ${
-                roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
-                  ? "bg-[#3b82f6] hover:bg-blue-500 text-white active:scale-95 animate-pulse"
-                  : "bg-zinc-700 text-zinc-500 cursor-not-allowed"
-              }`}
-              onClick={handleStart}
-              disabled={!(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
+      {/* --- Section 3: Footer --- */}
+      <footer className="fixed bottom-0 left-0 w-full h-[12vh] px-[5vw] flex items-center justify-center z-[30]">
+        <div className="w-full max-w-[75rem] flex items-center justify-between relative">
+
+          {/* 중앙 배치된 준비 버튼 */}
+          <div className="absolute left-1/2 -translate-x-1/2">
+            <motion.button
+              whileHover={!myReady ? { scale: 1.02, y: -2 } : {}}
+              whileTap={{ scale: 0.98 }}
+              onClick={handleReadyToggle}
+              className={`px-[6rem] py-4 rounded-2xl font-black text-[0.9rem] tracking-[0.15em] shadow-2xl transition-all duration-300 uppercase
+                ${myReady
+                  ? "bg-white text-sky-500 border-2 border-sky-500 shadow-sky-200"
+                  : "bg-sky-500 text-white shadow-sky-200 hover:bg-sky-600"}`}
             >
-              다음 단계로 넘어가기
-            </Button>
-          )}
+              {myReady ? "준비완료 ✅" : "준비하기"}
+            </motion.button>
+          </div>
+
+          {/* 우측 하단: 다음 단계 버튼 */}
+          <div className="ml-auto">
+            {isHostMemo && (
+              <button
+                className={`px-[2.5rem] py-4 rounded-2xl text-[0.9rem] font-black tracking-widest transition-all duration-300 shadow-xl uppercase
+                  ${roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
+                    ? "bg-sky-500 text-white hover:bg-slate-800 active:scale-95"
+                    : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"}`}
+                onClick={handleStart}
+                disabled={!(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
+              >
+                다음 단계로 넘어가기
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </footer>
 
       {/* Modals */}
-      <InviteModal
-        isOpen={isInviteModalOpen}
-        onClose={() => setInviteModalOpen(false)}
-      />
-
-      {shouldShowRoomFullModal && (
-        <RoomFullModal onGoHome={() => navigate("/")} />
-      )}
+      <InviteModal isOpen={isInviteModalOpen} onClose={() => setInviteModalOpen(false)} />
+      {shouldShowRoomFullModal && <RoomFullModal onGoHome={() => navigate("/")} />}
     </div>
   );
 }

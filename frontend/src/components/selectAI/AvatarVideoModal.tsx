@@ -234,18 +234,31 @@ export default function AvatarVideoModal({
                 </span>
               </button>
 
-              {/* PROCESSING 영상 - 생성 중이므로 클릭 불가, 로딩 스피너 표시 */}
-              {processingVideos.map((video) => (
-                <div
-                  key={video.videoId}
-                  className="aspect-[3/4] rounded-2xl bg-zinc-100 border-2 border-zinc-200 flex flex-col items-center justify-center gap-2"
-                >
-                  <Loader2 className="w-8 h-8 text-[#3b82f6] animate-spin" />
-                  <span className="text-sm font-medium text-zinc-500">
-                    생성 중...
-                  </span>
-                </div>
-              ))}
+              {/* PROCESSING 영상 - 클릭하여 선택 가능 (대기실에서 완성까지 대기) */}
+              {processingVideos.map((video) => {
+                const isSelected = selectedVideoId === video.videoId;
+                return (
+                  <button
+                    key={video.videoId}
+                    onClick={() => setSelectedVideoId(video.videoId)}
+                    className={`aspect-[3/4] rounded-2xl bg-zinc-100 border-2 flex flex-col items-center justify-center gap-2 transition-all relative ${
+                      isSelected
+                        ? "border-[#3b82f6] ring-2 ring-[#3b82f6]/30 scale-[1.02]"
+                        : "border-zinc-200 hover:border-zinc-300"
+                    }`}
+                  >
+                    <Loader2 className="w-8 h-8 text-[#3b82f6] animate-spin" />
+                    <span className="text-sm font-medium text-zinc-500">
+                      생성 중...
+                    </span>
+                    {isSelected && (
+                      <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#3b82f6] flex items-center justify-center">
+                        <Check className="w-4 h-4 text-white" />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
 
               {/* COMPLETED 영상 - 클릭하여 선택 가능 */}
               {completedVideos.map((video) => {

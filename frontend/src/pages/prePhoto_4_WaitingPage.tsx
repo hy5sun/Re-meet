@@ -291,7 +291,7 @@ export default function PrePhotoWaitingPage() {
     setMyNickname(user.nickname);
   }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
 
-  // 스테이지 변경 감지: booth로 이동 (status 관계없이 booth면 무조건 이동)
+  // 스테이지 변경 감지: 게스트만 자동 이동 (호스트는 버튼으로만 이동)
   useEffect(() => {
     console.log("[WaitingPage] currentStage:", currentStage);
     console.log("[WaitingPage] videoStatus:", videoStatus);
@@ -299,8 +299,9 @@ export default function PrePhotoWaitingPage() {
 
     if (currentStage !== "booth" && currentStage !== "waiting-booth") return;
 
-    // 호스트가 아닌 경우: stage가 실제로 변경되었을 때만 이동
+    // 게스트: 호스트가 "booth" stage를 보내면 자동 이동
     if (!isHostMemo) {
+      if (currentStage !== "booth") return;
       if (!stageChangedRef.current) {
         console.log("[WaitingPage] 게스트: stage가 아직 변경되지 않음 - 이동 대기");
         return;
@@ -311,29 +312,11 @@ export default function PrePhotoWaitingPage() {
       return;
     }
 
-    // 호스트인 경우: 비디오 상태 확인 후 이동
-    // 테스트 모드면 비디오 체크 우회
-    const skipVideoCheck = import.meta.env.VITE_SKIP_VIDEO_CHECK === "true";
-
-    if (skipVideoCheck) {
-      console.log("[WaitingPage] 테스트 모드 - 비디오 상태 체크 우회");
-      return;
-    }
-
-    if (videoStatus?.status === "COMPLETED") {
-      console.log("[WaitingPage] COMPLETED - /booth로 이동");
-      navigate("/booth");
-      return;
-    }
-
-    if (currentStage === "waiting-booth") {
-      if (videoStatus?.status === "FAILED") {
-        console.log("[WaitingPage] FAILED");
-        setErrorMsg("AI 영상 생성에 실패했습니다.");
-      } else {
-        console.log("[WaitingPage] 아직 PROCESSING 또는 null");
-        setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
-      }
+    // 호스트: 버튼을 눌러야만 이동 (자동 이동 안 함)
+    // FAILED 상태일 때만 에러 메시지 표시
+    if (currentStage === "waiting-booth" && videoStatus?.status === "FAILED") {
+      console.log("[WaitingPage] FAILED");
+      setErrorMsg("AI 영상 생성에 실패했습니다.");
     }
   }, [currentStage, videoStatus, navigate, isHostMemo, playGettingReady]);
 
