@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
-import { Home, User, Loader2, ListChecks, ChevronLeft, Sparkles, Play, Pause } from "lucide-react";
+import { User, Loader2, ListChecks, ChevronLeft, Sparkles, Play, Pause } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion"; // [Motion] 추가
+
 import Button from "@/components/common/Button";
-import IconButton from "@/components/common/IconButton";
 import StepIndicator from "@/components/common/StepIndicator";
 import { useAvatarStore } from "@/stores/avatarStore";
 import { createAvatar } from "@/api/avatarService";
@@ -12,7 +13,6 @@ const ResultPage = () => {
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  // 오디오 상태 관리
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 
@@ -22,6 +22,7 @@ const ResultPage = () => {
     questions, apiAnswers, profile,
     returnPath,
     setStepCompleted,
+    resetAvatarData,
   } = useAvatarStore();
 
   const answers = Object.values(apiAnswers);
@@ -31,6 +32,8 @@ const ResultPage = () => {
   }, []);
 
   const togglePlay = () => {
+    if (!audioUrl) return;
+    
     if (audioRef.current) {
       if (isPlaying) {
         audioRef.current.pause();
@@ -83,7 +86,8 @@ const ResultPage = () => {
       await createAvatar(formData);
       setStepCompleted(2, true); 
       alert("나만의 AI 동반자가 생성되었습니다!");
-      navigate(returnPath || "/"); // 들어왔던 경로로 이동하거나 기본은 홈
+      resetAvatarData();
+      navigate(returnPath || "/"); 
     } catch (error) {
       console.error("생성 실패:", error);
       alert("AI 동반자 생성 중 오류가 발생했습니다.");
@@ -119,12 +123,22 @@ const ResultPage = () => {
       </header>
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center p-[1rem] w-full max-w-[80rem] mx-auto h-full min-h-0">
-        <div className="shrink-0 mb-[1rem] text-center">
+        <motion.div 
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="shrink-0 mb-[1rem] text-center"
+        >
+          <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1">Step 03</span>
           <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">AI 동반자 생성을 위해 최종 정보를 확인해주세요</p>
-        </div>
+        </motion.div>
 
-        {/* 메인 카드 (Grid Layout) */}
-        <div className="w-full flex-1 min-h-0 max-h-[75vh] max-w-[62rem] bg-white/95 backdrop-blur-2xl rounded-[2.5rem] p-[2rem] shadow-2xl shadow-sky-900/5 border-2 border-white flex flex-col relative overflow-hidden">
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="w-full flex-1 min-h-0 max-h-[75vh] max-w-[62rem] bg-white/95 backdrop-blur-2xl rounded-[2.5rem] p-[2rem] shadow-2xl shadow-sky-900/5 border-2 border-white flex flex-col relative overflow-hidden"
+        >
           
           <div className="flex-1 min-h-0 pb-[5rem]">
             <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-[2.5rem] h-full items-stretch">
@@ -134,7 +148,6 @@ const ResultPage = () => {
                 {/* 이미지 홀더 */}
                 <div className="flex-1 bg-slate-50 rounded-[2rem] overflow-hidden border border-slate-100 relative shadow-inner p-2">
                   {photoUrl ? (
-                    // object-contain으로 변경하여 이미지가 잘리지 않게 함
                     <img src={photoUrl} alt="Profile" className="absolute inset-0 w-full h-full object-contain p-2" />
                   ) : (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-300">
@@ -148,13 +161,21 @@ const ResultPage = () => {
                 <div className="h-[4.5rem] bg-white rounded-[1.25rem] border border-slate-100 p-[0.75rem] flex items-center gap-[0.75rem] shadow-sm shrink-0">
                   <button 
                     onClick={togglePlay}
-                    className="w-[3rem] h-[3rem] rounded-full bg-sky-500 text-white flex items-center justify-center shadow-md shadow-sky-500/30 hover:bg-sky-600 transition-all active:scale-95 shrink-0"
+                    disabled={!audioUrl} // 오디오 없으면 버튼 비활성화
+                    className={`w-[3rem] h-[3rem] rounded-full flex items-center justify-center shadow-md transition-all shrink-0 
+                      ${audioUrl 
+                        ? "bg-sky-500 text-white shadow-sky-500/30 hover:bg-sky-600 active:scale-95" 
+                        : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
+                      }`}
                   >
                     {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
                   </button>
                   <div className="flex-1 min-w-0">
                     <p className="text-[0.625rem] font-bold text-sky-500 uppercase tracking-widest mb-0.5">Voice Data</p>
-                    <p className="text-[0.8125rem] font-semibold text-slate-700 truncate">{audioName || "voice_data.wav"}</p>
+                    {/* 오디오 파일 유무에 따른 텍스트 표시 */}
+                    <p className={`text-[0.8125rem] font-semibold truncate ${audioUrl ? "text-slate-700" : "text-slate-400"}`}>
+                      {audioUrl ? (audioName || "voice_data.wav") : "등록된 음성파일이 없습니다"}
+                    </p>
                   </div>
                   {audioUrl && <audio ref={audioRef} src={audioUrl} onEnded={() => setIsPlaying(false)} className="hidden" />}
                 </div>
@@ -179,7 +200,7 @@ const ResultPage = () => {
                   </div>
                 </div>
 
-                {/* 상세 설문 데이터 (내부 스크롤 영역) */}
+                {/* 상세 설문 데이터 */}
                 <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
                   <h3 className="text-[0.8125rem] font-bold text-slate-800 flex items-center gap-[0.5rem] mb-[0.75rem] shrink-0">
                     <ListChecks size={16} className="text-sky-500" /> 상세 설문 데이터
@@ -209,7 +230,7 @@ const ResultPage = () => {
               </Button>
             </div>
           </div>
-        </div>
+        </motion.div>
       </main>
     </div>
   );
