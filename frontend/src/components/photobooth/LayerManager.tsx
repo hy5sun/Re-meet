@@ -7,20 +7,23 @@ import {
 } from '@hello-pangea/dnd';
 import { usePhotoBoothStore } from '@/stores/photoBoothStore';
 import { useWebRTCStore } from '@/stores/useWebRTCStore';
+import { useRoomStore } from '@/stores/useRoomStore';
 
 interface LayerManagerProps {
   onResetLayer?: (layerId: string) => void;
 }
 
 export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
-  const { layers: rawLayers } = usePhotoBoothStore();
+  const { layers: rawLayers, setLayers } = usePhotoBoothStore();
   const updateLayers = useWebRTCStore((state) => state.updateLayers);
+  const isHost = useRoomStore((state) => state.isHost);
 
   // id가 없는 레이어 필터링 (draggableId 오류 방지)
   const layers = rawLayers.filter((layer) => layer.id);
 
   const onDragEnd = (result: DropResult) => {
-    if (!result.destination) {
+    // 방장만 레이어 순서 변경 가능
+    if (!isHost() || !result.destination) {
       return;
     }
 
@@ -43,6 +46,7 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
       };
     });
     updateLayers(layerInfos);
+    setLayers(newLayers); // PhotoBoothStore에도 즉시 반영
   };
 
   return (
@@ -62,13 +66,20 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
                   className="gap-2 sm:gap-3 flex flex-row items-center min-h-12 sm:min-h-16 pb-1"
                 >
                   {layers.map((layer, index) => (
-                    <Draggable key={layer.id} draggableId={layer.id} index={index}>
+                    <Draggable
+                      key={layer.id}
+                      draggableId={layer.id}
+                      index={index}
+                      isDragDisabled={!isHost()}
+                    >
                       {(provided) => (
                         <li
                           ref={provided.innerRef}
                           {...provided.draggableProps}
                           {...provided.dragHandleProps}
-                          className="flex items-stretch bg-white rounded-lg shadow-sm shrink-0 cursor-move overflow-hidden"
+                          className={`flex items-stretch bg-white rounded-lg shadow-sm shrink-0 overflow-hidden ${
+                            isHost() ? 'cursor-move' : 'cursor-default'
+                          }`}
                           style={{
                             ...provided.draggableProps.style,
                           }}
@@ -77,20 +88,22 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
                             <span className="text-lg sm:text-xl font-bold text-black">{index + 1}</span>
                             <span className="text-sm sm:text-base font-medium text-black whitespace-nowrap">{layer.name}</span>
                           </div>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (onResetLayer) {
-                                onResetLayer(layer.id);
-                              }
-                            }}
-                            className="bg-[#2974FF] hover:bg-[#1c5ed8] flex items-center justify-center px-2 sm:px-3 transition-colors"
-                            title="초기 위치로"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                          </button>
+                          {isHost() && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (onResetLayer) {
+                                  onResetLayer(layer.id);
+                                }
+                              }}
+                              className="bg-[#2974FF] hover:bg-[#1c5ed8] flex items-center justify-center px-2 sm:px-3 transition-colors"
+                              title="초기 위치로"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                              </svg>
+                            </button>
+                          )}
                         </li>
                       )}
                     </Draggable>

@@ -270,7 +270,7 @@ export default function PrePhotoWaitingPage() {
     setMyNickname(user.nickname);
   }, [isAuthenticated, user, myUserId, setMyUserId, setMyNickname]);
 
-  // 스테이지 변경 감지: booth로 이동
+  // 스테이지 변경 감지: booth로 이동 (status 관계없이 booth면 무조건 이동)
   useEffect(() => {
     console.log("[WaitingPage] currentStage:", currentStage);
     console.log("[WaitingPage] videoStatus:", videoStatus);
@@ -304,12 +304,14 @@ export default function PrePhotoWaitingPage() {
       return;
     }
 
-    if (videoStatus?.status === "FAILED") {
-      console.log("[WaitingPage] FAILED");
-      setErrorMsg("AI 영상 생성에 실패했습니다.");
-    } else {
-      console.log("[WaitingPage] 아직 PROCESSING 또는 null");
-      setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
+    if (currentStage === "waiting-booth") {
+      if (videoStatus?.status === "FAILED") {
+        console.log("[WaitingPage] FAILED");
+        setErrorMsg("AI 영상 생성에 실패했습니다.");
+      } else {
+        console.log("[WaitingPage] 아직 PROCESSING 또는 null");
+        setErrorMsg("AI 영상 생성 중입니다. 잠시만 기다려주세요.");
+      }
     }
   }, [currentStage, videoStatus, navigate, isHostMemo]);
 
@@ -409,7 +411,7 @@ export default function PrePhotoWaitingPage() {
         <p className="text-lg text-zinc-300">
           동반자와 함께 즐거운 순간을 남겨보세요!
         </p>
-        {/* 반장만 보이는 Next 버튼 */}
+        {/* 반장만 보이는 Next 버튼: FAILED/PROCESSING 상태에서도 활성화 */}
         {isHostMemo && (
           <button
             onClick={handleNext}

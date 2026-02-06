@@ -12,6 +12,8 @@ interface VideoUrls {
   poseVideoUrl: string;  // 포즈 짓는 영상
 }
 
+
+
 /**
  * 기본 합성 설정
  * - Canvas 전체: 854x480 (16:9) - 성능 최적화를 위해 크기 축소
@@ -48,6 +50,7 @@ const DEFAULT_LAYERS: Layer[] = [
 
 export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
   // 초기 상태
+  background: null,
   mode: 'photo',
   isCapturing: false,
   isRecording: false,
@@ -70,6 +73,7 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
   latestCutUrl: null,
 
   // Actions
+  setBackground: (bg) => set({ background: bg }),
   setMode: (mode: CaptureMode) => set({ mode }),
 
   startCountdown: (onComplete: () => void) => {
