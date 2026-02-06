@@ -80,6 +80,14 @@ export interface AvatarDetailResponse {
   answers: AvatarDetailAnswer[];
 }
 
+// ??? ?? ?? (GET /avatars/{avatarId}/voices?type=...)
+export type AvatarVoiceType = "GREETING" | "GETTING_READY" | "ENDING";
+
+export interface AvatarVoiceResponse {
+  voiceType: AvatarVoiceType;
+  voiceUrl: string;
+}
+
 // ?? ?? ?? (?? ?)
 export interface ApiResponse<T> {
   status: number;
