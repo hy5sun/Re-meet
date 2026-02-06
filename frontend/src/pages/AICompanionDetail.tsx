@@ -1,10 +1,8 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Home, Download, Share2, Heart, MessageSquare, Music, User } from 'lucide-react';
+import { Music, User, ChevronLeft, Trash2 } from 'lucide-react';
 import Button from '@/components/common/Button';
-import IconButton from '@/components/common/IconButton';
-import ImageDisplay from '@/components/common/ImageDisplay';
-import AudioWaveform from '@/components/common/AudioWaveform';
 import { useEffect, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import { getAvatarDetail, deleteAvatar } from '@/api/avatarService';
 import { type AvatarDetailResponse } from '@/types/avatar';
 
@@ -45,9 +43,10 @@ export default function AICompanionDetail() {
     );
     if (isConfirmed) {
       try {
-        await deleteAvatar(id); // API 호출
+        await deleteAvatar(id);
         alert('동반자가 삭제되었습니다.');
-        navigate('/mypage'); // 마이페이지로 이동
+
+        navigate('/mypage');
       } catch (error) {
         console.error("삭제 실패:", error);
         alert("삭제 처리에 실패했습니다.");
@@ -73,126 +72,165 @@ export default function AICompanionDetail() {
   }
 
   return (
-    <div className="min-h-screen bg-[#23262d] text-white flex flex-col font-sans">
-      <main className="flex-1 w-full max-w-7xl mx-auto px-6 py-10 md:px-10 md:py-16">
-          <div className="w-full flex items-end justify-between mb-10 md:mb-14">
+    <div className="relative min-h-screen bg-[#f0f9ff] text-slate-900 overflow-x-hidden font-sans">
+      
+      <div
+        className="pointer-events-none fixed inset-0 z-0 opacity-[0.015] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")",
+        }}
+      />
+
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-10%] right-[-5%] w-[40rem] h-[40rem] rounded-full bg-sky-200/40 blur-[80px]" />
+        <div className="absolute bottom-[-10%] left-[-10%] w-[50rem] h-[50rem] rounded-full bg-blue-100/50 blur-[100px]" />
+      </div>
+
+      <main ref={mainRef} className="relative z-10 w-full max-w-7xl mx-auto px-6 py-12 md:px-10 md:py-20">
+          
+          {/* 상단 헤더 영역 */}
+          <motion.div 
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="w-full flex items-end justify-between mb-12"
+          >
             <div>
-              <h1 className="text-3xl md:text-4xl font-bold text-white">
-                AI 동반자 상세 조회
-              </h1>
+              <span className="block text-xs font-bold uppercase tracking-[0.3em] text-sky-600 mb-3">
+                AI Companion Detail
+              </span>
             </div>
 
             <div className="flex gap-3">
-              <Button 
-                className="bg-white text-zinc-900 border-none hover:bg-zinc-200 px-6 py-2 h-auto" 
+              <button 
+                className="group flex items-center gap-2 rounded-full border border-white/60 bg-white/40 px-5 py-2.5 text-sm font-medium text-slate-700 backdrop-blur-md transition-all hover:bg-white/60 hover:scale-105 hover:shadow-lg hover:text-sky-600"
                 onClick={() => navigate('/mypage')} 
               >
-                목록으로
-              </Button>
-              <Button 
-                className="bg-white text-zinc-900 border-none hover:bg-zinc-200 px-6 py-2 h-auto" 
+                <ChevronLeft size={16} />
+                <span>목록으로</span>
+              </button>
+              <button 
+                className="group flex items-center gap-2 rounded-full border border-red-100 bg-red-50/30 px-5 py-2.5 text-sm font-medium text-red-400 backdrop-blur-md transition-all hover:bg-red-100/50 hover:scale-105 hover:shadow-lg hover:text-red-600"
                 onClick={() => handleWithdrawal()} 
               >
-                삭제하기
-              </Button>
+                <Trash2 size={16} />
+                <span>삭제하기</span>
+              </button>
             </div>
-          </div>
+          </motion.div>
 
-
-          <div className="w-full bg-white rounded-3xl p-8 md:p-12 shadow-2xl text-zinc-900 border border-zinc-200">
+          {/* 메인 컨텐츠 카드 */}
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.1 }}
+            className="w-full bg-white/40 backdrop-blur-2xl rounded-[3rem] p-8 md:p-14 border border-white/60 shadow-xl shadow-sky-100/20"
+          >
             <div className="grid grid-cols-1 lg:grid-cols-[25rem_1fr] gap-12 lg:gap-20">
               
-              <div className="flex flex-col gap-8 h-full">
-                {/* 이미지 */}
-                <div className="flex-1 min-h-100 w-full bg-zinc-100 rounded-3xl overflow-hidden shadow-inner border border-zinc-200 relative flex items-center justify-center p-4">
+              {/* 왼쪽: 이미지 & 오디오 */}
+              <div className="flex flex-col gap-6 h-full">
+                {/* 이미지 프레임 */}
+                <div className="relative w-full aspect-[3/4] bg-white/50 rounded-3xl overflow-hidden border border-white/80 shadow-sm flex items-center justify-center group">
                   {companion.imageUrl ? (
                     <img 
                       src={companion.imageUrl} 
                       alt="Profile" 
-                      className="max-w-full max-h-full object-contain shadow-sm" 
+                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" 
                     />
                   ) : (
-                    <div className="flex items-center justify-center h-full text-zinc-400">이미지 없음</div>
+                    <div className="flex flex-col items-center gap-2 text-slate-400">
+                        <User size={40} className="opacity-20"/>
+                        <span className="text-sm font-light">이미지 없음</span>
+                    </div>
                   )}
+                  <div className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent pointer-events-none" />
                 </div>
                 
-                {/* 오디오 - voiceUrl 사용 */}
-                <div className="bg-zinc-50 p-5 rounded-2xl border border-zinc-100 shadow-sm">
-                  <div className="flex items-center gap-2 mb-3 text-zinc-600 font-bold">
-                    <Music className="w-5 h-5 text-blue-500" />
-                    <span>목소리 데이터</span>
+                {/* 오디오 플레이어 스타일 */}
+                <div className="bg-white/60 p-5 rounded-3xl border border-white/70 shadow-sm backdrop-blur-sm">
+                  <div className="flex items-center gap-2 mb-2 text-sky-600">
+                    <Music className="w-4 h-4" />
+                    <span className="text-xs font-bold tracking-widest uppercase">Voice Data</span>
                   </div>
-                  {/* 파일명 정보가 API에 없으므로 기본 텍스트 처리 */}
-                  <p className="text-xs text-zinc-400 mb-2 truncate">
-                     {companion.voiceUrl ? "생성된 음성 파일" : "음성 파일 없음"}
+                  <p className="text-xs text-slate-500 mb-3 truncate font-light">
+                     {companion.voiceUrl ? "생성된 음성 파일 재생" : "음성 파일이 존재하지 않습니다"}
                   </p>
-                  {companion.voiceUrl && <audio controls src={companion.voiceUrl} className="w-full h-10" />}
+                  {companion.voiceUrl && (
+                    <audio 
+                        controls 
+                        src={companion.voiceUrl} 
+                        className="w-full h-8 opacity-80 hover:opacity-100 transition-opacity" 
+                        style={{ filter: "sepia(10%) saturate(80%)" }}
+                    />
+                  )}
                 </div>
               </div>
 
-              <div className="flex flex-col gap-8">
-                <h2 className="text-2xl font-bold flex items-center gap-2 border-b-2 border-zinc-100 pb-4">
-                  <User className="w-7 h-7 text-blue-600" />
-                  프로필 & 설문 요약
-                </h2>
+              {/* 오른쪽: 정보 영역 */}
+              <div className="flex flex-col gap-10">
+                <div className="border-b border-slate-200/60 pb-6">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em] mb-2 block">
+                        Identity
+                    </span>
+                    <h2 className="text-4xl font-light text-slate-800 flex items-center gap-3">
+                        {companion.name || "Unknown"}
+                        {companion.dead && (
+                            <span className="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-medium tracking-tight align-middle border border-slate-200">
+                                Deceased
+                            </span>
+                        )}
+                    </h2>
+                </div>
 
-                <div className="space-y-6">
-                  {/* 1. 이름 */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-bold text-zinc-400 uppercase">이름</span>
-                    <p className="text-2xl font-bold text-zinc-900">{companion.name || "-"}</p>
-                  </div>
-
-                  {/* 2. 설명 */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-bold text-zinc-400 uppercase">설명</span>
-                    <p className="text-base text-zinc-700 bg-zinc-50 p-4 rounded-xl border border-zinc-100">
-                      {companion.description || "설명이 없습니다."}
+                <div className="space-y-8">
+                  {/* 설명 */}
+                  <div className="group">
+                    <span className="text-xs font-bold text-sky-500/80 uppercase tracking-[0.2em] mb-3 block">
+                        Description
+                    </span>
+                    <p className="text-lg text-slate-600 font-light leading-relaxed bg-white/30 p-6 rounded-2xl border border-white/60">
+                      {companion.description || "설명이 입력되지 않았습니다."}
                     </p>
                   </div>
 
-                  {/* 3. 관계 - API 필드 매핑 확인 */}
-                  <div className="flex flex-col gap-1">
-                    <span className="text-sm font-bold text-zinc-400 uppercase">관계 설정</span>
-                    <div className="text-lg font-medium text-zinc-800 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
-                      <span>나는 </span>
-                      <span className="text-blue-600 font-bold underline decoration-blue-300 decoration-2 underline-offset-4 mx-1">
+                  {/* 관계 설정 */}
+                  <div>
+                    <span className="text-xs font-bold text-sky-500/80 uppercase tracking-[0.2em] mb-3 block">
+                        Relationship
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 text-lg font-light text-slate-700 bg-sky-50/50 p-6 rounded-2xl border border-sky-100/50">
+                      <span className="opacity-60">나는</span>
+                      <span className="font-medium text-sky-700 px-1 relative">
                         {companion.memberRole || "(미입력)"}
+                        <span className="absolute bottom-0 left-0 w-full h-[1px] bg-sky-300"></span>
                       </span>
-                      <span> 이고, 동반자는 </span>
-                      <span className="text-blue-600 font-bold underline decoration-blue-300 decoration-2 underline-offset-4 mx-1">
+                      <span className="opacity-60">이고, 이 분은</span>
+                      <span className="font-medium text-sky-700 px-1 relative">
                         {companion.avatarRole || "(미입력)"}
+                        <span className="absolute bottom-0 left-0 w-full h-[1px] bg-sky-300"></span>
                       </span>
-                      <span> 입니다.</span>
+                      <span className="opacity-60">입니다.</span>
                     </div>
                   </div>
 
-                  {/* 4. 생존 여부 (API: dead 필드) */}
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="flex flex-col gap-2">
-                      <span className="text-sm font-bold text-zinc-400 uppercase">고인 여부</span>
-                      <div className="flex items-center gap-3">
-                        {companion.dead ? (
-                           <span className="text-zinc-600">예</span>
-                        ) : (
-                           <span className="text-zinc-600">아니오</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 5. 상세 설문 답변 - API의 answers 배열 매핑 */}
-                <div className="flex flex-col gap-3">
-                  <span className="text-sm font-bold text-zinc-400 uppercase">상세 설문 답변</span>
-                  <div className="bg-zinc-50 rounded-2xl border border-zinc-100 p-4">
-                    <div className="max-h-80 overflow-y-auto space-y-3 pr-2 custom-scrollbar">
-                      {/* API 구조에 맞춰 map 변경 */}
+                  {/* 설문 답변 리스트 */}
+                <div className="flex flex-col gap-4">
+                  <span className="text-xs font-bold text-sky-500/80 uppercase tracking-[0.2em]">
+                    Detail Q&A
+                  </span>
+                  <div className="bg-white/30 rounded-3xl border border-white/60 p-1">
+                    <div className="max-h-[20rem] overflow-y-auto space-y-2 p-2 custom-scrollbar">
                       {companion.answers.map((item, index) => (
-                        <div key={index} className="bg-white p-4 rounded-xl border border-zinc-100 shadow-sm">
-                          <span className="text-xs font-bold text-blue-500 block mb-1">
-                              Q. {item.question}
+                        <div key={index} className="bg-white/60 hover:bg-white/80 transition-colors p-5 rounded-2xl border border-white/50 shadow-sm">
+                          <span className="text-[10px] font-bold text-sky-500 tracking-wider block mb-2 uppercase">
+                              Question 0{index + 1}
                           </span>
-                          <p className="text-zinc-800 font-medium text-sm">
+                          <p className="text-sm font-medium text-slate-700 mb-1 opacity-70">
+                              {item.question}
+                          </p>
+                          <p className="text-base text-slate-800 font-normal leading-relaxed">
                               {item.answer}
                           </p>
                         </div>
@@ -203,7 +241,7 @@ export default function AICompanionDetail() {
               </div>
             </div>
           </div>
-        </div>
+          </motion.div>
       </main>
     </div>
   );

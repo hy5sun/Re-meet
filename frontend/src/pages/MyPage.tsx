@@ -48,12 +48,10 @@ const MyPage = () => {
       return;
     }
     try {
-      // 200 OK면 사용 가능
       await checkNicknameDuplicate(editNickname);
       alert('사용 가능한 닉네임입니다.');
       setIsDuplicateChecked(true);
     } catch (error: any) {
-      // 409 Conflict 등 에러 처리
       const msg = error.response?.data?.message || '이미 사용 중인 닉네임입니다.';
       alert(msg);
       setIsDuplicateChecked(false);
@@ -67,12 +65,11 @@ const MyPage = () => {
       setIsEditModalOpen(false);
       alert('정보 수정이 완료되었습니다.');
     } catch (error) {
-      // 에러 메시지는 store에서 처리 혹은 여기서 추가 처리
       console.error(error);
     }
   };
 
-  // 회원 탈퇴 핸들러
+  // 회원 탈퇴
   const handleWithdrawal = async () => {
     const isConfirmed = window.confirm(
       '정말로 회원 탈퇴를 하시겠습니까?\n탈퇴 시 모든 데이터는 삭제되며 복구가 불가능합니다.'
@@ -100,7 +97,12 @@ const MyPage = () => {
         setIsLoadingAvatars(true);
         // 페이지네이션 필요 시 page, size 파라미터 조정 (현재는 1페이지 100개로 전체 조회처럼 처리)
         const data = await getMyAvatars(1, 100); 
-        setCompanions(data.avatars);
+
+        const sortedAvatars = data.avatars.sort((a, b) => {
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
+
+        setCompanions(sortedAvatars);
       } catch (error) {
         console.error("아바타 목록 로드 실패:", error);
       } finally {
@@ -123,8 +125,6 @@ const MyPage = () => {
   return (
     <div className="relative min-h-screen bg-[#f0f9ff] text-slate-900 overflow-x-hidden font-sans">
       
-      {/* ---------------- Background Effects (Landing Style) ---------------- */}
-      {/* SVG Noise Texture */}
       <div
         className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
         style={{
@@ -133,7 +133,6 @@ const MyPage = () => {
         }}
       />
       
-      {/* Animated Blobs */}
       <motion.div
         animate={{
           filter: [
@@ -179,7 +178,7 @@ const MyPage = () => {
           </motion.h1>
         </div>
 
-        {/* ---------------- Section 1: 회원 정보 (Glassmorphism) ---------------- */}
+        {/* ---------------- Section 1: 회원 정보 ---------------- */}
         <motion.section 
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -252,7 +251,6 @@ const MyPage = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
               
-              {/* API 데이터 매핑 */}
               {companions.map((partner, index) => (
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
@@ -268,10 +266,8 @@ const MyPage = () => {
                       alt={partner.name} 
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" 
                     />
-                    {/* Gradient Overlay */}
                     <div className="absolute inset-0 bg-to-t from-slate-900/90 via-slate-900/10 to-transparent opacity-80" />
                     
-                    {/* Content Overlay */}
                     <div className="absolute bottom-0 left-0 right-0 p-8 flex flex-col gap-1">
                       <h3 className="text-2xl font-bold text-white group-hover:text-sky-300 transition-colors">
                         {partner.name}
@@ -305,7 +301,7 @@ const MyPage = () => {
 
       </main>
 
-      {/* ---------------- 정보 수정 모달 (Light Theme) ---------------- */}
+      {/* ---------------- 정보 수정 모달 ---------------- */}
       {isEditModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/20 backdrop-blur-md">
           <motion.div 
