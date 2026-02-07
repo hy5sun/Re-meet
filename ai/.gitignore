@@ -1,2 +1,2 @@
 # .env
-.env\n# Ignore Python cache\n__pycache__/
+env\n# Ignore Python cache\n__pycache__/

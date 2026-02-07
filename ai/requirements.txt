@@ -1,30 +1,28 @@
+# GPU(CUDA 12.1)용 라이브러리 설치 주소
+--extra-index-url https://download.pytorch.org/whl/cu121
+
 # FastAPI
 fastapi==0.128.0
 uvicorn==0.40.0
 python-multipart==0.0.22
-httpx==0.28.1
 
 # Image/Video Processing
-opencv-python-headless==4.13.0.90
+opencv-python-headless==4.9.0.80
 Pillow==12.1.0
 numpy==1.26.4
 tqdm==4.67.1
 
-# Google Cloud
+# Google Veo API
 google-genai==1.60.0
-google-cloud-storage==2.19.0
-
-# PyTorch (CPU 버전)
-torch==2.10.0
-torchvision==0.25.0
+google-cloud-storage==2.14.0
 
 # Settings
 pydantic-settings==2.12.0
 
-# Job Queue (Redis + RQ)
+# GPU(CUDA) 사용 시 아래 명령어로 재설치:
+torch==2.1.0
+torchvision==0.16.0
+
+#job Queue(Redis + RQ)
 redis>=5.0.0,<6
 rq>=1.15,<2
-
-# GPU(CUDA) 사용 시 아래 명령어로 재설치:
-# pip uninstall torch torchvision -y
-# pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu124
