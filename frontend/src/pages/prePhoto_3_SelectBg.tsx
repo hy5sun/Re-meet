@@ -79,20 +79,20 @@ export default function PrePhotoSelectBg() {
   
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
   useEffect(() => {
-    if (!roomCode || !myUserId || !user || !user.nickname) return;
+    if (!roomCode || !myUserId || !user?.nickname) return;
 
-    // ✅ joinRoom은 idempotent하므로 항상 호출해도 안전 (중복 연결 방지)
     joinRoom(roomCode, myUserId, user.nickname).catch(() => {
-      // 연결 실패 시 사용자에게 안내
       alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
     });
-  }, [roomCode, myUserId, user]); // ✅ joinRoom 제거 (불필요한 재실행 방지)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- joinRoom은 store 함수로 매번 새 참조, 포함 시 무한 재실행
+  }, [roomCode, myUserId, user?.id, user?.nickname]);
 
   const speakingUser = useSpeakingUser(roomInfo);
   const [isRunning, setIsRunning] = useState(false);
   const [latestBg, setLatestBg] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
   
   // [수정] 비디오 비율 관리를 위한 state 추가 (기본값 16:9)
   const [videoRatio, setVideoRatio] = useState<number>(16 / 9);
@@ -279,21 +279,21 @@ export default function PrePhotoSelectBg() {
 
   // Next 버튼: 연결 상태 체크 후 stage-change 전파
   const handleNext = async () => {
-    if (!isHostMemo) return;
-    if (!roomCode || !myUserId || !user || !user.nickname) {
+    if (!isHostMemo || isNavigating) return;
+    if (!roomCode || !myUserId || !user?.nickname) {
       alert("유저 정보 또는 방 코드가 올바르지 않습니다.\n새로고침 후 다시 시도해 주세요.");
       return;
     }
+    setIsNavigating(true);
     if (!isConnected || !signalingService) {
-      // 연결이 끊겨 있으면 재시도
       try {
         await joinRoom(roomCode, myUserId, user.nickname);
       } catch {
         alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+        setIsNavigating(false);
         return;
       }
     }
-    // 모든 참가자에게 stage-change 전파
     sendToAll("stage-change", { stage: "waiting-booth" });
     nextStage();
     navigate("/pre-photo/waiting");
@@ -458,8 +458,8 @@ export default function PrePhotoSelectBg() {
         <div className="flex-1 flex justify-end min-w-32">
           <button
             onClick={handleNext}
-            className={`hover:scale-110 transition-transform ${!isHostMemo ? "opacity-50 cursor-not-allowed" : ""}`}
-            disabled={!isHostMemo}
+            className={`hover:scale-110 transition-transform ${!isHostMemo || isNavigating ? "opacity-50 cursor-not-allowed" : ""}`}
+            disabled={!isHostMemo || isNavigating}
           >
             <ChevronRight className="w-32 h-32 text-white/20 stroke-[1px]" />
           </button>

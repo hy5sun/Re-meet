@@ -27,6 +27,7 @@ export interface JoinAckResponse {
   message?: string;
   participants?: UserJoinedEvent[];
   hostId?: string;
+  currentStage?: string;
 }
 
 /**
