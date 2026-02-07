@@ -13,7 +13,7 @@ export const PhotoPreview: React.FC<PhotoPreviewProps> = ({
   const [hovered, setHovered] = useState(false);
   return (
     <div
-      className="w-full aspect-video bg-white p-3 overflow-hidden flex items-center justify-center relative"
+      className="w-full aspect-[4/3] bg-white p-3 overflow-hidden flex items-center justify-center relative"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >

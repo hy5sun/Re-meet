@@ -184,8 +184,8 @@ export const usePhotoEditor = (imageUrl: string | null) => {
       }
 
       const canvas = new Canvas(element, {
-        width: 600,
-        height: 800,
+        width: 800,
+        height: 600,
         backgroundColor: "#ffffff",
         isDrawingMode: false,
         preserveObjectStacking: true, // 객체 순서 유지

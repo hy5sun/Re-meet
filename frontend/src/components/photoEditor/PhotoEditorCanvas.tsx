@@ -16,7 +16,7 @@ export const PhotoEditorCanvas = ({
   }, [onCanvasReady]);
 
   return (
-    <div className="flex items-center justify-center w-full h-fit bg-gray-100 rounded-lg p-4">
+    <div className="flex items-center justify-center w-full h-fit bg-sky-100 rounded-lg p-4">
       <canvas
         ref={canvasRef}
         id="photo-editor-canvas"

@@ -584,7 +584,7 @@ export const PhotoBoothPage: React.FC = () => {
           {/* Canvas with white border effect */}
           <div className="flex justify-center relative z-20 w-full">
             <div className="bg-white p-4 rounded-2xl shadow-[0_-4px_12px_rgba(0,0,0,0.15)] w-full">
-              <div className="relative aspect-video bg-black rounded-lg overflow-hidden">
+              <div className="relative aspect-[4/3] bg-black rounded-lg overflow-hidden">
                 <CompositionCanvas
                   videoUrls={videoUrls}
                   compositionConfig={compositionConfig}
