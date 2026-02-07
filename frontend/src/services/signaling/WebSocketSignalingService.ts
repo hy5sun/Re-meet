@@ -9,6 +9,7 @@
 import { io, Socket } from "socket.io-client";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import type {
   ISignalingService,
   SignalingMessage,
@@ -39,6 +40,7 @@ export class WebSocketSignalingService implements ISignalingService {
   private _socket: Socket | null = null;
   private connected: boolean = false;
   private hasJoined: boolean = false; // 중복 join 방지
+  private listenersRegistered: boolean = false; // ✅ 리스너 중복 등록 방지
   private roomCode: string = "";
   private userId: string = "";
   private nickname: string = "";
@@ -66,6 +68,171 @@ export class WebSocketSignalingService implements ISignalingService {
     return this._socket ?? undefined;
   }
 
+  // ✅ [핵심 추가] 이벤트 리스너를 한 번만 등록하는 메서드
+  private _setupEventListeners(): void {
+    if (!this._socket || this.listenersRegistered) {
+      console.log('[WebSocketSignaling] 이미 리스너가 등록되어 있거나 소켓이 없음');
+      return;
+    }
+
+    console.log('[WebSocketSignaling] 🎯 이벤트 리스너 등록 시작');
+
+    // user-joined 이벤트
+    this._socket.on("user-joined", (data: UserJoinedEvent) => {
+      console.log(`📨 [Socket.IO] user-joined:`, data);
+      this.joinCallbacks.forEach((cb) => cb(data.userId, data.nickname));
+    });
+
+    // user-disconnected 이벤트
+    this._socket.on("user-disconnected", (data: UserDisconnectedEvent) => {
+      console.log(`📨 [Socket.IO] user-disconnected:`, data);
+      this.userDisconnectedCallbacks.forEach((cb) => cb(data));
+    });
+
+    // user-reconnected 이벤트
+    this._socket.on("user-reconnected", (data: UserReconnectedEvent) => {
+      console.log(`📨 [Socket.IO] user-reconnected:`, data);
+      this.userReconnectedCallbacks.forEach((cb) => cb(data));
+    });
+
+    // user-kicked 이벤트
+    this._socket.on("user-kicked", (data: UserKickedEvent) => {
+      console.log(`📨 [Socket.IO] user-kicked:`, data);
+      this.userKickedCallbacks.forEach((cb) => cb(data));
+    });
+
+    // ✅ Cut 처리 시작 이벤트 (화질 향상 시작)
+    this._socket.on("cut-processing", (data: CutProcessingEvent) => {
+      console.log(`📨 [Socket.IO] cut-processing:`, data);
+      this.cutProcessingCallbacks.forEach((cb) => cb(data));
+    });
+
+    // ✅ Cut 처리 완료 이벤트 (화질 향상 완료)
+    this._socket.on("cut-enhanced", (data: CutEnhancedEvent) => {
+      console.log(`📨 [Socket.IO] cut-enhanced:`, data);
+      this.cutEnhancedCallbacks.forEach((cb) => cb(data));
+    });
+
+    // ✅ AI 레이어 업데이트 이벤트 (방장이 AI 레이어 드래그/리사이즈)
+    this._socket.on("ai-layer-updated", (data: AILayerUpdated) => {
+      console.log(`📨 [Socket.IO] ai-layer-updated 수신 (참가자 측):`, data);
+      
+      // ✅ WebRTCStore의 aiLayer 상태 업데이트
+      useWebRTCStore.getState().setAILayer({
+        x: data.x,
+        y: data.y,
+        width: data.width,
+        height: data.height,
+      });
+      
+      this.aiLayerUpdateCallbacks.forEach((cb) => cb(data));
+    });
+
+    // ✅ 카운트다운 시작 이벤트
+    this._socket.on("countdown-started", (data: CountdownStarted) => {
+      console.log(`📨 [Socket.IO] countdown-started 수신 (참가자 측):`, data);
+      this.countdownStartCallbacks.forEach((cb) => cb(data));
+    });
+
+    // ✅ 크기 조절 이벤트
+    this._socket.on("resize-updated", (data: ResizeUpdated) => {
+      console.log(`📨 [Socket.IO] resize-updated:`, data);
+      this.resizeCallbacks.forEach((cb) => cb(data));
+    });
+
+    // Offer 수신
+    this._socket.on("offer", (data: SignalMessage) => {
+      console.log(`📨 [Socket.IO] offer 수신:`, data);
+      if (data.targetId === this.userId) {
+        const message: SignalingMessage = {
+          type: "offer",
+          senderId: data.senderId,
+          targetId: data.targetId,
+          payload: data.payload,
+        };
+        this.messageCallbacks.forEach((cb) => cb(message));
+      }
+    });
+
+    // Answer 수신
+    this._socket.on("answer", (data: SignalMessage) => {
+      console.log(`📨 [Socket.IO] answer 수신:`, data);
+      if (data.targetId === this.userId) {
+        const message: SignalingMessage = {
+          type: "answer",
+          senderId: data.senderId,
+          targetId: data.targetId,
+          payload: data.payload,
+        };
+        this.messageCallbacks.forEach((cb) => cb(message));
+      }
+    });
+
+    // ICE Candidate 수신
+    this._socket.on("ice-candidate", (data: SignalMessage) => {
+      if (data.targetId === this.userId) {
+        const message: SignalingMessage = {
+          type: "ice-candidate",
+          senderId: data.senderId,
+          targetId: data.targetId,
+          payload: data.payload,
+        };
+        this.messageCallbacks.forEach((cb) => cb(message));
+      }
+    });
+
+    // Move 수신
+    this._socket.on("move-updated", (data: MoveUpdated) => {
+      this.moveCallbacks.forEach((cb) => cb(data));
+    });
+
+    // Ready 수신
+    this._socket.on("ready-updated", (data: ReadyUpdated) => {
+      this.readyCallbacks.forEach((cb) => cb(data));
+    });
+
+    // Z-Index 수신
+    this._socket.on("z-index-updated", (data: ZIndexUpdated) => {
+      console.log(`📨 [Socket.IO] z-index-updated:`, data);
+      this.zIndexCallbacks.forEach((cb) => cb(data));
+    });
+
+    // stage-change 이벤트 - 방장이 페이지 전환 시 다른 참가자에게 전파
+    this._socket.on("stage-change", (data) => {
+      console.log(`📨 [Socket.IO] stage-change 수신 (참가자 측):`, data);
+      const { stage } = data.payload || {};
+      const currentStage = useSessionStore.getState().currentStage;
+      console.log(`📨 [Socket.IO] 페이지 전환 요청됨: ${stage}, 현재 스테이지: ${currentStage}`);
+      if (stage && currentStage !== stage) {
+        useSessionStore.getState().setStage(stage);
+      } else {
+        console.log(`[stage-change] 이미 해당 스테이지(${stage})이므로 무시함.`);
+      }
+    });
+
+    // ✅ photo-captured 이벤트 (촬영 완료 후 이미지 URL 수신)
+    this._socket.on("photo-captured", (data) => {
+      console.log(`📨 [Socket.IO] photo-captured 수신 (참가자 측):`, data);
+      const { imageUrl } = data.payload || {};
+      if (imageUrl) {
+        usePhotoBoothStore.getState().setLatestCutUrl(imageUrl);
+      } else {
+        console.warn(`⚠️ [Socket.IO] photo-captured: imageUrl 없음`);
+      }
+    });
+
+    // avatar-selected 이벤트 (채팅용 아바타 ID 공유)
+    this._socket.on("avatar-selected", (data) => {
+      const avatarId = data?.payload?.avatarId;
+      if (avatarId) {
+        useSessionStore.getState().setSelectedAvatar(avatarId);
+      }
+    });
+
+    this.listenersRegistered = true;
+    console.log('[WebSocketSignaling] ✅ 이벤트 리스너 등록 완료');
+  }
+
   /**
    * connect: join emit 시 콜백(ack) 객체 처리, 신규 이벤트 리스너 추가
    */
@@ -89,9 +256,6 @@ export class WebSocketSignalingService implements ISignalingService {
         this._socket = io(signalingUrl, {
           // polling → websocket 순서로 시도
           transports: ["polling", "websocket"],
-
-          // ❌ forceNew 제거: 기존 연결 재사용하여 중복 연결 방지
-          // forceNew: true,
 
           // 타임아웃 설정
           timeout: 10000,
@@ -122,169 +286,15 @@ export class WebSocketSignalingService implements ISignalingService {
           console.error(`❌ [Socket.IO] 일반 에러:`, error);
         });
 
-        // ============================================
-        // 소켓 이벤트 리스너 등록 (소켓 생성 직후 1회만)
-        // 재연결 시에도 중복 등록되지 않음
-        // ============================================
-
-        // user-joined 이벤트
-        this._socket.on("user-joined", (data: UserJoinedEvent) => {
-          console.log(`📨 [Socket.IO] user-joined:`, data);
-          this.joinCallbacks.forEach((cb) => cb(data.userId, data.nickname));
-        });
-
-        // user-disconnected 이벤트
-        this._socket.on(
-          "user-disconnected",
-          (data: UserDisconnectedEvent) => {
-            console.log(`📨 [Socket.IO] user-disconnected:`, data);
-            this.userDisconnectedCallbacks.forEach((cb) => cb(data));
-          },
-        );
-
-        // user-reconnected 이벤트
-        this._socket.on(
-          "user-reconnected",
-          (data: UserReconnectedEvent) => {
-            console.log(`📨 [Socket.IO] user-reconnected:`, data);
-            this.userReconnectedCallbacks.forEach((cb) => cb(data));
-          },
-        );
-
-        // user-kicked 이벤트
-        this._socket.on("user-kicked", (data: UserKickedEvent) => {
-          console.log(`📨 [Socket.IO] user-kicked:`, data);
-          this.userKickedCallbacks.forEach((cb) => cb(data));
-        });
-
-        // ✅ Cut 처리 시작 이벤트 (화질 향상 시작)
-        this._socket.on("cut-processing", (data: CutProcessingEvent) => {
-          this.cutProcessingCallbacks.forEach((cb) => cb(data));
-        });
-
-        // ✅ Cut 처리 완료 이벤트 (화질 향상 완료)
-        this._socket.on("cut-enhanced", (data: CutEnhancedEvent) => {
-          this.cutEnhancedCallbacks.forEach((cb) => cb(data));
-        });
-
-        // ✅ AI 레이어 업데이트 이벤트
-        this._socket.on("ai-layer-updated", (data: AILayerUpdated) => {
-          console.log(`📨 [Socket.IO] ai-layer-updated:`, data);
-          this.aiLayerUpdateCallbacks.forEach((cb) => cb(data));
-        });
-
-        // ✅ 카운트다운 시작 이벤트
-        // 플로우 1단계: 방장이 촬영 시작 → 다른 참가자에게 카운트다운 전파
-        this._socket.on("countdown-started", (data: CountdownStarted) => {
-          console.log(`📨 [Socket.IO] countdown-started 수신 (플로우 STEP 1 - 참가자 측):`, data);
-          console.log(`📨 [Socket.IO] 카운트다운 시작됨 - 촬영 준비`);
-          this.countdownStartCallbacks.forEach((cb) => cb(data));
-        });
-
-        // ✅ 크기 조절 이벤트
-        this._socket.on("resize-updated", (data: ResizeUpdated) => {
-          console.log(`📨 [Socket.IO] resize-updated:`, data);
-          this.resizeCallbacks.forEach((cb) => cb(data));
-        });
-
-        // Offer 수신
-        this._socket.on("offer", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] offer 수신:`, data);
-          console.log(`📨 [Socket.IO] offer 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
-
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "offer",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // Answer 수신
-        this._socket.on("answer", (data: SignalMessage) => {
-          console.log(`📨 [Socket.IO] answer 수신:`, data);
-          console.log(`📨 [Socket.IO] answer 대상 확인: targetId=${data.targetId}, myUserId=${this.userId}, match=${data.targetId === this.userId}`);
-
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "answer",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // ICE Candidate 수신
-        this._socket.on("ice-candidate", (data: SignalMessage) => {
-          if (data.targetId === this.userId) {
-            const message: SignalingMessage = {
-              type: "ice-candidate",
-              senderId: data.senderId,
-              targetId: data.targetId,
-              payload: data.payload,
-            };
-            this.messageCallbacks.forEach((cb) => cb(message));
-          }
-        });
-
-        // Move 수신
-        this._socket.on("move-updated", (data: MoveUpdated) => {
-          this.moveCallbacks.forEach((cb) => cb(data));
-        });
-
-        // Ready 수신
-        this._socket.on("ready-updated", (data: ReadyUpdated) => {
-          this.readyCallbacks.forEach((cb) => cb(data));
-        });
-
-        // Z-Index 수신
-        this._socket.on("z-index-updated", (data: ZIndexUpdated) => {
-          console.log(`📨 [Socket.IO] z-index-updated:`, data);
-          this.zIndexCallbacks.forEach((cb) => cb(data));
-        });
-
-        // stage-change 이벤트 - 방장이 페이지 전환 시 다른 참가자에게 전파
-        this._socket.on("stage-change", (data) => {
-          console.log(`📨 [Socket.IO] stage-change 수신 (참가자 측):`, data);
-          const { stage } = data.payload || {};
-          const currentStage = useSessionStore.getState().currentStage;
-          console.log(`📨 [Socket.IO] 페이지 전환 요청됨: ${stage}, 현재 스테이지: ${currentStage}`);
-          if (stage && currentStage !== stage) {
-            useSessionStore.getState().setStage(stage);
-          } else {
-            console.log(`[stage-change] 이미 해당 스테이지(${stage})이므로 무시함.`);
-          }
-        });
-
-        // ✅ photo-captured 이벤트 (촬영 완료 후 이미지 URL 수신)
-        // 플로우 3단계: 다른 참가자가 방장으로부터 이미지 URL 수신
-        this._socket.on("photo-captured", (data) => {
-          const { imageUrl } = data.payload || {};
-          if (imageUrl) {
-            usePhotoBoothStore.getState().setLatestCutUrl(imageUrl);
-          } else {
-            console.warn(`⚠️ [Socket.IO] photo-captured: imageUrl 없음`);
-          }
-        });
-
-        // avatar-selected 이벤트 (채팅용 아바타 ID 공유)
-        this._socket.on("avatar-selected", (data) => {
-          const avatarId = data?.payload?.avatarId;
-          if (avatarId) {
-            useSessionStore.getState().setSelectedAvatar(avatarId);
-          }
-        });
+        // ✅ [핵심 수정] 이벤트 리스너를 한 번만 등록
+        this._setupEventListeners();
 
         // ============================================
         // 연결 이벤트: join emit + ack resolve만 수행
         // ============================================
         this._socket.on("connect", () => {
           this.connected = true;
+          console.log('[WebSocketSignaling] ✅ Socket.IO 연결 완료');
 
           // 중복 join 방지: 이미 join했으면 스킵
           if (this.hasJoined) {
@@ -300,6 +310,7 @@ export class WebSocketSignalingService implements ISignalingService {
           console.log(`📤 [Socket.IO] join 전송:`, joinData);
           this._socket?.emit("join", joinData, (ack: JoinAckResponse) => {
             this.hasJoined = true; // join 완료 표시
+            console.log('[WebSocketSignaling] ✅ join 성공:', ack);
             resolve(ack);
           });
         });
@@ -324,6 +335,7 @@ export class WebSocketSignalingService implements ISignalingService {
     }
     this.connected = false;
     this.hasJoined = false; // join 상태 초기화
+    this.listenersRegistered = false; // ✅ 리스너 등록 상태 초기화
     this.messageCallbacks = [];
     this.joinCallbacks = [];
     this.leaveCallbacks = [];
@@ -393,16 +405,17 @@ export class WebSocketSignalingService implements ISignalingService {
   }
 
   // ✅ AI 레이어 전송
-  sendAILayer(x: number, y: number, width: number, height: number): void {
+  sendAILayer(id: string, x: number, y: number, width: number, height: number): void {
     if (!this._socket) return;
     const data: AILayerRequest = {
       roomCode: this.roomCode,
-      userId: this.userId,
+      userId: id,
       x,
       y,
       width,
       height,
     };
+    console.log(`📤 [Socket.IO] ai-layer 전송 (방장):`, data);
     this._socket.emit("ai-layer", data);
   }
 
@@ -413,6 +426,7 @@ export class WebSocketSignalingService implements ISignalingService {
       roomCode: this.roomCode,
       userId: this.userId,
     };
+    console.log(`📤 [Socket.IO] countdown-start 전송 (방장):`, data);
     this._socket.emit("countdown-start", data);
   }
 

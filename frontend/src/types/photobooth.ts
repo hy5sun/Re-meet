@@ -123,6 +123,7 @@ export interface PhotoBoothState {
   setMode: (mode: CaptureMode) => void;
   startCountdown: (onComplete: () => void) => void;
   stopCountdown: () => void;
+  setCountdownValue: (count: number) => void; // ✅ 카운트다운 값만 업데이트
   addCapturedMedia: (media: CapturedMedia) => void;
   removeCapturedMedia: (id: string) => void;
   selectMedia: (id: string | null) => void;

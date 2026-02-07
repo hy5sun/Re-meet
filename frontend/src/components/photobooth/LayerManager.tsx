@@ -1,4 +1,6 @@
+// src/components/photobooth/LayerManager.tsx
 import React from 'react';
+// 로그 추가
 import {
   DragDropContext,
   Droppable,
@@ -8,6 +10,7 @@ import {
 import { usePhotoBoothStore } from '@/stores/photoBoothStore';
 import { useWebRTCStore } from '@/stores/useWebRTCStore';
 import { useRoomStore } from '@/stores/useRoomStore';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 interface LayerManagerProps {
   onResetLayer?: (layerId: string) => void;
@@ -17,13 +20,18 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
   const { layers: rawLayers, setLayers } = usePhotoBoothStore();
   const updateLayers = useWebRTCStore((state) => state.updateLayers);
   const isHost = useRoomStore((state) => state.isHost);
+  console.log('[LayerManager] onResetLayer prop:', onResetLayer);
+  
+  // ✅ 추가: 현재 사용자 ID 가져오기
+  const myUserId = useAuthStore((state) => state.user?.id);
 
   // id가 없는 레이어 필터링 (draggableId 오류 방지)
   const layers = rawLayers.filter((layer) => layer.id);
 
   const onDragEnd = (result: DropResult) => {
-    // 방장만 레이어 순서 변경 가능
+    // ✅ 방장만 레이어 순서 변경 가능
     if (!isHost() || !result.destination) {
+      // 드래그앤드롭 실패 시 로그만 남김
       return;
     }
 
@@ -33,11 +41,17 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
     const [reorderedItem] = newLayers.splice(result.source.index, 1);
     newLayers.splice(result.destination.index, 0, reorderedItem);
 
+    // ✅ zIndex 재할당 (배열 인덱스 기반)
+    const layersWithZIndex = newLayers.map((layer, idx) => ({
+      ...layer,
+      zIndex: idx + 1,
+    }));
+
     // Convert Layer[] to LayerInfo[] for signaling
-    const layerInfos = newLayers.map((layer) => {
+    const layerInfos = layersWithZIndex.map((layer) => {
       let type: 'user' | 'bg' | 'ai' = 'user';
       if (layer.id === 'bg') type = 'bg';
-      else if (layer.id === 'ai-background') type = 'ai';
+      else if (layer.id === 'ai-background' || layer.id === 'ai-companion' || layer.id === 'ai-video') type = 'ai';
       return {
         userId: layer.id,
         type,
@@ -45,8 +59,23 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
         zIndex: layer.zIndex,
       };
     });
+    
+    // ✅ WebRTC로 먼저 전송 (다른 참가자들에게 전파)
     updateLayers(layerInfos);
-    setLayers(newLayers); // PhotoBoothStore에도 즉시 반영
+    
+    // ✅ 로컬 PhotoBoothStore에도 반영
+    setLayers(layersWithZIndex);
+    
+    console.log('[LayerManager] 레이어 순서 변경:', layerInfos);
+  };
+
+  // ✅ 초기화 버튼 표시 조건: 본인 레이어 또는 (AI 레이어 && 방장)
+  const canResetLayer = (layerId: string): boolean => {
+    if (layerId === myUserId) return true; // 본인 레이어
+    if ((layerId === 'ai-background' || layerId === 'ai-companion' || layerId === 'ai-video') && isHost()) {
+      return true; // AI 레이어는 방장만
+    }
+    return false;
   };
 
   return (
@@ -55,7 +84,9 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
         <div className="flex flex-row gap-3 sm:gap-5 items-start">
           <div className="shrink-0">
             <h2 className="text-base sm:text-lg font-bold mb-1 sm:mb-2 text-black">레이어</h2>
-            <p className="text-xs sm:text-sm text-[#6a6a6a] mb-2 sm:mb-4 whitespace-nowrap">누가 더 앞에 있을지 정해주세요</p>
+            <p className="text-xs sm:text-sm text-[#6a6a6a] mb-2 sm:mb-4 whitespace-nowrap">
+              {isHost() ? '레이어 순서를 변경하세요' : '방장만 순서를 변경할 수 있습니다'}
+            </p>
           </div>
           <div className="pl-3 flex-1 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-gray-400 scrollbar-track-gray-200">
             <Droppable droppableId="layers" direction="horizontal">
@@ -70,7 +101,7 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
                       key={layer.id}
                       draggableId={layer.id}
                       index={index}
-                      isDragDisabled={!isHost()}
+                      isDragDisabled={!isHost()} // ✅ 방장만 드래그 가능
                     >
                       {(provided) => (
                         <li
@@ -88,13 +119,13 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
                             <span className="text-lg sm:text-xl font-bold text-black">{index + 1}</span>
                             <span className="text-sm sm:text-base font-medium text-black whitespace-nowrap">{layer.name}</span>
                           </div>
-                          {isHost() && (
+                          
+                          {/* ✅ 초기화 버튼: 본인 레이어 또는 (AI 레이어 && 방장)만 표시 */}
+                          {canResetLayer(layer.id) && onResetLayer && (
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                if (onResetLayer) {
-                                  onResetLayer(layer.id);
-                                }
+                                onResetLayer(layer.id);
                               }}
                               className="bg-[#2974FF] hover:bg-[#1c5ed8] flex items-center justify-center px-2 sm:px-3 transition-colors"
                               title="초기 위치로"

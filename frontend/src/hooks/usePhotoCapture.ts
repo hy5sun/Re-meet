@@ -184,21 +184,19 @@ export const usePhotoCapture = (canvasRef: React.RefObject<HTMLCanvasElement>) =
     const { startCountdown, stopCountdown } = usePhotoBoothStore.getState();
 
     console.log('[PhotoCapture] 카운트다운 시작 (녹화 없이 사진만)');
-    
-    // 촬영 시작 상태로 변경 (카운트다운 시작 시)
+
+    // 카운트다운 시작 시점부터 끝날 때까지 isCapturing을 true로 유지
     setIsCapturing(true);
-    
-    // 카운트다운 시작
+
     startCountdown(() => {
       console.log('[PhotoCapture] Countdown complete, capturing photo');
-      
-      // 카운트다운 완료 → 사진 캡처 (딜레이 제거)
-      console.log('[PhotoCapture] Capturing photo');
+
+      // 카운트다운 완료 → 사진 캡처
       capturePhoto();
-      
+
       stopCountdown();
-      
-      // 촬영 종료 상태로 변경
+
+      // 캡처 후에만 isCapturing을 false로 변경
       setIsCapturing(false);
     });
   }, [capturePhoto, setIsCapturing]);
