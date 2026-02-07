@@ -28,19 +28,26 @@ router = APIRouter()
 async def generate_video_endpoint(request: VideoGenerateRequest, background_tasks: BackgroundTasks):
     """
     Spring에서 호출하는 영상 생성 엔드포인트.
-
-    - 기본 동작: FastAPI BackgroundTasks로 처리 후 즉시 200 반환
-    - RQ 활성화 시: Redis 큐에 enqueue 후 즉시 200 반환 (권장)
     """
     logger.info(f"[{request.video_id}] 영상 생성 요청 수신.")
 
     if is_rq_enabled():
         try:
-            from rq.exceptions import JobAlreadyExistsError
             from rq.job import Job
 
             queue = get_queue()
             job_id = f"video:{request.video_id}"
+            
+            try:
+                # 이미 작업이 있는지 먼저 확인
+                existing_job = Job.fetch(job_id, connection=get_redis_connection())
+                if existing_job:
+                    logger.info(f"[{request.video_id}] RQ job already exists: jobId={existing_job.id}")
+                    return {"status": "accepted", "videoId": request.video_id, "jobId": existing_job.id}
+            except Exception:
+                # 작업이 없으면 에러가 나지만 정상 흐름이므로 무시
+                pass
+
             try:
                 retry = get_retry()
                 job = queue.enqueue(
@@ -56,16 +63,19 @@ async def generate_video_endpoint(request: VideoGenerateRequest, background_task
                 )
                 logger.info(f"[{request.video_id}] RQ enqueue 완료: jobId={job.id}")
                 return {"status": "accepted", "videoId": request.video_id, "jobId": job.id}
-            except JobAlreadyExistsError:
-                existing = Job.fetch(job_id, connection=get_redis_connection())
-                logger.info(f"[{request.video_id}] RQ job already exists: jobId={existing.id}")
-                return {"status": "accepted", "videoId": request.video_id, "jobId": existing.id}
+            except Exception as e:
+                logger.error(f"[{request.video_id}] RQ enqueue 중 에러 발생: {e}")
+                if "already exists" in str(e).lower():
+                    return {"status": "accepted", "videoId": request.video_id, "jobId": job_id}
+                raise e
+
         except Exception as e:
             logger.error(
-                f"[{request.video_id}] RQ enqueue 실패. BackgroundTasks로 fallback: {e}",
+                f"[{request.video_id}] RQ enqueue 최종 실패. BackgroundTasks로 fallback: {e}",
                 exc_info=True,
             )
 
+    # RQ 실패 시 fallback
     logger.info(f"[{request.video_id}] 백그라운드 처리 시작 (BackgroundTasks)")
     background_tasks.add_task(
         process_video,
@@ -78,9 +88,8 @@ async def generate_video_endpoint(request: VideoGenerateRequest, background_task
 
 @router.get("/ai/videos/{video_id}/job-status")
 async def get_job_status(video_id: str):
-    """RQ 활성화 시, video_id 기반 job 상태를 조회한다."""
     if not is_rq_enabled():
-        raise HTTPException(status_code=400, detail="RQ is disabled (RQ_ENABLED=false)")
+        raise HTTPException(status_code=400, detail="RQ is disabled")
 
     from rq.job import Job
     from rq.exceptions import NoSuchJobError
@@ -105,9 +114,15 @@ async def get_job_status(video_id: str):
 async def get_queue_stats():
     """RQ 큐 상태를 조회한다(운영/디버깅용)."""
     if not is_rq_enabled():
-        raise HTTPException(status_code=400, detail="RQ is disabled (RQ_ENABLED=false)")
+        raise HTTPException(status_code=400, detail="RQ is disabled")
 
-    from rq.registry import StartedJobRegistry, FinishedJobRegistry, FailedJobRegistry, DeferredJobRegistry
+    from rq.registry import (
+        StartedJobRegistry, 
+        FinishedJobRegistry, 
+        FailedJobRegistry, 
+        DeferredJobRegistry
+    )
+    from rq.worker import Worker  # Worker 클래스 임포트 추가
 
     queue = get_queue()
     started = StartedJobRegistry(queue=queue)
@@ -115,7 +130,8 @@ async def get_queue_stats():
     failed = FailedJobRegistry(queue=queue)
     deferred = DeferredJobRegistry(queue=queue)
 
-    workers = queue.workers
+    # 에러가 났던 queue.workers 대신 Worker.all(queue=queue) 사용
+    workers = Worker.all(queue=queue)
 
     return {
         "queue": queue.name,
@@ -131,12 +147,6 @@ async def get_queue_stats():
 
 @router.get("/ai/api-keys/status")
 async def get_api_key_status():
-    """
-    API 키 상태를 확인하는 엔드포인트.
-    - 전체 키 개수
-    - 사용 가능한 키 개수
-    - Cooldown 중인 키 목록 (마스킹됨)
-    """
     try:
         manager = get_manager()
         return manager.get_status()
