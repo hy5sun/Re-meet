@@ -21,12 +21,14 @@ interface VideoLayer {
 
 import type { RoomBackground } from "@/types/background";
 
+interface VideoUrls {
+  idleVideoUrl: string;
+  poseVideoUrl: string;
+}
+
 interface CompositionCanvasProps {
   className?: string;
-  videoUrls: {
-    idleVideoUrl: string;
-    poseVideoUrl: string;
-  };
+  videoUrls: VideoUrls; // ✅ 추가: AI 비디오 URL
   compositionConfig: {
     canvasWidth: number;
     canvasHeight: number;
@@ -42,50 +44,85 @@ interface CompositionCanvasProps {
   };
   countdown: {
     isActive: boolean;
+    count: number; // 현재 카운트다운 값 (store에서 브로드캐스트된 값)
     onComplete?: () => void;
   };
   isCapturing: boolean;
-  onCanvasReady?: (canvas: HTMLCanvasElement) => void;
+  isActive: boolean; // booth 상태에서 true, capture 순간/꾸미기 버튼 때만 false
   onBgRemovalReady?: (ready: boolean) => void;
   onResetLayerReady?: (resetFn: (layerId: string) => void) => void;
+  onCanvasReady?: (canvas: HTMLCanvasElement) => void; // ✅ 추가
   background?: RoomBackground | null;
 }
 
 const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   className = "",
-  videoUrls,
+  videoUrls, // ✅ 추가
   compositionConfig,
   countdown,
   isCapturing,
-  onCanvasReady,
+  isActive,
   onBgRemovalReady,
+  onCanvasReady, // ✅ 추가
   background,
 }) => {
   // Store hooks
   const myUserId = useAuthStore((state) => state.user?.id);
-  const { peers, sendMove, sendResize, sendAILayer, aiLayer, setMyStream } = useWebRTCStore();
+  // ✅ Fix: 각 값을 개별적으로 선택
+  const peers = useWebRTCStore((state) => state.peers);
+  const sendMove = useWebRTCStore((state) => state.sendMove);
+  const sendResize = useWebRTCStore((state) => state.sendResize);
+  const sendAILayer = useWebRTCStore((state) => state.sendAILayer);
+  const aiLayer = useWebRTCStore((state) => state.aiLayer);
+  const setMyStream = useWebRTCStore((state) => state.setMyStream);
   const isHost = useRoomStore((state) => state.isHost());
-  const participants = useRoomStore((state) => state.roomInfo?.participants || []);
 
-  // Throttled WebSocket 전송 함수 (100ms 간격으로 제한)
-    // 카운트다운 상태 변화 디버깅 로그
-    useEffect(() => {
-      if (countdown.isActive) {
-        console.log('[CompositionCanvas] 카운트다운 시작', countdown);
-      } else {
-        console.log('[CompositionCanvas] 카운트다운 종료', countdown);
-      }
-    }, [countdown.isActive, countdown.count]);
+  // ✅ Fix: selector가 stable한 참조를 반환하도록 수정 (빈 배열 처리는 useMemo에서)
+  const rawParticipants = useRoomStore((state) => state.roomInfo?.participants);
+  const participants = useMemo(
+    () => (rawParticipants || []).slice().sort((a, b) => a.id.localeCompare(b.id)),
+    [rawParticipants]
+  );
+
+  // ✅ WebRTC layers 구독 (zIndex 동기화용)
+  const rawWebrtcLayers = useWebRTCStore((state) => state.layers);
+
+  // ✅ Fix: webrtcLayers를 안정화시켜 불필요한 리렌더링 방지
+  const webrtcLayers = useMemo(() => rawWebrtcLayers || [], [rawWebrtcLayers]);
+
+  const zIndexMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    webrtcLayers.forEach(layer => {
+      map[layer.userId] = layer.zIndex ?? 0;
+    });
+    return map;
+  }, [webrtcLayers]);
+
+  const stableAILayer = useMemo(() => ({
+    x: aiLayer.x,
+    y: aiLayer.y,
+    width: aiLayer.width,
+    height: aiLayer.height,
+  }), [aiLayer.x, aiLayer.y, aiLayer.width, aiLayer.height]);
+
+  // Throttled WebSocket 전송 함수 (250ms 간격으로 제한)
+  useEffect(() => {
+    if (countdown.isActive) {
+      console.log('[CompositionCanvas] 카운트다운 시작', countdown);
+    } else {
+      console.log('[CompositionCanvas] 카운트다운 종료', countdown);
+    }
+  }, [countdown]);
   const throttledSendMove = useMemo(
-    () => throttle((x: number, y: number) => sendMove(x, y), 100),
+    () => throttle((x: number, y: number) => sendMove(x, y), 250),
     [sendMove]
   );
   const throttledSendResize = useMemo(
-    () => throttle((w: number, h: number) => sendResize(w, h), 100),
+    () => throttle((w: number, h: number) => sendResize(w, h), 250),
     [sendResize]
   );
   const throttledSendAILayer = useMemo(
-    () => throttle((x: number, y: number, w: number, h: number) => sendAILayer(x, y, w, h), 100),
+    () => throttle((id: string, x: number, y: number, w: number, h: number) => sendAILayer(id, x, y, w, h), 400),
     [sendAILayer]
   );
 
@@ -152,16 +189,17 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   }, [isBgRemovalReady, setMyStream]);
 
   // State
-  const [isActive, setIsActive] = useState(false);
+  // isActive는 props로 제어 (booth 상태에서 true, capture/꾸미기 때만 false)
   const [fps, setFps] = useState(0);
   const [videoLayers, setVideoLayers] = useState<VideoLayer[]>([]);
   
-  // Generate layers from participants
-  useEffect(() => {
+  // videoLayers 생성 로직
+  const computedVideoLayers = useMemo(() => {
     if (!participants || participants.length === 0 || !myUserId) {
-      setVideoLayers([]);
-      return;
+      return [];
     }
+    
+    const getZIndex = (userId: string): number => zIndexMap[userId] ?? 0;
     
     const userLayer: VideoLayer | null = participants.find(p => p.id === myUserId)
       ? {
@@ -173,24 +211,24 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           width: peers[myUserId]?.width ?? compositionConfig.userWidth,
           height: peers[myUserId]?.height ?? compositionConfig.userHeight,
           draggable: true,
-          zIndex: 1,
+          zIndex: getZIndex(myUserId),
         }
       : null;
     
     const peerLayers: VideoLayer[] = participants
       .filter(p => p.id !== myUserId)
-      .map((p, idx) => {
+      .map((p) => {
         const peer = peers[p.id];
         return {
           id: p.id,
           name: p.nickname,
           type: 'user',
-          x: peer?.position?.x ?? (compositionConfig.userX + 60 * (idx + 1)),
-          y: peer?.position?.y ?? (compositionConfig.userY + 60 * (idx + 1)),
+          x: peer?.position?.x ?? compositionConfig.userX,
+          y: peer?.position?.y ?? compositionConfig.userY,
           width: peer?.width ?? compositionConfig.userWidth,
           height: peer?.height ?? compositionConfig.userHeight,
           draggable: false,
-          zIndex: 2 + idx,
+          zIndex: getZIndex(p.id),
         };
       });
     
@@ -198,13 +236,13 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       id: 'ai-video',
       name: 'AI 영상',
       type: 'ai',
-      x: aiLayer.x,
-      y: aiLayer.y,
-      width: aiLayer.width,
-      height: aiLayer.height,
+      x: stableAILayer.x,
+      y: stableAILayer.y,
+      width: stableAILayer.width,
+      height: stableAILayer.height,
       draggable: isHost,
       isAI: true,
-      zIndex: 100,
+      zIndex: zIndexMap['ai-companion'] ?? zIndexMap['ai-video'] ?? zIndexMap['ai-background'] ?? 100,
     };
     
     const layers: VideoLayer[] = [
@@ -213,9 +251,13 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       aiLayerObj,
     ];
     
-    setVideoLayers(layers);
-  }, [participants, peers, compositionConfig, isHost, myUserId, aiLayer]);
-  
+    return layers;
+  }, [participants, peers, compositionConfig, isHost, myUserId, zIndexMap, stableAILayer]);
+
+  useEffect(() => {
+    setVideoLayers(computedVideoLayers);
+  }, [computedVideoLayers]);
+
   const [selectedLayer, setSelectedLayer] = useState<VideoLayer | null>(null);
   const [draggedLayer, setDraggedLayer] = useState<VideoLayer | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -223,7 +265,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const [resizeHandle, setResizeHandle] = useState<string | null>(null);
   const [hoverLayer, setHoverLayer] = useState<VideoLayer | null>(null);
   const [hoverHandle, setHoverHandle] = useState<string | null>(null);
-  const [countdownValue, setCountdownValue] = useState(3);
+  // 카운트다운 값은 store에서 직접 가져옴 (countdown.count)
+  const countdownValue = countdown.count;
 
   // Refs for performance
   const videoLayersRef = useRef(videoLayers);
@@ -240,8 +283,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const resizeStartSizeRef = useRef({ width: 0, height: 0, x: 0, y: 0 });
   const resizeStartMouseRef = useRef({ x: 0, y: 0 });
   const tempHiddenSelectionRef = useRef(false);
+  const hasActuallyMovedRef = useRef(false); // ✅ 실제 드래그/리사이즈 발생 여부 추적
   const onCompleteRef = useRef(countdown.onComplete);
-  const countdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // ...existing code...
 
   useEffect(() => {
     onCompleteRef.current = countdown.onComplete;
@@ -266,6 +310,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const fpsHistoryRef = useRef<number[]>([]);
   const lastMetricsUpdateRef = useRef(0);
   const isProcessingFrameRef = useRef(false);
+  const frameCounterRef = useRef(0); // ✅ 프레임 스킵용 카운터
 
   // 크로마키 제거 로직
   const applyChromaKeyRemoval = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
@@ -285,46 +330,70 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   };
 
   // Camera functions
-  const startCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          facingMode: "user",
-        },
-        audio: false,
-      });
+  // ...existing code...
 
-      if (userVideoRef.current) {
-        userVideoRef.current.srcObject = stream;
-        userVideoRef.current.muted = true;
-        try {
-          await userVideoRef.current.play();
-        } catch (playErr) {
-          // AbortError는 새 로드 요청으로 인한 것이므로 무시 (정상 동작)
-          if (playErr instanceof Error && playErr.name === "AbortError") {
-            console.log("[CompositionCanvas] Video play interrupted by new load (safe to ignore)");
-          } else {
-            throw playErr;
-          }
+  // ✅ 원본 카메라 스트림 획득 및 연결 (최적화: 해상도 낮춤)
+  const originalCameraStreamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const setupCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 640 }, // ✅ 1280 → 640 (지연 감소)
+            height: { ideal: 480 }, // ✅ 720 → 480
+            facingMode: 'user',
+            frameRate: { ideal: 20, max: 30 } // ✅ FPS 제한 (지연 감소)
+          },
+          audio: false
+        });
+
+        if (cancelled) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
         }
+
+        originalCameraStreamRef.current = stream;
+
+        if (userVideoRef.current) {
+          userVideoRef.current.srcObject = stream;
+          userVideoRef.current.play().catch((err) => {
+            if (err.name !== "AbortError") {
+              console.error("[CompositionCanvas] 카메라 영상 재생 오류:", err);
+            }
+          });
+          console.log('[CompositionCanvas] ✅ 원본 카메라 스트림 연결됨');
+        }
+      } catch (error) {
+        console.error('[CompositionCanvas] 카메라 접근 실패:', error);
       }
-    } catch (err) {
-      console.error("Error starting camera:", err);
-    }
-  };
+    };
+
+    setupCamera();
+
+    return () => {
+      cancelled = true;
+      if (originalCameraStreamRef.current) {
+        originalCameraStreamRef.current.getTracks().forEach(track => track.stop());
+        originalCameraStreamRef.current = null;
+      }
+    };
+  }, []);
 
   // Setup participant video elements
   useEffect(() => {
     videoLayers.forEach((layer) => {
       if (layer.type === "user") {
+        // ✅ 내 영상은 처리하지 않음 (userVideoRef에서 직접 처리)
+        if (layer.id === myUserId) {
+          return;
+        }
+
         if (participantVideoRefs.current[layer.id]) {
           const video = participantVideoRefs.current[layer.id];
-          const stream =
-            layer.id === myUserId
-              ? useWebRTCStore.getState().myStream
-              : peers[layer.id]?.stream || null;
+          const stream = peers[layer.id]?.stream || null;
 
           if (stream && video.srcObject !== stream) {
             video.srcObject = stream;
@@ -340,13 +409,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
         const video = document.createElement("video");
         video.autoplay = true;
-        video.muted = layer.id === myUserId;
+        video.muted = false; // 참가자 영상은 음소거하지 않음
         video.playsInline = true;
 
-        const stream =
-          layer.id === myUserId
-            ? useWebRTCStore.getState().myStream
-            : peers[layer.id]?.stream || null;
+        const stream = peers[layer.id]?.stream || null;
 
         if (stream) {
           video.srcObject = stream;
@@ -374,6 +440,26 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       onBgRemovalReady(isBgRemovalReady);
     }
   }, [isBgRemovalReady, onBgRemovalReady]);
+
+  // ✅ Canvas ready callback
+  useEffect(() => {
+    if (onCanvasReady && outputCanvasRef.current && isBgRemovalReady) {
+      onCanvasReady(outputCanvasRef.current);
+      console.log('[CompositionCanvas] ✅ Canvas ready callback 호출됨');
+    }
+  }, [onCanvasReady, isBgRemovalReady]);
+
+  // ✅ Idle video 자동 재생
+  useEffect(() => {
+    const idleVideo = idleVideoRef.current;
+    if (!idleVideo || !videoUrls.idleVideoUrl) return;
+
+    idleVideo.play().catch((err) => {
+      if (err.name !== "AbortError") {
+        console.error("[CompositionCanvas] Idle 영상 재생 오류:", err);
+      }
+    });
+  }, [videoUrls.idleVideoUrl]);
 
   // Pose video control
   useEffect(() => {
@@ -473,6 +559,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isActive) return;
 
+    // ✅ 플래그 초기화: 새로운 마우스 다운 시작
+    hasActuallyMovedRef.current = false;
+
     const pos = getCanvasMousePos(e);
 
     // ✅ selectedLayer가 있으면 최신 위치/크기를 videoLayersRef에서 가져옴
@@ -516,6 +605,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     const pos = getCanvasMousePos(e);
 
     if (resizingLayer && resizeHandle) {
+      // ✅ 실제 리사이즈 발생
+      hasActuallyMovedRef.current = true;
+
       const deltaX = pos.x - resizeStartMouseRef.current.x;
       const deltaY = pos.y - resizeStartMouseRef.current.y;
 
@@ -556,7 +648,13 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
               throttledSendMove(newX, newY);
               throttledSendResize(newWidth, newHeight);
             } else if (layer.isAI && isHost) {
-              throttledSendAILayer(newX, newY, newWidth, newHeight);
+              console.log('[CompositionCanvas] AI 레이어 최종 값 전송:', {
+                x: layer.x,
+                y: layer.y,
+                width: layer.width,
+                height: layer.height,
+              });
+              throttledSendAILayer('ai-video', layer.x, layer.y, layer.width, layer.height);
             }
 
             return {
@@ -571,6 +669,9 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         })
       );
     } else if (isDragging && draggedLayer) {
+      // ✅ 실제 드래그 발생
+      hasActuallyMovedRef.current = true;
+
       setVideoLayers((prev) =>
         prev.map((layer) => {
           if (layer.id === draggedLayer.id) {
@@ -588,7 +689,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             if (layer.id === myUserId) {
               throttledSendMove(newX, newY);
             } else if (layer.isAI && isHost) {
-              throttledSendAILayer(newX, newY, layer.width, layer.height);
+              throttledSendAILayer('ai-video', newX, newY, layer.width, layer.height);
             }
 
             return { ...layer, x: newX, y: newY };
@@ -631,10 +732,18 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
           sendResize(layer.width, layer.height);
         } else if (layer.isAI && isHost) {
           // AI 레이어: 최종 위치/크기 즉시 전송
-          sendAILayer(layer.x, layer.y, layer.width, layer.height);
+          sendAILayer('ai-video', layer.x, layer.y, layer.width, layer.height);
         }
       }
+
+      // ✅ 실제로 이동/리사이즈가 발생한 경우에만 선택 상태 해제 (border 비활성화)
+      if (hasActuallyMovedRef.current) {
+        setSelectedLayer(null);
+      }
     }
+
+    // 플래그 초기화
+    hasActuallyMovedRef.current = false;
 
     // 레이어 순서 변경은 LayerManager에서만 방장이 관리
     setIsDragging(false);
@@ -760,13 +869,18 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
       lastFrameTimeRef.current = now;
 
+      // ✅ 프레임 카운터 증가
+      frameCounterRef.current++;
+
       try {
-        // 1. 배경 제거 처리
-        if (userVideo.readyState >= 2 && !isProcessingFrameRef.current) {
+        // 1. 배경 제거 처리 (✅ 2프레임마다 실행 - 지연 감소)
+        const shouldProcessBgRemoval = frameCounterRef.current % 2 === 0;
+
+        if (userVideo.readyState >= 2 && !isProcessingFrameRef.current && shouldProcessBgRemoval) {
           isProcessingFrameRef.current = true;
           try {
             await bgRemovalProcessFrame(userVideo);
-            
+
             const sendCanvas = chromaKeySenderCanvasRef.current;
             const sendCtx = sendCanvas?.getContext('2d');
             if (sendCanvas && sendCtx) {
@@ -774,7 +888,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
               sendCtx.fillRect(0, 0, sendCanvas.width, sendCanvas.height);
               sendCtx.drawImage(bgRemovalCanvas, 0, 0, sendCanvas.width, sendCanvas.height);
             }
-            
+
             const prevFrameCtx = lastValidForegroundRef.current?.getContext("2d");
             if (prevFrameCtx && bgRemovalCanvas && bgRemovalCanvas.width > 0 && bgRemovalCanvas.height > 0) {
               prevFrameCtx.clearRect(
@@ -831,7 +945,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
             compositionConfig.canvasHeight
           );
 
-          const sortedLayers = [...videoLayersRef.current].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+          const sortedLayers = [...videoLayersRef.current].sort((a, b) => (b.zIndex || 0) - (a.zIndex || 0));
     
           sortedLayers.forEach((layer) => {
             if (layer.type === "ai" && bgVideo.readyState >= 2) {
@@ -850,6 +964,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
               
               if (
                 !tempHiddenSelectionRef.current &&
+                !isCapturing &&
                 layer.draggable &&
                 selectedLayerRef.current?.id === layer.id
               ) {
@@ -930,6 +1045,7 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
 
               if (
                 !tempHiddenSelectionRef.current &&
+                !isCapturing &&
                 layer.draggable &&
                 selectedLayerRef.current?.id === layer.id
               ) {
@@ -987,132 +1103,11 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
         animationIdRef.current = 0;
       }
     };
-  }, [isActive, isBgRemovalReady, compositionConfig, isCapturing, myUserId, peers, bgRemovalProcessFrame, background]);
+  }, [isActive, isBgRemovalReady, compositionConfig, isCapturing, myUserId, peers, bgRemovalProcessFrame, background, bgRemovalOutputRef]);
 
-  // Countdown logic
-  useEffect(() => {
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-      countdownIntervalRef.current = null;
-    }
+  // 기존 타이머 로직 제거: 카운트다운 값은 store에서 브로드캐스트된 count 값만 사용
 
-    if (!countdown.isActive) {
-      setCountdownValue(3);
-      return;
-    }
-
-    setCountdownValue(3);
-
-    const intervalId = setInterval(() => {
-      setCountdownValue((prev) => {
-        if (prev <= 1) {
-          clearInterval(intervalId);
-          countdownIntervalRef.current = null;
-
-          tempHiddenSelectionRef.current = true;
-
-          if (onCompleteRef.current) {
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                if (onCompleteRef.current) {
-                  onCompleteRef.current();
-                }
-                tempHiddenSelectionRef.current = false;
-                setSelectedLayer(null);
-              });
-            });
-          }
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    countdownIntervalRef.current = intervalId;
-
-    return () => {
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-        countdownIntervalRef.current = null;
-      }
-    };
-  }, [countdown.isActive]);
-
-  // Initialization
-  useEffect(() => {
-    let isMounted = true;
-
-    const init = async () => {
-      if (!isMounted) return;
-
-      await startCamera();
-
-      if (!isMounted) return;
-
-      const idleVideo = idleVideoRef.current;
-      const poseVideo = poseVideoRef.current;
-      if (!idleVideo || !poseVideo) return;
-
-      idleVideo.crossOrigin = "anonymous";
-      idleVideo.src = videoUrls.idleVideoUrl;
-      idleVideo.loop = true;
-      idleVideo.muted = true;
-      idleVideo.preload = "auto";
-      idleVideo.playsInline = true;
-
-      poseVideo.crossOrigin = "anonymous";
-      poseVideo.src = videoUrls.poseVideoUrl;
-      poseVideo.loop = true;
-      poseVideo.muted = true;
-      poseVideo.preload = "auto";
-      poseVideo.playsInline = true;
-
-      await Promise.all([
-        new Promise<void>((resolve) => {
-          if (!isMounted) return resolve();
-          idleVideo.onloadeddata = () => resolve();
-          idleVideo.onerror = (err) => {
-            console.warn("[CompositionCanvas] 준비 영상 로드 경고:", err);
-            resolve();
-          };
-        }),
-        new Promise<void>((resolve) => {
-          if (!isMounted) return resolve();
-          poseVideo.onloadeddata = () => resolve();
-          poseVideo.onerror = (err) => {
-            console.warn("[CompositionCanvas] 포즈 영상 로드 경고:", err);
-            resolve();
-          };
-        }),
-      ]);
-
-      if (!isMounted) return;
-
-      try {
-        await idleVideo.play();
-      } catch (playErr) {
-        if ((playErr as Error).name !== "AbortError") {
-          console.error("[CompositionCanvas] 배경 영상 재생 오류:", playErr);
-        }
-      }
-
-      if (!isMounted) return;
-
-      setIsActive(true);
-
-      if (outputCanvasRef.current && onCanvasReady) {
-        onCanvasReady(outputCanvasRef.current);
-      }
-    };
-
-    init();
-
-    return () => {
-      isMounted = false;
-      setIsActive(false);
-      streamRegisteredRef.current = false;
-    };
-  }, [videoUrls.idleVideoUrl, videoUrls.poseVideoUrl, onCanvasReady]);
+  // ...existing code...
 
   const getCursorStyle = () => {
     if (resizingLayer && resizeHandle) {
@@ -1185,8 +1180,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       )}
 
       <div className="hidden">
-        <video ref={idleVideoRef} playsInline muted loop preload="auto" crossOrigin="anonymous" />
-        <video ref={poseVideoRef} playsInline muted loop preload="auto" crossOrigin="anonymous" />
+        <video ref={idleVideoRef} src={videoUrls.idleVideoUrl} playsInline muted loop preload="auto" crossOrigin="anonymous" />
+        <video ref={poseVideoRef} src={videoUrls.poseVideoUrl} playsInline muted loop preload="auto" crossOrigin="anonymous" />
         <video ref={userVideoRef} playsInline muted autoPlay />
         <canvas ref={inputCanvasRef} />
         <canvas ref={maskCanvasRef} />

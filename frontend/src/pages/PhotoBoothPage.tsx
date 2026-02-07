@@ -92,7 +92,9 @@ export const PhotoBoothPage: React.FC = () => {
     return roomInfo.hostId === myUserId;
   }, [roomInfo, myUserId]);
 
-  // ✅ peers/layers 동기화: peers의 position, width, height 등 실시간 반영
+  // ✅ WebRTC layers 구독하여 PhotoBoothStore에도 반영
+  const webrtcLayers = useWebRTCStore((state) => state.layers);
+  
   useEffect(() => {
     if (!myUserId) return;
 
@@ -156,9 +158,6 @@ export const PhotoBoothPage: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null!);
   const [isCanvasReady, setIsCanvasReady] = useState(false);
   const [isBgRemovalReady, setIsBgRemovalReady] = useState(false);
-  const [resetLayerFn, setResetLayerFn] = useState<
-    ((layerId: string) => void) | null
-  >(null);
 
   const photoCapture = usePhotoCapture(canvasRef);
   const navigate = useNavigate();
@@ -180,8 +179,37 @@ export const PhotoBoothPage: React.FC = () => {
     setIsBgRemovalReady(ready);
   };
 
-  const handleResetLayerReady = (resetFn: (layerId: string) => void) => {
-    setResetLayerFn(() => resetFn);
+  // ✅ 레이어 초기화 핸들러 구현
+  const handleResetLayer = (layerId: string) => {
+    console.log('[PhotoBoothPage] 레이어 초기화:', layerId);
+    
+    const { sendMove, sendResize, sendAILayer } = useWebRTCStore.getState();
+    
+    if (layerId === myUserId) {
+      // ✅ 본인 레이어: 초기 위치/크기로 리셋
+      const initialX = compositionConfig.userX;
+      const initialY = compositionConfig.userY;
+      const initialWidth = compositionConfig.userWidth;
+      const initialHeight = compositionConfig.userHeight;
+      
+      console.log('[PhotoBoothPage] 내 레이어 초기화:', { initialX, initialY, initialWidth, initialHeight });
+      
+      sendMove(initialX, initialY);
+      sendResize(initialWidth, initialHeight);
+      
+    } else if ((layerId === 'ai-video' || layerId === 'ai-companion' || layerId === 'ai-background') && isHost) {
+      // ✅ AI 레이어: 방장만 초기화 가능
+      const initialX = compositionConfig.companionX;
+      const initialY = compositionConfig.companionY;
+      const initialWidth = compositionConfig.companionWidth;
+      const initialHeight = compositionConfig.companionHeight;
+      
+      console.log('[PhotoBoothPage] AI 레이어 초기화:', { initialX, initialY, initialWidth, initialHeight });
+      
+      sendAILayer('ai-video', initialX, initialY, initialWidth, initialHeight);
+    } else {
+      console.warn('[PhotoBoothPage] 초기화 권한 없음:', layerId);
+    }
   };
 
   // AI 영상 URL 가져오기 (idle/action)
@@ -395,16 +423,15 @@ export const PhotoBoothPage: React.FC = () => {
 
   // ✅ 다시 찍기: 마지막 사진 삭제 후 재촬영
   const handleRetake = async () => {
-    console.log('[PhotoBoothPage] 🔄 handleRetake 호출 - 다시 찍기 시작', {
-      isHost,
-      latestPhotoId: latestPhoto?.id,
-    });
+    console.log('[PhotoBoothPage] 🔄 handleRetake 호출 - 다시 찍기 시작');
 
     if (!isHost) {
       console.log('[PhotoBoothPage] ❌ 방장이 아님 - 다시 찍기 중단');
       setErrorMsg("방장만 다시 찍을 수 있습니다.");
       return;
     }
+
+    const latestPhoto = capturedMedia.filter((m: any) => m.type === "photo")[0];
 
     if (latestPhoto?.id) {
       console.log('[PhotoBoothPage] 🗑️ 이전 사진 삭제:', latestPhoto.id);
@@ -550,9 +577,8 @@ export const PhotoBoothPage: React.FC = () => {
           {/* Layer Manager - centered and narrower than canvas */}
           <div className="flex relative z-10 w-full">
             <div className="mx-5 flex-1 min-w-0">
-              <LayerManager
-                onResetLayer={(layerId: string) => resetLayerFn?.(layerId)}
-              />
+              {/* ✅ onResetLayer prop 전달 */}
+              <LayerManager onResetLayer={handleResetLayer} />
             </div>
           </div>
           {/* Canvas with white border effect */}
@@ -564,9 +590,9 @@ export const PhotoBoothPage: React.FC = () => {
                   compositionConfig={compositionConfig}
                   countdown={countdown}
                   isCapturing={isCapturing}
+                  isActive={currentStage === "booth"}
                   onCanvasReady={handleCanvasReady}
                   onBgRemovalReady={handleBgRemovalReady}
-                  onResetLayerReady={handleResetLayerReady}
                   background={background}
                 />
               </div>

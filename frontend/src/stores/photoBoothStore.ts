@@ -103,6 +103,15 @@ export const usePhotoBoothStore = create<PhotoBoothState>((set) => ({
     });
   },
 
+  setCountdownValue: (count: number) => {
+    set((state) => ({
+      countdown: {
+        ...state.countdown,
+        count,
+      },
+    }));
+  },
+
   addCapturedMedia: (media: CapturedMedia) => {
     set((state) => ({
       capturedMedia: [media, ...state.capturedMedia], // 최신 항목이 앞에

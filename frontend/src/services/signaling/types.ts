@@ -305,7 +305,7 @@ export interface ISignalingService {
   /**
    * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
    */
-  sendAILayer(x: number, y: number, width: number, height: number): void;
+  sendAILayer(id: string, x: number, y: number, width: number, height: number): void;
 
   /**
    * ✅ 카운트다운 시작 전송

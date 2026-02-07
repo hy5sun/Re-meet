@@ -121,7 +121,7 @@ interface WebRTCState {
   updatePeerSize: (id: string, width: number, height: number) => void;
 
   // ✅ AI 레이어 동기화
-  sendAILayer: (x: number, y: number, width: number, height: number) => void;
+  sendAILayer: (id: string, x: number, y: number, width: number, height: number) => void;
   updateAILayer: (x: number, y: number, width: number, height: number) => void;
 
   // ✅ 카운트다운 동기화
@@ -315,18 +315,27 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       }
     });
 
-    // ✅ 카운트다운 시작 수신
-    service.onCountdownStart((data) => {
-      console.log(`⏰ [countdown-started] from ${data.userId}`);
-      if (data.userId !== actualUserId) {
-        // 방장이 카운트다운 시작 → 모든 참가자 카운트다운 시작
+    // ✅ 카운트다운 값 수신
+    service.socket?.on("send-all", (payload) => {
+      if (payload.eventType === "countdown" && typeof payload.payload.count === "number") {
+        console.log(`[WebRTCStore] 카운트다운 수신: ${payload.payload.count}`);
         const photoBoothStore = usePhotoBoothStore.getState();
-        if (!photoBoothStore.countdown.isActive) {
+        // onComplete 콜백이 없으면 참가자 측에서 강제로 등록
+        if (!photoBoothStore.countdown.onComplete && typeof window !== 'undefined') {
           photoBoothStore.startCountdown(() => {
-            // 카운트다운 완료 시 자동 촬영
-            console.log('[WebRTCStore] Countdown complete (synced from host)');
-            photoBoothStore.stopCountdown();
+            window.dispatchEvent(new CustomEvent('countdownComplete'));
           });
+        }
+        photoBoothStore.setCountdownValue(payload.payload.count);
+        console.log(`[WebRTCStore] 카운트다운 store 갱신: ${payload.payload.count}`);
+        if (payload.payload.count === 1) {
+          console.log('[WebRTCStore] 카운트다운 완료, onComplete 호출 시도');
+          if (photoBoothStore.countdown.onComplete) {
+            photoBoothStore.countdown.onComplete();
+            console.log('[WebRTCStore] 카운트다운 onComplete 호출 완료');
+          } else {
+            console.log('[WebRTCStore] 카운트다운 onComplete 없음');
+          }
         }
       }
     });
@@ -449,13 +458,41 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       set({ layers: data.layers });
 
       // ✅ PhotoBoothStore의 layers도 업데이트 (CompositionCanvas에서 사용)
-      const photoBoothLayers = data.layers.map((layerInfo, idx) => ({
-        id: layerInfo.userId,
-        name: layerInfo.nickname,
-        type: layerInfo.type === 'bg' ? 'background' : layerInfo.type === 'ai' ? 'background' : 'user',
-        zIndex: idx + 1,
-      }));
-      usePhotoBoothStore.getState().setLayers(photoBoothLayers as any);
+      // ✅ 기존 layers의 position/size 정보를 보존하면서 zIndex만 업데이트
+      const photoBoothStore = usePhotoBoothStore.getState();
+      const existingLayers = photoBoothStore.layers;
+      const total = data.layers.length;
+
+      const photoBoothLayers: Array<{
+        id: string;
+        name: string;
+        type: 'user' | 'background';
+        zIndex: number;
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+      }> = data.layers.map((layerInfo, idx) => {
+        // 기존 레이어 찾기
+        const existingLayer = existingLayers.find((l) => l.id === layerInfo.userId);
+
+        return {
+          id: layerInfo.userId,
+          name: layerInfo.nickname || '참가자',
+          type: (layerInfo.type === 'bg' ? 'background' : layerInfo.type === 'ai' ? 'background' : 'user') as 'user' | 'background',
+          zIndex: total - idx,
+          // ✅ 기존 position/size 정보 보존
+          ...(existingLayer && {
+            x: existingLayer.x,
+            y: existingLayer.y,
+            width: existingLayer.width,
+            height: existingLayer.height,
+          }),
+        };
+      });
+
+      console.log('[WebRTCStore] z-index 업데이트 (position/size 보존):', photoBoothLayers);
+      usePhotoBoothStore.getState().setLayers(photoBoothLayers);
     });
 
     // ============================================
@@ -600,6 +637,9 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       if (signalingService.socket) {
         signalingService.socket.emit("resize", data);
       }
+
+      // ✅ 자신의 peers도 즉시 업데이트 (Optimistic Update)
+      get().updatePeerSize(myUserId, width, height);
     }
   },
 
@@ -851,8 +891,11 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 위치 이동 전송
    */
   sendMove: (x, y) => {
-    const { signalingService } = get();
+    const { signalingService, myUserId } = get();
     signalingService?.sendMove(x, y);
+
+    // ✅ 자신의 peers도 즉시 업데이트 (Optimistic Update)
+    get().updatePeerPosition(myUserId, x, y);
   },
 
   /**
@@ -878,7 +921,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   /**
    * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
    */
-  sendAILayer: (x: number, y: number, width: number, height: number) => {
+  sendAILayer: (id: string, x: number, y: number, width: number, height: number) => {
     const { signalingService } = get();
     
     if (!signalingService?.sendAILayer) {
@@ -886,7 +929,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       return;
     }
 
-    signalingService.sendAILayer(x, y, width, height);
+    signalingService.sendAILayer(id, x, y, width, height);
     
     // 로컬 상태도 즉시 업데이트 (Optimistic Update)
     set({ aiLayer: { x, y, width, height } });
@@ -900,17 +943,43 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   },
 
   /**
-   * ✅ 카운트다운 시작 전송
+   * ✅ 카운트다운 값 브로드캐스트 (방장만)
    */
   sendCountdownStart: () => {
-    const { signalingService } = get();
-    
-    if (!signalingService?.sendCountdownStart) {
-      console.warn('[WebRTCStore] sendCountdownStart not supported by signaling service');
-      return;
-    }
+    const { sendToAll } = get();
+    let count = 3;
+    console.log('[WebRTCStore] 카운트다운 브로드캐스트 시작');
 
-    signalingService.sendCountdownStart();
+    const interval = setInterval(() => {
+      console.log(`[WebRTCStore] 카운트다운 브로드캐스트: ${count}`);
+
+      // ✅ 매 실행마다 최신 store 상태를 가져옴 (클로저 문제 해결)
+      const photoBoothStore = usePhotoBoothStore.getState();
+
+      // ✅ 1. 다른 참가자들에게 브로드캐스트
+      sendToAll("countdown", { count });
+
+      // ✅ 2. 방장 자신의 store도 업데이트 (UI에 3, 2, 1 표시)
+      photoBoothStore.setCountdownValue(count);
+
+      // ✅ 3. count === 1일 때 방장의 onComplete 호출 (사진 촬영)
+      if (count === 1) {
+        console.log('[WebRTCStore] 카운트다운 완료, 방장 onComplete 호출');
+        console.log('[WebRTCStore] onComplete 존재 여부:', !!photoBoothStore.countdown.onComplete);
+        if (photoBoothStore.countdown.onComplete) {
+          photoBoothStore.countdown.onComplete();
+          console.log('[WebRTCStore] 방장 onComplete 호출 완료');
+        } else {
+          console.warn('[WebRTCStore] 방장 onComplete 콜백 없음');
+        }
+      }
+
+      count--;
+      if (count === 0) {
+        console.log('[WebRTCStore] 카운트다운 브로드캐스트 종료');
+        clearInterval(interval);
+      }
+    }, 1000);
   },
 
   /**
