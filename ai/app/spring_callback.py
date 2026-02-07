@@ -25,7 +25,14 @@ async def send_complete_callback(video_id: str, idle_path: str, action_path: str
             response.raise_for_status()
             logger.info(f"[{video_id}] Spring 완료 콜백 성공: {url}")
     except httpx.HTTPError as e:
-        logger.error(f"[{video_id}] Spring 완료 콜백 실패: {e}")
+        details = repr(e)
+        if isinstance(e, httpx.HTTPStatusError):
+            details = (
+                f"{details} "
+                f"status={e.response.status_code} "
+                f"body={e.response.text[:500]}"
+            )
+        logger.error(f"[{video_id}] Spring 완료 콜백 실패: {details}", exc_info=True)
         # 콜백 실패는 로깅만 하고 에러를 다시 발생시키지는 않음
 
 
@@ -39,5 +46,12 @@ async def send_fail_callback(video_id: str, error: str):
             response.raise_for_status()
             logger.info(f"[{video_id}] Spring 실패 콜백 성공: {url}")
     except httpx.HTTPError as e:
-        logger.error(f"[{video_id}] Spring 실패 콜백 자체도 실패: {e}")
+        details = repr(e)
+        if isinstance(e, httpx.HTTPStatusError):
+            details = (
+                f"{details} "
+                f"status={e.response.status_code} "
+                f"body={e.response.text[:500]}"
+            )
+        logger.error(f"[{video_id}] Spring 실패 콜백 자체도 실패: {details}", exc_info=True)
         # 콜백 자체가 실패해도 무시 (로그만 남김)

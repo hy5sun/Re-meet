@@ -1,16 +1,18 @@
-import os
-import sys
-import tempfile
 import logging
 from fastapi import APIRouter, BackgroundTasks
+from fastapi import HTTPException
 
 from app.schemas import VideoGenerateRequest
-from app import veo3_client, video_splitter, gcp_storage, spring_callback
 from app.api_key_manager import get_manager
-
-# 상위 디렉토리의 remove_bg 임포트
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from remove_bg import run_rvm_cutout_in_worker
+from app.rq_config import (
+    get_queue,
+    get_redis_connection,
+    get_job_timeout_seconds,
+    get_retry,
+    is_rq_enabled,
+)
+from app.video_jobs import process_video_job
+from app.video_pipeline import process_video
 
 # 로거 설정
 logging.basicConfig(
@@ -26,95 +28,105 @@ router = APIRouter()
 async def generate_video_endpoint(request: VideoGenerateRequest, background_tasks: BackgroundTasks):
     """
     Spring에서 호출하는 영상 생성 엔드포인트.
-    백그라운드 태스크를 시작하고 즉시 200을 반환한다.
+
+    - 기본 동작: FastAPI BackgroundTasks로 처리 후 즉시 200 반환
+    - RQ 활성화 시: Redis 큐에 enqueue 후 즉시 200 반환 (권장)
     """
-    logger.info(f"[{request.video_id}] 영상 생성 요청 수신. 백그라운드 처리 시작.")
+    logger.info(f"[{request.video_id}] 영상 생성 요청 수신.")
+
+    if is_rq_enabled():
+        try:
+            from rq.exceptions import JobAlreadyExistsError
+            from rq.job import Job
+
+            queue = get_queue()
+            job_id = f"video:{request.video_id}"
+            try:
+                retry = get_retry()
+                job = queue.enqueue(
+                    process_video_job,
+                    request.video_id,
+                    request.prompt,
+                    request.image_url,
+                    job_id=job_id,
+                    job_timeout=get_job_timeout_seconds(),
+                    result_ttl=3600,
+                    failure_ttl=86400,
+                    retry=retry,
+                )
+                logger.info(f"[{request.video_id}] RQ enqueue 완료: jobId={job.id}")
+                return {"status": "accepted", "videoId": request.video_id, "jobId": job.id}
+            except JobAlreadyExistsError:
+                existing = Job.fetch(job_id, connection=get_redis_connection())
+                logger.info(f"[{request.video_id}] RQ job already exists: jobId={existing.id}")
+                return {"status": "accepted", "videoId": request.video_id, "jobId": existing.id}
+        except Exception as e:
+            logger.error(
+                f"[{request.video_id}] RQ enqueue 실패. BackgroundTasks로 fallback: {e}",
+                exc_info=True,
+            )
+
+    logger.info(f"[{request.video_id}] 백그라운드 처리 시작 (BackgroundTasks)")
     background_tasks.add_task(
         process_video,
         video_id=request.video_id,
         prompt=request.prompt,
-        image_url=request.image_url
+        image_url=request.image_url,
     )
     return {"status": "accepted", "videoId": request.video_id}
 
 
-async def process_video(video_id: str, prompt: str, image_url: str):
-    """
-    백그라운드 태스크: 전체 파이프라인 실행.
+@router.get("/ai/videos/{video_id}/job-status")
+async def get_job_status(video_id: str):
+    """RQ 활성화 시, video_id 기반 job 상태를 조회한다."""
+    if not is_rq_enabled():
+        raise HTTPException(status_code=400, detail="RQ is disabled (RQ_ENABLED=false)")
 
-    파이프라인 순서:
-    1. Veo3 영상 생성 (동기 호출, 완료될 때까지 대기)
-    2. 3:4 크롭 (9:16 → 720x960)
-    3. 배경 제거 (RVM cutout)
-    4. ffmpeg로 영상 자르기 (0~4s, 4~8s)
-    5. GCP Cloud Storage에 2개 업로드
-    6. Spring에 완료 콜백 (path만 전달)
+    from rq.job import Job
+    from rq.exceptions import NoSuchJobError
 
-    실패 시:
-    - Spring에 FAILED 콜백 호출
-    - 임시 파일 정리
-    """
-    raw_video_path = None
-    cropped_path = None
-    cutout_path = None
-    idle_path = None
-    action_path = None
-
+    job_id = f"video:{video_id}"
     try:
-        # Step 1: Veo3 영상 생성
-        logger.info(f"[{video_id}] Step 1: Veo3 영상 생성 시작")
-        raw_video_path = veo3_client.generate_video(prompt, image_url, video_id)
-        logger.info(f"[{video_id}] Step 1: Veo3 영상 생성 완료: {raw_video_path}")
+        job = Job.fetch(job_id, connection=get_redis_connection())
+    except NoSuchJobError:
+        raise HTTPException(status_code=404, detail="Job not found")
 
-        # Step 2: 3:4 크롭 (9:16 → 720x960)
-        logger.info(f"[{video_id}] Step 2: 3:4 크롭 시작")
-        cropped_path = video_splitter.crop_video(raw_video_path, video_id)
-        logger.info(f"[{video_id}] Step 2: 3:4 크롭 완료: {cropped_path}")
+    return {
+        "job_id": job.id,
+        "status": job.get_status(),
+        "created_at": job.created_at,
+        "started_at": job.started_at,
+        "ended_at": job.ended_at,
+        "exc_info": job.exc_info[-2000:] if job.exc_info else None,
+    }
 
-        # Step 3: 배경 제거 (RVM cutout → WebM 투명 배경)
-        logger.info(f"[{video_id}] Step 3: 배경 제거 시작 (WebM 투명)")
-        temp_dir = tempfile.gettempdir()
-        cutout_path = os.path.join(temp_dir, f"{video_id}_cutout.webm")
-        run_rvm_cutout_in_worker(cropped_path, cutout_path, transparent=True)
-        logger.info(f"[{video_id}] Step 3: 배경 제거 완료: {cutout_path}")
 
-        # Step 4: 영상 자르기 (WebM 유지)
-        logger.info(f"[{video_id}] Step 4: 영상 자르기 시작")
-        idle_path, action_path = video_splitter.split_video_webm(cutout_path, video_id)
-        logger.info(f"[{video_id}] Step 4: 영상 자르기 완료. Idle: {idle_path}, Action: {action_path}")
+@router.get("/ai/queue/stats")
+async def get_queue_stats():
+    """RQ 큐 상태를 조회한다(운영/디버깅용)."""
+    if not is_rq_enabled():
+        raise HTTPException(status_code=400, detail="RQ is disabled (RQ_ENABLED=false)")
 
-        # Step 5: GCP 업로드
-        logger.info(f"[{video_id}] Step 5: GCP 업로드 시작")
-        idle_gcp_path = gcp_storage.upload_video(idle_path, video_id, "idle.webm")
-        action_gcp_path = gcp_storage.upload_video(action_path, video_id, "action.webm")
-        logger.info(f"[{video_id}] Step 5: GCP 업로드 완료")
-        logger.info(f"[{video_id}] idlePath: {idle_gcp_path}")
-        logger.info(f"[{video_id}] actionPath: {action_gcp_path}")
+    from rq.registry import StartedJobRegistry, FinishedJobRegistry, FailedJobRegistry, DeferredJobRegistry
 
-        # Step 6: Spring 완료 콜백
-        logger.info(f"[{video_id}] Step 6: Spring 완료 콜백 호출")
-        await spring_callback.send_complete_callback(video_id, idle_gcp_path, action_gcp_path)
-        logger.info(f"[{video_id}] 전체 파이프라인 성공적으로 완료.")
+    queue = get_queue()
+    started = StartedJobRegistry(queue=queue)
+    finished = FinishedJobRegistry(queue=queue)
+    failed = FailedJobRegistry(queue=queue)
+    deferred = DeferredJobRegistry(queue=queue)
 
-    except Exception as e:
-        # 실패 시 Spring에 FAILED 콜백
-        error_message = f"[{video_id}] 파이프라인 실패: {type(e).__name__} - {e}"
-        logger.error(error_message, exc_info=True)
-        await spring_callback.send_fail_callback(video_id, str(e))
+    workers = queue.workers
 
-    finally:
-        # 임시 파일 정리
-        logger.info(f"[{video_id}] 임시 파일 정리 시작")
-        cleaned_files = []
-        for path in [raw_video_path, cropped_path, cutout_path, idle_path, action_path]:
-            if path and os.path.exists(path):
-                try:
-                    os.remove(path)
-                    cleaned_files.append(path)
-                except OSError as e:
-                    logger.error(f"[{video_id}] 임시 파일 삭제 실패 {path}: {e}")
-        if cleaned_files:
-            logger.info(f"[{video_id}] 다음 임시 파일 정리 완료: {', '.join(cleaned_files)}")
+    return {
+        "queue": queue.name,
+        "queued": len(queue),
+        "started": len(started),
+        "finished": len(finished),
+        "failed": len(failed),
+        "deferred": len(deferred),
+        "workers": len(workers),
+        "worker_names": [w.name for w in workers],
+    }
 
 
 @router.get("/ai/api-keys/status")

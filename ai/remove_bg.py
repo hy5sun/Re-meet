@@ -3,6 +3,8 @@ import os
 import sys
 import subprocess
 import tempfile
+import threading
+import uuid
 import cv2
 import torch
 import numpy as np
@@ -19,6 +21,7 @@ _device = None
 _worker_process = None
 _request_queue = None
 _response_queue = None
+_worker_io_lock = threading.Lock()
 
 
 def _get_model():
@@ -45,17 +48,21 @@ def _worker_loop(request_queue, response_queue):
             if job is None:  # 종료 신호
                 break
 
-            input_path, output_path, transparent = job
+            if len(job) == 3:
+                job_id = None
+                input_path, output_path, transparent = job
+            else:
+                job_id, input_path, output_path, transparent = job
             try:
                 if transparent:
                     run_rvm_cutout_webm(input_path, output_path)
                 else:
                     run_rvm_cutout(input_path, output_path)
-                response_queue.put(("success", output_path))
+                response_queue.put(("success", job_id, output_path))
             except Exception as e:
-                response_queue.put(("error", str(e)))
+                response_queue.put(("error", job_id, str(e)))
         except Exception as e:
-            response_queue.put(("error", str(e)))
+            response_queue.put(("error", None, str(e)))
 
 
 def start_worker():
@@ -89,11 +96,25 @@ def run_rvm_cutout_in_worker(input_video_path: str, output_path: str, transparen
     if _worker_process is None or not _worker_process.is_alive():
         start_worker()
 
-    _request_queue.put((input_video_path, output_path, transparent))
-    try:
-        status, result = _response_queue.get(timeout=600)
-    except queue.Empty:
-        raise RuntimeError("RVM Worker timeout (600s)")
+    with _worker_io_lock:
+        while True:
+            try:
+                _response_queue.get_nowait()
+            except queue.Empty:
+                break
+
+        job_id = uuid.uuid4().hex
+        _request_queue.put((job_id, input_video_path, output_path, transparent))
+        try:
+            status, response_job_id, result = _response_queue.get(timeout=600)
+        except queue.Empty:
+            raise RuntimeError("RVM Worker timeout (600s)")
+
+    if response_job_id != job_id:
+        raise RuntimeError(
+            "RVM Worker response mismatch. "
+            f"expected={job_id}, got={response_job_id}"
+        )
 
     if status == "error":
         raise RuntimeError(f"RVM Worker Error: {result}")
@@ -220,7 +241,10 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
     rec = [None] * 4
     downsample_ratio = 0.25
 
-    print(f"[RVM] Step 1: Alpha matte 생성 중... frames={total_frames}, size={width}x{height}, fps={fps}")
+    print(
+        f"[RVM][{os.path.basename(output_path)}] Step 1: Alpha matte 생성 중... "
+        f"frames={total_frames}, size={width}x{height}, fps={fps}"
+    )
     with torch.no_grad():
         for _ in tqdm(range(total_frames)):
             ret, frame = cap.read()
@@ -240,10 +264,10 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
     if not os.path.exists(matte_path):
         raise RuntimeError(f"Alpha matte 생성 실패: {matte_path}")
 
-    print(f"[RVM] Step 1 완료: {matte_path}")
+    print(f"[RVM][{os.path.basename(output_path)}] Step 1 완료: {matte_path}")
 
     # Step 2: ffmpeg로 원본 + matte 합성해서 투명 WebM 생성
-    print(f"[RVM] Step 2: 투명 WebM 합성 중...")
+    print(f"[RVM][{os.path.basename(output_path)}] Step 2: 투명 WebM 합성 중...")
     cmd = [
         "ffmpeg",
         "-y",
@@ -274,7 +298,7 @@ def run_rvm_cutout_webm(input_video_path: str, output_path: str) -> str:
     if not os.path.exists(output_path):
         raise RuntimeError(f"WebM cutout 생성 실패: {output_path}")
 
-    print(f"[RVM] Step 2 완료: {output_path}")
+    print(f"[RVM][{os.path.basename(output_path)}] Step 2 완료: {output_path}")
     return output_path
 
 
