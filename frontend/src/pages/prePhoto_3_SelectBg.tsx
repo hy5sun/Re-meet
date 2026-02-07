@@ -80,14 +80,13 @@ export default function PrePhotoSelectBg() {
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
   useEffect(() => {
     if (!roomCode || !myUserId || !user || !user.nickname) return;
-    if (!isConnected) {
-      // joinRoom은 idempotent하게 설계되어 있음
-      joinRoom(roomCode, myUserId, user.nickname).catch(() => {
-        // 연결 실패 시 사용자에게 안내
-        alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
-      });
-    }
-  }, [roomCode, myUserId, user, isConnected, joinRoom]);
+
+    // ✅ joinRoom은 idempotent하므로 항상 호출해도 안전 (중복 연결 방지)
+    joinRoom(roomCode, myUserId, user.nickname).catch(() => {
+      // 연결 실패 시 사용자에게 안내
+      alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
+    });
+  }, [roomCode, myUserId, user]); // ✅ joinRoom 제거 (불필요한 재실행 방지)
 
   const speakingUser = useSpeakingUser(roomInfo);
   const [isRunning, setIsRunning] = useState(false);

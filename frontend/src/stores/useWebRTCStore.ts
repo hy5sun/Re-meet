@@ -223,6 +223,21 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     const actualUserId = userId || user.id;
     const actualNickname = nickname || user.nickname;
 
+    // ✅ idempotent: 이미 같은 방에 연결되어 있으면 즉시 리턴
+    const { isConnected, roomCode: currentRoomCode, signalingService } = get();
+    if (isConnected && currentRoomCode === roomCode && signalingService?.isConnected()) {
+      console.log('[WebRTCStore] 이미 연결되어 있음 - skip:', roomCode);
+      return;
+    }
+
+    // ✅ 다른 방이거나 연결이 끊긴 상태면 정리
+    if (isConnected || signalingService) {
+      console.log('[WebRTCStore] 기존 연결 정리 중...', { isConnected, currentRoomCode, targetRoomCode: roomCode });
+      get().leaveRoom();
+      // disconnect 완료 대기 (타이밍 race condition 방지)
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+
     const service = SignalingFactory.create();
 
     // ============================================
