@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Home, ChevronRight, Volume2 } from "lucide-react";
 import IconButton from "@/components/common/IconButton";
+import PeerAudio from "@/components/common/PeerAudio";
 import { useBackgroundRemoval } from "@/hooks/useBackgroundRemoval";
 import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
@@ -365,6 +366,7 @@ export default function PrePhotoSelectBg() {
 
   return (
     <div className="h-screen w-screen bg-[#1a1c23] text-white flex flex-col font-spoqa overflow-hidden select-none">
+      <PeerAudio />
       {/* 상단 헤더 */}
       <div className="relative w-full pt-16 px-16 flex justify-between items-start shrink-0 z-50">
         <div className="flex items-center gap-3">

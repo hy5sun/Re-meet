@@ -2,6 +2,7 @@ import { getRoomSession } from "@/api/sessionService";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Send, Loader2 } from "lucide-react";
+import PeerAudio from "@/components/common/PeerAudio";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
@@ -403,6 +404,7 @@ export default function PrePhotoWaitingPage() {
         backgroundPosition: "center",
       }}
     >
+      <PeerAudio />
       <div className="bg-black/50 p-8 rounded-xl text-center shadow-2xl">
         <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-400" />
         <h1 className="text-3xl font-bold mb-2">
