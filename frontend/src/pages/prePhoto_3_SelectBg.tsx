@@ -300,9 +300,26 @@ export default function PrePhotoSelectBg() {
     if (session) {
       const prevRoomInfo = useRoomStore.getState().roomInfo;
       if (prevRoomInfo) {
+        const mergedParticipants = prevRoomInfo.participants.map(p => {
+          const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
+          if (match) {
+            const merged = {
+              ...p,
+              id: match.userId,
+              isHost: match.host,
+            };
+            Object.keys(p).forEach(key => {
+              if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
+                merged[key] = match[key];
+              }
+            });
+            return merged;
+          }
+          return p;
+        });
         useRoomStore.getState().setRoomInfo({
           ...prevRoomInfo,
-          participants: session.participants ?? prevRoomInfo.participants,
+          participants: mergedParticipants,
         });
       }
     }
@@ -366,8 +383,11 @@ export default function PrePhotoSelectBg() {
           배경을 선택해 주세요
         </h1>
         <IconButton
-          onClick={() => {
+          onClick={async () => {
             if (window.confirm("정말 홈으로 이동하시겠습니까? 현재 방에서 나가게 됩니다.")) {
+              if (roomCode && typeof useWebRTCStore.getState().leaveRoom === "function") {
+                await useWebRTCStore.getState().leaveRoom(roomCode);
+              }
               if (typeof useRoomStore.getState().reset === "function") {
                 useRoomStore.getState().reset();
               }
