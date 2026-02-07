@@ -163,8 +163,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       
       if (!chromaKeySenderCanvasRef.current) {
         const canvas = document.createElement("canvas");
-        canvas.width = 640;
-        canvas.height = 480;
+        canvas.width = 800;
+        canvas.height = 600;
         chromaKeySenderCanvasRef.current = canvas;
       }
 

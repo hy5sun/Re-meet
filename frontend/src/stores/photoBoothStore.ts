@@ -21,21 +21,21 @@ interface VideoUrls {
  * - AI 동반자: 오른쪽에 427x480 배치
  * - 두 사람이 나란히 서있는 구도
  */
-const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
-  canvasWidth: 854,
-  canvasHeight: 480,
+export const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
+  canvasWidth: 920,
+  canvasHeight: 690,
   
   // 사용자 (왼쪽)
-  userWidth: 427,
+  userWidth: 390,
   userHeight: 480,
   userX: 0,
-  userY: 0,
+  userY: 190,
   
   // AI 동반자 (오른쪽)
-  companionWidth: 427,
+  companionWidth: 390,
   companionHeight: 480,
-  companionX: 427,
-  companionY: 0,
+  companionX: 300,
+  companionY: 190,
   
   targetFps: 30,
 };
