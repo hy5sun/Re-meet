@@ -23,6 +23,7 @@ import { FilterPanel } from "@/components/photoEditor/FilterPanel";
 import { StickerPanel } from "@/components/photoEditor/StickerPanel";
 import { DrawingToolbar } from "@/components/photoEditor/DrawingToolbar";
 import { uploadFinalImage } from "@/api/roomService";
+import { getRoomSession } from "@/api/sessionService";
 import Button from "@/components/common/Button";
 
 export const PhotoDecoratePage: React.FC = () => {
@@ -60,12 +61,24 @@ export const PhotoDecoratePage: React.FC = () => {
   }, [imageUrl, roomCode, navigate]);
 
   // --- 단계 이동 로직 ---
-  const handleGoToResult = () => {
+  const handleGoToResult = async () => {
     if (!isHost) { alert("방장만 진행 가능합니다."); return; }
     if (!isUploadComplete) { 
       if (!window.confirm("저장하지 않고 넘어가면 꾸민 사진이 반영되지 않습니다. 진행할까요?")) return; 
     }
-    
+    // --- [NEW] stage 전환 전 session 동기화 ---
+    if (roomCode) {
+      const session = await getRoomSession(roomCode);
+      if (session) {
+        const prevRoomInfo = useRoomStore.getState().roomInfo;
+        if (prevRoomInfo) {
+          useRoomStore.getState().setRoomInfo({
+            ...prevRoomInfo,
+            participants: session.participants ?? prevRoomInfo.participants,
+          });
+        }
+      }
+    }
     // 단계 변경 신호 전송 및 이동
     sendToAll("stage-change", { stage: "result" });
     nextStage();

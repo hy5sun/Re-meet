@@ -12,6 +12,7 @@ import { usePhotoCapture } from "@/hooks/usePhotoCapture";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import { getLatestBackground } from "@/api/backgroundService";
 import { uploadCutOriginal, uploadCutEnhanced, getRoomCuts } from "@/api/roomService";
+import { getRoomSession } from "@/api/sessionService";
 import { getAvatarVideo } from "@/api/avatarService";
 
 export const PhotoBoothPage: React.FC = () => {
@@ -455,7 +456,7 @@ export const PhotoBoothPage: React.FC = () => {
   // 사진 촬영
   const handleCapture = captureWithCountdown;
 
-  // ✅ 사진 꾸미러 가기: 화질 향상 후 다음 페이지로 이동
+  // ✅ 사진 꾸미러 가기: 화질 향상 후 다음 페이지로 이동 (stage 전환 전 session 동기화)
   const handleGoToDecorate = async () => {
     console.log('[PhotoBoothPage] 🎨 handleGoToDecorate 호출', {
       isHost,
@@ -478,6 +479,20 @@ export const PhotoBoothPage: React.FC = () => {
     try {
       setErrorMsg(null);
       setIsEnhanceFailed(false);
+
+      // --- [NEW] stage 전환 전 session 동기화 ---
+      const session = await getRoomSession(roomCode);
+      if (session) {
+        // RoomInfo 전체를 session 데이터로 갱신 (RoomInfo 타입 보장)
+        const prevRoomInfo = useRoomStore.getState().roomInfo;
+        if (prevRoomInfo) {
+          useRoomStore.getState().setRoomInfo({
+            ...prevRoomInfo,
+            participants: session.participants ?? prevRoomInfo.participants,
+            // 필요시 session의 다른 필드도 병합
+          });
+        }
+      }
 
       // Blob을 File로 변환
       const file = new File([latestPhoto.blob], `photo-${Date.now()}.jpg`, {
