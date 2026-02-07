@@ -3,11 +3,60 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useNavigate } from "react-router-dom";
 import { motion, useScroll, useSpring, useTransform } from "framer-motion";
-import { Camera, LogIn } from "lucide-react";
+import { Camera, LogIn, Users, Wand2, Palette, Share2, Sparkles } from "lucide-react";
 import LandingHeader from "@/components/common/LandingHeader";
 import JoinRoomModal from "@/components/modals/JoinRoomModal";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useUIStore } from "@/stores/uiStore";
+
+// 재사용 가능한 기능 소개 섹션 컴포넌트
+const FeatureSection = ({
+  title,
+  subtitle,
+  description,
+  icon: Icon,
+  align = "left",
+  delay = 0,
+}: {
+  title: string;
+  subtitle: string;
+  description: React.ReactNode;
+  icon: any;
+  align?: "left" | "right";
+  delay?: number;
+}) => {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 50, filter: "blur(10px)" }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      viewport={{ once: true, margin: "-100px" }}
+      transition={{ duration: 0.8, delay, ease: "easeOut" }}
+      className={`relative mx-auto max-w-5xl rounded-[3rem] border border-white/60 bg-white/30 p-10 shadow-xl shadow-sky-200/5 backdrop-blur-2xl md:p-16 ${
+        align === "right" ? "md:text-right" : "md:text-left"
+      }`}
+    >
+      <div className={`flex flex-col gap-6 md:flex-row ${align === "right" ? "md:flex-row-reverse" : ""}`}>
+        {/* 아이콘 영역 */}
+        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-white/50 shadow-inner ring-1 ring-white/60">
+          <Icon size={40} className="text-sky-500" strokeWidth={1.5} />
+        </div>
+
+        {/* 텍스트 영역 */}
+        <div className="flex flex-col justify-center">
+          <span className="mb-3 block text-xs font-bold uppercase tracking-[0.3em] text-sky-600">
+            {subtitle}
+          </span>
+          <h3 className="mb-4 text-3xl font-light leading-tight text-slate-900 md:text-4xl">
+            {title}
+          </h3>
+          <div className="text-lg font-normal leading-relaxed text-slate-600">
+            {description}
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+};
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -22,6 +71,7 @@ export default function Landing() {
   const contentOpacity = useTransform(smoothProgress, [0, 0.15], [0.4, 1]);
   const heroOpacity = useTransform(smoothProgress, [0, 0.1], [1, 0]);
   const heroY = useTransform(smoothProgress, [0, 0.1], [0, -40]);
+  const heroScale = useTransform(smoothProgress, [0, 0.15], [1, 0.9]);
 
   const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
   const [roomCode, setRoomCode] = useState("");
@@ -93,118 +143,165 @@ export default function Landing() {
 
       <LandingHeader />
 
-      <section className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center">
+      {/* Hero Section */}
+      <section className="relative z-10 flex min-h-screen flex-col items-center justify-center px-6">
         <motion.div
-          style={{ opacity: heroOpacity, y: heroY }}
+          style={{ opacity: heroOpacity, y: heroY, scale: heroScale }}
           className="text-center"
         >
-          <span className="mb-2 block text-xs font-bold uppercase tracking-[0.5em] text-sky-600">
-            NO Limit,
-          </span>
-          <h1 className="mb-8 text-[8vw] font-extralight leading-none tracking-tighter text-slate-900 md:text-[5vw]">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.2 }}
+          >
+            <span className="mb-4 block text-xs font-bold uppercase tracking-[0.6em] text-sky-600">
+              NO Limit, Connection
+            </span>
+          </motion.div>
+          
+          <motion.h1 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 1.2, ease: "circOut" }}
+            className="mb-8 text-[10vw] font-extralight leading-none tracking-tighter text-slate-900 md:text-[6vw]"
+          >
             Re:meet
-          </h1>
-          <p className="text-sm font-medium tracking-wide text-slate-500">
-            어디에 있든지 함께, AI 포토부스
-          </p>
+          </motion.h1>
+          
+          <motion.p 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 1, delay: 0.8 }}
+            className="text-base font-medium tracking-[0.1em] text-slate-500 md:text-lg"
+          >
+            거리를 넘어, 가장 나다운 모습으로 만나는 AI 포토부스
+          </motion.p>
+        </motion.div>
+
+        {/* 스크롤 유도 아이콘 */}
+        <motion.div
+          style={{ opacity: heroOpacity }}
+          animate={{ y: [0, 10, 0] }}
+          transition={{ duration: 2, repeat: Infinity }}
+          className="absolute bottom-32 left-1/2 -translate-x-1/2 text-slate-400"
+        >
+          <div className="h-12 w-[1px] bg-gradient-to-b from-slate-300 to-transparent mx-auto" />
         </motion.div>
       </section>
 
-      <div className="relative z-30 px-6 pb-40 pt-[85vh]">
-        <motion.div
-          style={{
-            filter: useTransform(contentBlur, (v) => `blur(${v}px)`),
-            opacity: contentOpacity,
-          }}
-          className="mx-auto max-w-4xl rounded-[4rem] border border-white/80 bg-white/40 p-16 shadow-2xl shadow-sky-300/10 backdrop-blur-3xl md:p-24"
-        >
-          <span className="mb-8 block text-xs font-bold uppercase tracking-[0.3em] text-sky-500">
-            Vivid Atmosphere
-          </span>
-          <h2 className="mb-6 text-4xl font-extralight leading-tight text-slate-900 md:text-5xl">
-            지금 이 순간을 더 특별하게,
-            <br />
-            <strong>우리만의 컷을 남겨요</strong>
-          </h2>
-          <p className="mb-12 max-w-2xl text-lg font-normal leading-relaxed text-slate-600">
-            간단한 준비만 하면 바로 시작할 수 있어요.
-            <br />
-            혼자 찍기, 함께 찍기 모두 자연스럽게 이어집니다.
-          </p>
+      {/* Contents Section */}
+      <div className="relative z-30 flex flex-col gap-12 px-6 pb-60 md:gap-24 md:px-12">
+        
+        {/* Feature 1: Connection */}
+        <FeatureSection
+          icon={Users}
+          title="공간을 초월하는 만남"
+          subtitle="Real-time Connection"
+          description={
+            <>
+              서로 다른 공간에 있어도 괜찮아요.<br/>
+              <strong className="font-semibold text-slate-800">초저지연 WebRTC 기술</strong>로 
+              마치 옆에 있는 것처럼 생생하게 대화하며 촬영하세요.
+            </>
+          }
+          align="left"
+        />
 
-          <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-3xl border border-white/60 bg-linear-to-tr from-sky-400/20 to-white/50">
-            <span className="pl-[1.5em] text-xs font-bold uppercase tracking-[1.5em] text-sky-400">
-              Deep Sky Fluid
-            </span>
-          </div>
-        </motion.div>
+        {/* Feature 2: AI Technology */}
+        <FeatureSection
+          icon={Wand2}
+          title="상상을 현실로 만드는 AI"
+          subtitle="AI Enhancement"
+          description={
+            <>
+              단순한 합성이 아닙니다.<br/>
+              <strong className="font-semibold text-slate-800">AI 배경 제거와 화질 개선 기술</strong>이
+              여러분의 모습을 가장 돋보이게 만들어줍니다.
+            </>
+          }
+          align="right"
+        />
+
+        {/* Feature 3: Decoration */}
+        <FeatureSection
+          icon={Palette}
+          title="나만의 감성으로 꾸미기"
+          subtitle="Custom Decoration"
+          description={
+            <>
+              촬영 후에는 스티커와 펜으로 자유롭게 꾸며보세요.<br/>
+              친구들과 함께 만든 추억을 <strong className="font-semibold text-slate-800">더 특별한 네 컷 사진</strong>으로 완성할 수 있습니다.
+            </>
+          }
+          align="left"
+        />
+
+        {/* Feature 4: Memory */}
+        <FeatureSection
+          icon={Sparkles}
+          title="소중한 순간의 기록"
+          subtitle="Keep Your Moment"
+          description={
+            <>
+              완성된 사진은 고화질로 저장하고 언제든 꺼내볼 수 있어요.<br/>
+              잊지 못할 지금 이 순간을 Re:meet과 함께 영원히 간직하세요.
+            </>
+          }
+          align="right"
+        />
+
       </div>
 
+      {/* Floating Action Buttons */}
       <div className="fixed bottom-12 left-0 z-50 flex w-full justify-center px-6">
         <div className="flex flex-col items-center gap-4 sm:flex-row">
-
-          {/* 기존 주요 버튼들 */}
           <motion.button
             onClick={() => {
               if (!isAuthenticated) {
-                openLoginModal(); // 로그인 모달 띄우기
+                openLoginModal();
                 return;
               }
               navigate("/pre-photo/select-ai");
             }}
             whileHover={{
               scale: 1.05,
-              y: -8,
-              backgroundColor: "rgba(255, 255, 255, 0.25)",
-              borderColor: "rgba(255, 255, 255, 0.9)",
-              boxShadow: "0 40px 70px -20px rgba(15, 23, 42, 0.3)",
+              y: -5,
+              backgroundColor: "rgba(255, 255, 255, 0.4)",
             }}
             whileTap={{ scale: 0.98 }}
-            transition={{ type: "tween", duration: 0.15 }}
-            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-2xl backdrop-saturate-[1.3]"
-            style={{
-              boxShadow:
-                "0 10px 48px -20px rgba(15, 23, 42, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.5)",
-            }}
+            className="group flex min-w-[200px] items-center justify-center gap-3 rounded-full border border-white/60 bg-white/20 px-8 py-4 shadow-[0_8px_32px_0_rgba(31,38,135,0.15)] backdrop-blur-xl transition-all"
           >
             <Camera
-              size={22}
-              className="text-slate-900/40 transition-colors duration-200 group-hover:text-sky-600"
+              size={20}
+              className="text-slate-600 transition-colors group-hover:text-sky-600"
             />
-            <span className="text-sm font-bold uppercase tracking-[0.2em] text-slate-900/70">
-              사진 찍으러 가기
+            <span className="text-sm font-bold uppercase tracking-widest text-slate-700 group-hover:text-slate-900">
+              새로 만들기
             </span>
           </motion.button>
 
           <motion.button
             onClick={() => {
               if (!isAuthenticated) {
-                openLoginModal(); // 로그인 모달 띄우기
+                openLoginModal();
                 return;
               }
               setIsJoinModalOpen(true);
             }}
             whileHover={{
               scale: 1.05,
-              y: -8,
-              backgroundColor: "rgba(255, 255, 255, 0.25)",
-              borderColor: "rgba(255, 255, 255, 0.9)",
-              boxShadow: "0 40px 70px -20px rgba(15, 23, 42, 0.3)",
+              y: -5,
+              backgroundColor: "rgba(255, 255, 255, 0.4)",
             }}
             whileTap={{ scale: 0.98 }}
-            transition={{ type: "tween", duration: 0.15 }}
-            className="group flex items-center gap-4 rounded-full border border-white/40 border-t-white/70 bg-white/15 px-10 py-4 shadow-[0_12px_24px_-6px_rgba(15,23,42,0.2)] backdrop-blur-2xl backdrop-saturate-[1.3]"
-            style={{
-              boxShadow:
-                "0 10px 48px -20px rgba(15, 23, 42, 0.3), inset 0 1px 2px rgba(255, 255, 255, 0.5)",
-            }}
+            className="group flex min-w-[200px] items-center justify-center gap-3 rounded-full border border-white/60 bg-white/20 px-8 py-4 shadow-[0_8px_32px_0_rgba(31,38,135,0.15)] backdrop-blur-xl transition-all"
           >
             <LogIn
-              size={22}
-              className="text-slate-900/40 transition-colors duration-200 group-hover:text-sky-600"
+              size={20}
+              className="text-slate-600 transition-colors group-hover:text-sky-600"
             />
-            <span className="text-sm font-bold uppercase tracking-[0.2em] text-slate-900/70">
-              방 입장하기
+            <span className="text-sm font-bold uppercase tracking-widest text-slate-700 group-hover:text-slate-900">
+              참여하기
             </span>
           </motion.button>
         </div>
@@ -214,20 +311,19 @@ export default function Landing() {
         isOpen={isJoinModalOpen}
         onClose={() => {
           setIsJoinModalOpen(false);
-          setRoomCode(""); // 모달 닫을 때 입력값 초기화
+          setRoomCode("");
         }}
         value={roomCode}
         onChange={setRoomCode}
         onConfirm={async () => {
-          // 방 입장 로직 연결
           const trimmedCode = roomCode.trim();
           if (!trimmedCode) return;
           if (!isAuthenticated || !user) {
-            openLoginModal(); // 로그인 모달 띄우기
+            openLoginModal();
             return;
           }
           try {
-            setSessionRoomCode(trimmedCode); // store에 방 코드 저장
+            setSessionRoomCode(trimmedCode);
             await joinRoom(trimmedCode, user.id, user.nickname);
             setIsJoinModalOpen(false);
             setRoomCode("");
@@ -238,8 +334,8 @@ export default function Landing() {
         }}
       />
 
-      <footer className="relative z-30 py-20 text-center text-xs uppercase tracking-[0.4em] text-slate-300">
-        © 2026 re:meet studio
+      <footer className="relative z-30 py-12 text-center text-[10px] font-medium uppercase tracking-[0.3em] text-slate-400/60">
+        © 2026 re:meet studio. All rights reserved.
       </footer>
     </div>
   );

@@ -237,3 +237,38 @@ export const getRoomCuts = async (roomCode: string) => {
     throw error;
   }
 };
+
+/**
+ * 꾸미기 완료 후 최종 이미지 업로드
+ */
+export const uploadFinalImage = async (roomCode: string, file: File | Blob) => {
+  const formData = new FormData();
+  formData.append("image", file, "completed_photo.png");
+
+  const response = await apiClient.post(
+    `/rooms/${roomCode}/complete/image`, 
+    formData, 
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+  return response.data;
+};
+
+/**
+ * 내 결과물 조회 (신규)
+ */
+export const fetchMyResult = async (roomCode: string) => {
+  const response = await apiClient.get(`/rooms/${roomCode}/result/me`);
+  return response.data;
+};
+
+/**
+ * 방 전체 결과물 조회 (참가자 전원)
+ */
+export const fetchRoomResults = async (roomCode: string) => {
+  const response = await apiClient.get(`/rooms/${roomCode}/result`);
+  return response.data;
+};
