@@ -133,7 +133,10 @@ export const useRoomStore = create<RoomState>()(
       // Actions - 방 정보 관리
       setRoomInfo: (info) => {
         set((state) => {
-          let participants = info.participants || [];
+          let participants = (info.participants || []).map(p => ({
+            ...p,
+            nickname: typeof p.nickname === 'string' ? p.nickname : '',
+          }));
           let myUserId = state.myUserId;
           const myNickname = state.myNickname;
 
@@ -257,16 +260,19 @@ export const useRoomStore = create<RoomState>()(
           const exists = state.roomInfo.participants.some(
             (p) => p.id === participant.id
           );
-          
           if (exists) {
             console.warn(`참가자 ${participant.id}는 이미 존재합니다.`);
             return state;
           }
-          
+          // nickname 보정
+          const safeParticipant = {
+            ...participant,
+            nickname: typeof participant.nickname === 'string' ? participant.nickname : '',
+          };
           return {
             roomInfo: {
               ...state.roomInfo,
-              participants: [...state.roomInfo.participants, participant],
+              participants: [...state.roomInfo.participants, safeParticipant],
             },
           };
         });
