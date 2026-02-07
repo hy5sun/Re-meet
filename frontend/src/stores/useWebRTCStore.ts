@@ -583,6 +583,11 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         isConnected: true,
       });
 
+      // joinRoom ACK 성공 후, currentStage 복원
+      if (ack.currentStage) {
+        useSessionStore.getState().setStage(ack.currentStage as import("./useSessionStore").SessionStage);
+      }
+
       // Room Store에 내 정보 설정
       const roomStore = useRoomStore.getState();
       roomStore.setMyNickname(actualNickname);

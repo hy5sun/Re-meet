@@ -7,7 +7,6 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { createChatSession, sendChatMessage } from "@/api/chatService";
-import { getRoomInfo } from "@/api/roomService";
 import { getAvatarVideoStatus } from "@/api/avatarService";
 import { prefetchAvatarVoice, scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
@@ -29,7 +28,6 @@ export default function PrePhotoWaitingPage() {
   // Room
   const {
     roomInfo,
-    setRoomInfo,
     myUserId: storeMyUserId,
     setMyUserId,
     setMyNickname,
@@ -84,45 +82,21 @@ export default function PrePhotoWaitingPage() {
   const initialStageRef = useRef<string | null>(null);
   const stageChangedRef = useRef(false);
 
-  // Room Info (주기적 갱신 X, WebSocket 의존)
+  // Room Info (초기 1회 조회, WebSocket 의존)
   useRoomInfo(roomCode, 0);
-
-  // 방 정보가 없으면 조회 (videoId 확인용)
-  useEffect(() => {
-    if (!roomCode || roomInfo) return;
-
-    const fetchRoom = async () => {
-      try {
-        const info = await getRoomInfo(roomCode);
-        setRoomInfo(info);
-      } catch (error) {
-        setErrorMsg("방 정보를 불러오지 못했습니다.");
-      }
-    };
-
-    fetchRoom();
-  }, [roomCode, roomInfo, setRoomInfo]);
 
   // AI 영상 상태 조회 (5초 간격) - 호스트만
   useEffect(() => {
     if (!isHostMemo) return;
     const videoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId ?? null;
 
-    console.log("[WaitingPage] roomInfo:", roomInfo);
-    console.log("[WaitingPage] videoId:", videoId);
-
-    if (!videoId) {
-      console.log("[WaitingPage] videoId 없음 - 폴링 스킵");
-      return;
-    }
+    if (!videoId) return;
 
     let cancelled = false;
 
     const fetchStatus = async () => {
       try {
-        console.log("[WaitingPage] 영상 상태 조회 중:", videoId);
         const data = await getAvatarVideoStatus(videoId);
-        console.log("[WaitingPage] 영상 상태 응답:", data);
         if (!cancelled) {
           setVideoStatus(data);
           setErrorMsg(null);
@@ -261,7 +235,6 @@ export default function PrePhotoWaitingPage() {
   useEffect(() => {
     if (initialStageRef.current === null) {
       initialStageRef.current = currentStage;
-      console.log("[WaitingPage] 초기 stage 저장:", currentStage);
     }
   }, []);
 
@@ -269,19 +242,18 @@ export default function PrePhotoWaitingPage() {
   useEffect(() => {
     if (initialStageRef.current !== null && currentStage !== initialStageRef.current) {
       stageChangedRef.current = true;
-      console.log("[WaitingPage] stage 변경 감지:", initialStageRef.current, "->", currentStage);
     }
   }, [currentStage]);
 
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
   useEffect(() => {
-    if (!roomCode || !myUserId || !user || !user.nickname) return;
+    if (!roomCode || !myUserId || !user?.nickname) return;
 
-    // ✅ joinRoom은 idempotent하므로 항상 호출해도 안전 (중복 연결 방지)
     joinRoom(roomCode, myUserId, user.nickname).catch(() => {
       alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
     });
-  }, [roomCode, myUserId, user]); // ✅ joinRoom 제거 (불필요한 재실행 방지)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- joinRoom은 store 함수로 매번 새 참조, 포함 시 무한 재실행
+  }, [roomCode, myUserId, user?.id, user?.nickname]);
 
   // 초기화: 내 정보 store에 반영
   useEffect(() => {
@@ -293,29 +265,19 @@ export default function PrePhotoWaitingPage() {
 
   // 스테이지 변경 감지: 게스트만 자동 이동 (호스트는 버튼으로만 이동)
   useEffect(() => {
-    console.log("[WaitingPage] currentStage:", currentStage);
-    console.log("[WaitingPage] videoStatus:", videoStatus);
-    console.log("[WaitingPage] stageChanged:", stageChangedRef.current);
-
     if (currentStage !== "booth" && currentStage !== "waiting-booth") return;
 
     // 게스트: 호스트가 "booth" stage를 보내면 자동 이동
     if (!isHostMemo) {
       if (currentStage !== "booth") return;
-      if (!stageChangedRef.current) {
-        console.log("[WaitingPage] 게스트: stage가 아직 변경되지 않음 - 이동 대기");
-        return;
-      }
-      console.log("[WaitingPage] 게스트: stage 변경 감지됨 - /booth로 이동");
+      if (!stageChangedRef.current) return;
       playGettingReady();
       navigate("/booth");
       return;
     }
 
-    // 호스트: 버튼을 눌러야만 이동 (자동 이동 안 함)
-    // FAILED 상태일 때만 에러 메시지 표시
+    // 호스트: FAILED 상태일 때만 에러 메시지 표시
     if (currentStage === "waiting-booth" && videoStatus?.status === "FAILED") {
-      console.log("[WaitingPage] FAILED");
       setErrorMsg("AI 영상 생성에 실패했습니다.");
     }
   }, [currentStage, videoStatus, navigate, isHostMemo, playGettingReady]);
@@ -331,7 +293,7 @@ export default function PrePhotoWaitingPage() {
     isChatReady && !isChatLoading && chatInput.trim().length > 0;
 
   const handleNext = async () => {
-    if (!isHostMemo) return;
+    if (!isHostMemo || loading) return;
     if (!isVideoReady) {
       setErrorMsg("AI 영상 생성 중입니다. 완료 후 이동할 수 있습니다.");
       return;

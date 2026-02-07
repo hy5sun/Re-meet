@@ -66,6 +66,7 @@ export default function PrePhotoWaitingRoom() {
   const [isInviteModalOpen, setInviteModalOpen] = useState(false);
   const [myReady, setMyReady] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const greetingEntryAtRef = useRef<number>(Date.now());
   const greetingScheduledRef = useRef(false);
@@ -303,18 +304,15 @@ export default function PrePhotoWaitingRoom() {
    * 게임 시작 (방장 전용, 모든 참가자 ready 시에만)
    */
   const handleStart = async () => {
-    if (!isHostMemo) {
-      alert("방장만 시작할 수 있습니다.");
-      return;
-    }
+    if (!isHostMemo || isStarting) return;
 
-    // 모든 참가자가 ready 상태인지 확인
     const allReady = roomInfo!.participants.length > 0 && roomInfo!.participants.every((p) => p.ready);
     if (!allReady) {
       alert("모든 참가자가 준비 완료해야 다음 단계로 넘어갈 수 있습니다.");
       return;
     }
 
+    setIsStarting(true);
     // ✅ 1. 먼저 모든 참가자에게 메시지 전송 (방장 본인 포함)
     useWebRTCStore.getState().sendToAll("stage-change", { stage: "select-bg" });
     // ...existing code...
@@ -563,13 +561,13 @@ export default function PrePhotoWaitingRoom() {
             {isHostMemo && (
               <button
                 className={`px-[2.5rem] py-4 rounded-2xl text-[0.9rem] font-black tracking-widest transition-all duration-300 shadow-xl uppercase
-                  ${roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
+                  ${!isStarting && roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
                     ? "bg-sky-500 text-white hover:bg-slate-800 active:scale-95"
                     : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"}`}
                 onClick={handleStart}
-                disabled={!(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
+                disabled={isStarting || !(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
               >
-                다음 단계로 넘어가기
+                {isStarting ? "이동 중..." : "다음 단계로 넘어가기"}
               </button>
             )}
           </div>

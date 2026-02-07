@@ -10,6 +10,9 @@ type VoiceScheduleOptions = VoiceRetryOptions & {
   delayMs?: number;
 };
 
+const NOT_FOUND = Symbol("NOT_FOUND");
+type FetchResult = string | null | typeof NOT_FOUND;
+
 const voiceCache = new Map<string, string>();
 let activeAudio: HTMLAudioElement | null = null;
 
@@ -55,31 +58,28 @@ const getErrorStatus = (error: unknown): number | undefined => {
 const fetchVoiceUrl = async (
   avatarId: string,
   type: AvatarVoiceType,
-): Promise<string | null> => {
+): Promise<FetchResult> => {
   const key = cacheKey(avatarId, type);
   const cached = voiceCache.get(key);
   if (cached) return cached;
 
   try {
-    console.log("[voice] fetch start:", { avatarId, type });
     const data = await getAvatarVoice(avatarId, type);
     if (data?.voiceUrl) {
       voiceCache.set(key, data.voiceUrl);
-      console.log("[voice] fetch success:", data.voiceUrl);
       return data.voiceUrl;
     }
-    console.warn("[voice] fetch returned empty url");
     return null;
   } catch (error) {
     const status = getErrorStatus(error);
     if (status === 404) {
-      console.log("[voice] not ready (404)");
-      return null;
+      return NOT_FOUND;
     }
-    console.warn("[voice] fetch failed:", error);
     throw error;
   }
 };
+
+const MAX_NOT_FOUND_RETRIES = 3;
 
 export const prefetchAvatarVoice = (
   avatarId: string,
@@ -91,23 +91,28 @@ export const prefetchAvatarVoice = (
   const startAt = Date.now();
   let cancelled = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  console.log("[voice] prefetch start:", { avatarId, type });
+  let notFoundCount = 0;
 
   const attempt = async () => {
     if (cancelled) return;
-
-    const elapsed = Date.now() - startAt;
-    if (elapsed > maxWaitMs) return;
+    if (Date.now() - startAt > maxWaitMs) return;
 
     try {
-      const url = await fetchVoiceUrl(avatarId, type);
+      const result = await fetchVoiceUrl(avatarId, type);
       if (cancelled) return;
-      if (!url) {
-        console.log("[voice] prefetch retry in", retryIntervalMs, "ms");
+
+      if (result === NOT_FOUND) {
+        notFoundCount++;
+        if (notFoundCount >= MAX_NOT_FOUND_RETRIES) {
+          console.log("[voice] prefetch stopped: 404 x", notFoundCount);
+          return;
+        }
+        timer = setTimeout(attempt, retryIntervalMs);
+      } else if (!result) {
         timer = setTimeout(attempt, retryIntervalMs);
       }
-    } catch (error) {
-      console.warn("[voice] prefetch failed:", error);
+    } catch {
+      // non-404 error: stop retrying
     }
   };
 
@@ -131,33 +136,39 @@ export const scheduleAvatarVoice = (
   const targetTime = startAt + delayMs;
   let cancelled = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  console.log("[voice] schedule start:", { avatarId, type, delayMs });
+  let notFoundCount = 0;
 
   const attempt = async () => {
     if (cancelled) return;
-
-    const elapsed = Date.now() - startAt;
-    if (elapsed > maxWaitMs) return;
+    if (Date.now() - startAt > maxWaitMs) return;
 
     try {
-      const url = await fetchVoiceUrl(avatarId, type);
+      const result = await fetchVoiceUrl(avatarId, type);
       if (cancelled) return;
 
-      if (!url) {
-        console.log("[voice] schedule retry in", retryIntervalMs, "ms");
+      if (result === NOT_FOUND) {
+        notFoundCount++;
+        if (notFoundCount >= MAX_NOT_FOUND_RETRIES) {
+          console.log("[voice] schedule stopped: 404 x", notFoundCount);
+          return;
+        }
+        timer = setTimeout(attempt, retryIntervalMs);
+        return;
+      }
+
+      if (!result) {
         timer = setTimeout(attempt, retryIntervalMs);
         return;
       }
 
       const waitMs = Math.max(0, targetTime - Date.now());
-      console.log("[voice] scheduled in", waitMs, "ms");
       timer = setTimeout(() => {
         if (!cancelled) {
-          playAudioUrl(url);
+          playAudioUrl(result);
         }
       }, waitMs);
-    } catch (error) {
-      console.warn("[voice] schedule failed:", error);
+    } catch {
+      // non-404 error: stop retrying
     }
   };
 
