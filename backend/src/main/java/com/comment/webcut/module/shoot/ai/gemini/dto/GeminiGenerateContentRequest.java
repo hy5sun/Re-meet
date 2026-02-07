@@ -33,7 +33,25 @@ public record GeminiGenerateContentRequest(
 
 	public record GenerationConfig(
 		@JsonProperty("response_modalities")
-		List<String> responseModalities) {
+		List<String> responseModalities,
+		Double temperature,
+		@JsonProperty("top_p")
+		Double topP,
+		@JsonProperty("top_k")
+		Integer topK,
+		@JsonProperty("candidate_count")
+		Integer candidateCount,
+		@JsonProperty("response_mime_type")
+		String responseMimeType,
+		@JsonProperty("image_config")
+		ImageConfig imageConfig) {
+	}
+
+	public record ImageConfig(
+		@JsonProperty("aspect_ratio")
+		String aspectRatio,
+		@JsonProperty("image_size")
+		String imageSize) {
 	}
 
 	public static GeminiGenerateContentRequest of(String prompt, String imageMimeType, String imageBase64) {
@@ -43,6 +61,14 @@ public record GeminiGenerateContentRequest(
 					List.of(
 						Part.text(prompt),
 						Part.image(imageMimeType, imageBase64)))),
-			new GenerationConfig(List.of("IMAGE")));
+			new GenerationConfig(
+				List.of("IMAGE"),
+				0.2, // temperature - 낮춰서 프롬프트 테스트 안정화
+				null, // topP - 기본값 사용
+				null, // topK - 기본값 사용
+				null, // candidateCount - 기본값 사용
+				null, // responseMimeType - 기본값 사용
+				new ImageConfig("3:4", null) // aspectRatio: 3:4 (600x800 입력에 맞춤)
+			));
 	}
 }
