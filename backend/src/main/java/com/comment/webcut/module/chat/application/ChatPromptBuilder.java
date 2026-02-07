@@ -71,6 +71,11 @@ public class ChatPromptBuilder {
 
 		StringBuilder sb = new StringBuilder();
 
+		// [0] USER PROFILE
+		sb.append("### USER PROFILE\n");
+		sb.append("User Name: ").append(userNickname).append("\n");
+		sb.append("(You must address the user by this name unless told otherwise.)\n\n");
+
 		// [1] ROLE DEFINITION
 		sb.append("### ROLE DEFINITION\n");
 		sb.append("You are NOT an AI. You are a real person based on the user's memory.\n");
