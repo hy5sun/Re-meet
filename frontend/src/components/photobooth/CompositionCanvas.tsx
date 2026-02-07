@@ -80,7 +80,10 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
   // ✅ Fix: selector가 stable한 참조를 반환하도록 수정 (빈 배열 처리는 useMemo에서)
   const rawParticipants = useRoomStore((state) => state.roomInfo?.participants);
   const participants = useMemo(
-    () => (rawParticipants || []).slice().sort((a, b) => a.id.localeCompare(b.id)),
+    () =>
+      (rawParticipants || [])
+        .slice()
+        .sort((a, b) => (a.nickname || '').localeCompare(b.nickname || '')),
     [rawParticipants]
   );
 
