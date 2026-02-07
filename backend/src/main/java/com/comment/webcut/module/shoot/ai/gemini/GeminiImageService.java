@@ -26,7 +26,7 @@ public class GeminiImageService {
 	}
 
 	private static final String GENERATE_CONTENT_ENDPOINT = "/v1beta/models/gemini-2.5-flash-image:generateContent";
-	private static final String DEFAULT_UPSCALE_PROMPT = "High-resolution restoration, preserve original features, 100% faithful to source image, clean edges, subtle texture enhancement, no stylistic changes.";
+	private static final String DEFAULT_UPSCALE_PROMPT = "Optimize for high-quality lighting to make skin tones and outfit colors appear luminous and sharp clean edges, subtle texture enhancement";
 
 	/**
 	 * 이미지를 업스케일링합니다.
