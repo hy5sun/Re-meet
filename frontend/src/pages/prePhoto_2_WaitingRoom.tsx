@@ -238,7 +238,9 @@ export default function PrePhotoWaitingRoom() {
     return () => {
       cancelled = true;
       stopStream();
-      leaveRoom();
+      // leaveRoom은 방을 완전히 떠날 때만 호출 (예: 홈 이동, 로그아웃, 방 코드 변경 등)
+      // 단순 스테이지 이동(배경선택 등)에서는 leaveRoom 호출하지 않음
+      // 예시: if (window.location.pathname === '/' || !roomCode) leaveRoom();
       resetHasJoined();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -321,9 +323,26 @@ export default function PrePhotoWaitingRoom() {
       if (session) {
         const prevRoomInfo = useRoomStore.getState().roomInfo;
         if (prevRoomInfo) {
+          const mergedParticipants = prevRoomInfo.participants.map(p => {
+            const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
+            if (match) {
+              const merged = {
+                ...p,
+                id: match.userId,
+                isHost: match.host,
+              };
+              Object.keys(p).forEach(key => {
+                if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
+                  merged[key] = match[key];
+                }
+              });
+              return merged;
+            }
+            return p;
+          });
           useRoomStore.getState().setRoomInfo({
             ...prevRoomInfo,
-            participants: session.participants ?? prevRoomInfo.participants,
+            participants: mergedParticipants,
           });
         }
       }
@@ -384,7 +403,12 @@ export default function PrePhotoWaitingRoom() {
         <StepIndicator type="prePhoto" steps={[]} currentStep={0} />
         <button
           type="button"
-          onClick={() => navigate("/")}
+          onClick={async () => {
+            if (roomCode && typeof leaveRoom === "function") {
+              await leaveRoom(roomCode);
+            }
+            navigate("/");
+          }}
           className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
         >
           Re:meet

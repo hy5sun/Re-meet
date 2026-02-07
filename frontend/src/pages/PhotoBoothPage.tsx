@@ -483,13 +483,28 @@ export const PhotoBoothPage: React.FC = () => {
       // --- [NEW] stage 전환 전 session 동기화 ---
       const session = await getRoomSession(roomCode);
       if (session) {
-        // RoomInfo 전체를 session 데이터로 갱신 (RoomInfo 타입 보장)
         const prevRoomInfo = useRoomStore.getState().roomInfo;
         if (prevRoomInfo) {
+          const mergedParticipants = prevRoomInfo.participants.map(p => {
+            const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
+            if (match) {
+              const merged = {
+                ...p,
+                id: match.userId,
+                isHost: match.host,
+              };
+              Object.keys(p).forEach(key => {
+                if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
+                  merged[key] = match[key];
+                }
+              });
+              return merged;
+            }
+            return p;
+          });
           useRoomStore.getState().setRoomInfo({
             ...prevRoomInfo,
-            participants: session.participants ?? prevRoomInfo.participants,
-            // 필요시 session의 다른 필드도 병합
+            participants: mergedParticipants,
           });
         }
       }

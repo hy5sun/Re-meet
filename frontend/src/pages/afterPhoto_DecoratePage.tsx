@@ -72,9 +72,26 @@ export const PhotoDecoratePage: React.FC = () => {
       if (session) {
         const prevRoomInfo = useRoomStore.getState().roomInfo;
         if (prevRoomInfo) {
+          const mergedParticipants = prevRoomInfo.participants.map(p => {
+            const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
+            if (match) {
+              const merged = {
+                ...p,
+                id: match.userId,
+                isHost: match.host,
+              };
+              Object.keys(p).forEach(key => {
+                if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
+                  merged[key] = match[key];
+                }
+              });
+              return merged;
+            }
+            return p;
+          });
           useRoomStore.getState().setRoomInfo({
             ...prevRoomInfo,
-            participants: session.participants ?? prevRoomInfo.participants,
+            participants: mergedParticipants,
           });
         }
       }

@@ -318,9 +318,29 @@ export default function PrePhotoWaitingPage() {
     if (session) {
       const prevRoomInfo = useRoomStore.getState().roomInfo;
       if (prevRoomInfo) {
+        // 병합: id, isHost는 무조건 덮어쓰기, 나머지는 RoomStore에 있는 필드만 session 값으로 덮어쓰기
+        const mergedParticipants = prevRoomInfo.participants.map(p => {
+          const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
+          if (match) {
+            // id, isHost는 반드시 덮어쓰기
+            const merged = {
+              ...p,
+              id: match.userId,
+              isHost: match.host,
+            };
+            // RoomStore participant에 있는 필드만 session 값으로 덮어쓰기
+            Object.keys(p).forEach(key => {
+              if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
+                merged[key] = match[key];
+              }
+            });
+            return merged;
+          }
+          return p;
+        });
         useRoomStore.getState().setRoomInfo({
           ...prevRoomInfo,
-          participants: session.participants ?? prevRoomInfo.participants,
+          participants: mergedParticipants,
         });
       }
     }
