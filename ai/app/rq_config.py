@@ -79,6 +79,9 @@ def get_queue() -> Queue:
     if _queue is not None:
         return _queue
 
+    is_async_mode = is_rq_enabled()
+    print(f"RQ Config: is_async={is_async_mode}")
+
     queue_name = os.getenv("RQ_QUEUE_NAME", "video_generation")
-    _queue = Queue(queue_name, connection=get_redis_connection())
+    _queue = Queue(name=queue_name, is_async=is_async_mode, connection=get_redis_connection())
     return _queue
