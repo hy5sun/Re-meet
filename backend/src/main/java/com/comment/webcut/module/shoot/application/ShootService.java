@@ -17,13 +17,13 @@ import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.storage.application.FileStorageService;
 import com.comment.webcut.common.util.FileUtils;
 import com.comment.webcut.module.room.domain.Room;
-import com.comment.webcut.module.room.domain.RoomParticipant;
 import com.comment.webcut.module.room.infrastructure.RoomParticipantRepository;
 import com.comment.webcut.module.room.infrastructure.RoomRepository;
 import com.comment.webcut.module.shoot.ai.gemini.GeminiImageService;
 import com.comment.webcut.module.shoot.domain.CaptureCut;
 import com.comment.webcut.module.shoot.domain.ShootResult;
 import com.comment.webcut.module.shoot.dto.response.CaptureCutResponse;
+import com.comment.webcut.module.shoot.dto.response.RoomShootResultResponse;
 import com.comment.webcut.module.shoot.dto.response.ShootResultResponse;
 import com.comment.webcut.module.shoot.infrastructure.CaptureCutRepository;
 import com.comment.webcut.module.shoot.infrastructure.ShootResultRepository;
@@ -158,17 +158,18 @@ public class ShootService {
 	@Transactional
 	public ShootResultResponse uploadFinalImage(String roomCode, UUID memberId, MultipartFile finalImage) {
 		Room room = getRoomByCode(roomCode);
-		validateHost(room, memberId);
+		validateParticipant(room.getId(), memberId);
 
 		String finalImageUrl = fileStorageService.store(finalImage, RESULTS_DIRECTORY);
 
-		ShootResult shootResult = shootResultRepository.findByRoomId(room.getId())
+		ShootResult shootResult = shootResultRepository.findByRoomIdAndMemberId(room.getId(), memberId)
 			.map(existing -> {
 				existing.updateFinalImageUrl(finalImageUrl);
 				return existing;
 			})
 			.orElseGet(() -> ShootResult.builder()
 				.roomId(room.getId())
+				.memberId(memberId)
 				.finalImageUrl(finalImageUrl)
 				.build());
 
@@ -183,13 +184,14 @@ public class ShootService {
 
 		String timelapseUrl = fileStorageService.store(timelapse, TIMELAPSE_DIRECTORY);
 
-		ShootResult shootResult = shootResultRepository.findByRoomId(room.getId())
+		ShootResult shootResult = shootResultRepository.findByRoomIdAndMemberId(room.getId(), memberId)
 			.map(existing -> {
 				existing.updateTimelapseUrl(timelapseUrl);
 				return existing;
 			})
 			.orElseGet(() -> ShootResult.builder()
 				.roomId(room.getId())
+				.memberId(memberId)
 				.timelapseUrl(timelapseUrl)
 				.build());
 
@@ -198,10 +200,28 @@ public class ShootService {
 	}
 
 	@Transactional(readOnly = true)
-	public ShootResultResponse getShootResultByRoom(String roomCode) {
+	public RoomShootResultResponse getShootResultByRoom(String roomCode) {
 		Room room = getRoomByCode(roomCode);
+		List<ShootResult> results = shootResultRepository.findAllByRoomId(room.getId());
 
-		return shootResultRepository.findByRoomId(room.getId())
+		String timelapseUrl = results.stream()
+			.filter(r -> r.getMemberId().equals(room.getHostId()))
+			.findFirst()
+			.map(ShootResult::getTimelapseUrl)
+			.map(fileStorageService::getFullUrl)
+			.orElse(null);
+
+		List<ShootResultResponse> participantResults = results.stream()
+			.map(this::toShootResultResponse)
+			.toList();
+
+		return new RoomShootResultResponse(room.getId(), timelapseUrl, participantResults);
+	}
+
+	@Transactional(readOnly = true)
+	public ShootResultResponse getMyShootResult(String roomCode, UUID memberId) {
+		Room room = getRoomByCode(roomCode);
+		return shootResultRepository.findByRoomIdAndMemberId(room.getId(), memberId)
 			.map(this::toShootResultResponse)
 			.orElse(null);
 	}
@@ -211,16 +231,7 @@ public class ShootService {
 		int safePage = Math.max(page, 1);
 		int safeSize = Math.max(size, 1);
 
-		List<RoomParticipant> participations = roomParticipantRepository.findAllByMemberId(memberId);
-		if (participations.isEmpty()) {
-			return Collections.emptyList();
-		}
-
-		List<UUID> roomIds = participations.stream()
-			.map(RoomParticipant::getRoomId)
-			.toList();
-
-		List<ShootResult> allResults = shootResultRepository.findAllByRoomIdIn(roomIds);
+		List<ShootResult> allResults = shootResultRepository.findAllByMemberId(memberId);
 
 		int fromIndex = (safePage - 1) * safeSize;
 		if (fromIndex >= allResults.size()) {
@@ -244,6 +255,11 @@ public class ShootService {
 		}
 	}
 
+	private void validateParticipant(UUID roomId, UUID memberId) {
+		roomParticipantRepository.findByRoomIdAndMemberId(roomId, memberId)
+			.orElseThrow(() -> new BusinessException(ACCESS_DENIED));
+	}
+
 	private CaptureCutResponse toCaptureCutResponse(CaptureCut cut) {
 		return new CaptureCutResponse(
 			cut.getId(),
@@ -256,6 +272,7 @@ public class ShootService {
 		return new ShootResultResponse(
 			result.getId(),
 			result.getRoomId(),
+			result.getMemberId(),
 			fileStorageService.getFullUrl(result.getFinalImageUrl()),
 			fileStorageService.getFullUrl(result.getTimelapseUrl()),
 			result.getCreatedAt());

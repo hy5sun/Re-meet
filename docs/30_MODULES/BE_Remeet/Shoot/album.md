@@ -15,8 +15,6 @@ Method: GET
 | **Endpoint URI** | `/me/album` |
 | **Method** | `GET` |
 
-### **요청 예시**
-
 ### **공통 헤더(@RequestHeader)**
 
 | **이름** | **유형** | **필수/선택** | **설명** |
@@ -40,6 +38,7 @@ Method: GET
     {
       "resultId": "550e8400-e29b-41d4-a716-446655440001",
       "roomId": "550e8400-e29b-41d4-a716-446655440002",
+      "memberId": "550e8400-e29b-41d4-a716-446655440003",
       "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440001.jpg",
       "timelapseUrl": "https://storage.googleapis.com/remeet-storage/timelapse/550e8400-e29b-41d4-a716-446655440001.mp4",
       "createdAt": "2026-02-01T10:40:00"
@@ -47,6 +46,7 @@ Method: GET
     {
       "resultId": "550e8400-e29b-41d4-a716-446655440010",
       "roomId": "550e8400-e29b-41d4-a716-446655440011",
+      "memberId": "550e8400-e29b-41d4-a716-446655440003",
       "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440010.jpg",
       "timelapseUrl": null,
       "createdAt": "2026-01-30T15:20:00"
@@ -59,8 +59,7 @@ Method: GET
 ### **동작 방식**
 
 - 토큰에서 회원 정보를 추출하여 조회합니다
-- 해당 회원이 참여한 모든 방의 최종 결과물을 반환합니다
-- RoomParticipant 테이블을 통해 참여 이력을 조회합니다
+- 해당 회원이 직접 업로드한 최종 결과물을 반환합니다
 - 페이지네이션을 지원합니다
 
 ### **예외 상황 예시**
@@ -84,6 +83,7 @@ Method: GET
 | --- | --- | --- |
 | resultId | UUID | 최종 결과물 ID |
 | roomId | UUID | 촬영이 진행된 방 ID |
+| memberId | UUID | 업로드한 참가자 ID |
 | finalImageUrl | String | 최종 이미지 URL - 절대경로 (null 가능) |
 | timelapseUrl | String | 타임랩스 동영상 URL - 절대경로 (null 가능) |
 | createdAt | LocalDateTime | 생성 시간 |

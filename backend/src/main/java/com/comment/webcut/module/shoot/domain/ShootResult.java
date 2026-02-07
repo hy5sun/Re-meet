@@ -12,7 +12,9 @@ import com.comment.webcut.common.domain.BaseCreatedTimeEntity;
 import lombok.*;
 
 @Entity
-@Table(name = "shoot_results")
+@Table(name = "shoot_results", uniqueConstraints = {
+	@UniqueConstraint(columnNames = {"roomId", "memberId"})
+})
 @Getter
 @Builder
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -27,6 +29,9 @@ public class ShootResult extends BaseCreatedTimeEntity {
 
 	@Column(nullable = false, columnDefinition = "BINARY(16)")
 	private UUID roomId;
+
+	@Column(nullable = false, columnDefinition = "BINARY(16)")
+	private UUID memberId;
 
 	@Column(nullable = true)
 	private String finalImageUrl;

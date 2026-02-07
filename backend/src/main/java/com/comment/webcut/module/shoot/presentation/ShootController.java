@@ -14,6 +14,7 @@ import com.comment.webcut.common.auth.annotation.Login;
 import com.comment.webcut.common.web.response.Response;
 import com.comment.webcut.module.shoot.application.ShootService;
 import com.comment.webcut.module.shoot.dto.response.CaptureCutResponse;
+import com.comment.webcut.module.shoot.dto.response.RoomShootResultResponse;
 import com.comment.webcut.module.shoot.dto.response.ShootResultResponse;
 
 import lombok.RequiredArgsConstructor;
@@ -110,13 +111,29 @@ public class ShootController implements ShootControllerDocs {
 
 	@Override
 	@GetMapping("/result")
-	public Response<ShootResultResponse> getShootResult(@PathVariable
+	public Response<RoomShootResultResponse> getShootResult(@PathVariable
 	String roomCode) {
 		log.info("GET /api/v1/rooms/{}/result - Fetching shoot result", roomCode);
 
-		ShootResultResponse response = shootService.getShootResultByRoom(roomCode);
-		log.info("GET /api/v1/rooms/{}/result - Found result={}", roomCode, response != null);
+		RoomShootResultResponse response = shootService.getShootResultByRoom(roomCode);
+		log.info("GET /api/v1/rooms/{}/result - Found {} participant results", roomCode,
+			response.participants().size());
 
 		return Response.ok("최종 결과물을 조회했습니다.", response);
+	}
+
+	@Override
+	@GetMapping("/result/me")
+	public Response<ShootResultResponse> getMyShootResult(
+		@PathVariable
+		String roomCode,
+		@Login
+		UUID memberId) {
+		log.info("GET /api/v1/rooms/{}/result/me - Fetching my shoot result for member={}", roomCode, memberId);
+
+		ShootResultResponse response = shootService.getMyShootResult(roomCode, memberId);
+		log.info("GET /api/v1/rooms/{}/result/me - Found result={}", roomCode, response != null);
+
+		return Response.ok("내 결과물을 조회했습니다.", response);
 	}
 }
