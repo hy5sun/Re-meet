@@ -1,8 +1,8 @@
 ﻿﻿﻿﻿// src/pages/prePhoto_2_WaitingRoom.tsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { Home, UserPlus, Mic, MicOff, Video, VideoOff, User, Copy, Check, Info, ChevronLeft } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { UserPlus, Mic, MicOff, Video, VideoOff, User, Copy, Check, ChevronLeft } from "lucide-react";
+import { motion } from "framer-motion";
 import StepIndicator from "@/components/common/StepIndicator";
 import IconButton from "@/components/common/IconButton";
 import InviteModal from "@/components/waitingRoom/InviteModal";
@@ -19,6 +19,7 @@ import { getRoomInfo } from "@/api/roomService";
 import { getAvatarVideoStatus } from "@/api/avatarService";
 import { scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
+import { getRoomSession } from "@/api/sessionService";
 
 export default function PrePhotoWaitingRoom() {
   const navigate = useNavigate();
@@ -303,6 +304,8 @@ export default function PrePhotoWaitingRoom() {
   /**
    * 게임 시작 (방장 전용, 모든 참가자 ready 시에만)
    */
+  // --- [NEW] stage 전환 전 session 동기화 ---
+  
   const handleStart = async () => {
     if (!isHostMemo || isStarting) return;
 
@@ -313,6 +316,18 @@ export default function PrePhotoWaitingRoom() {
     }
 
     setIsStarting(true);
+    if (roomCode) {
+      const session = await getRoomSession(roomCode);
+      if (session) {
+        const prevRoomInfo = useRoomStore.getState().roomInfo;
+        if (prevRoomInfo) {
+          useRoomStore.getState().setRoomInfo({
+            ...prevRoomInfo,
+            participants: session.participants ?? prevRoomInfo.participants,
+          });
+        }
+      }
+    }
     // ✅ 1. 먼저 모든 참가자에게 메시지 전송 (방장 본인 포함)
     useWebRTCStore.getState().sendToAll("stage-change", { stage: "select-bg" });
     // ...existing code...

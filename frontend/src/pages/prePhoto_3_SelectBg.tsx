@@ -1,3 +1,4 @@
+import { getRoomSession } from "@/api/sessionService";
 // src/pages/prePhoto_3_SelectBg.tsx 참고용 페이지
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -292,6 +293,17 @@ export default function PrePhotoSelectBg() {
         alert("시그널링 서버 연결에 실패했습니다.\n새로고침 후 다시 시도해 주세요.");
         setIsNavigating(false);
         return;
+      }
+    }
+    // --- [NEW] stage 전환 전 session 동기화 ---
+    const session = await getRoomSession(roomCode);
+    if (session) {
+      const prevRoomInfo = useRoomStore.getState().roomInfo;
+      if (prevRoomInfo) {
+        useRoomStore.getState().setRoomInfo({
+          ...prevRoomInfo,
+          participants: session.participants ?? prevRoomInfo.participants,
+        });
       }
     }
     sendToAll("stage-change", { stage: "waiting-booth" });
