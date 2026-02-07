@@ -237,3 +237,59 @@ export const getRoomCuts = async (roomCode: string) => {
     throw error;
   }
 };
+
+// ── 최종 결과물 API ──
+
+export type ShootResultItem = {
+  resultId: string;
+  roomId: string;
+  memberId: string;
+  finalImageUrl: string | null;
+  timelapseUrl: string | null;
+  createdAt: string;
+};
+
+export type RoomShootResult = {
+  roomId: string;
+  timelapseUrl: string | null;
+  participants: ShootResultItem[];
+};
+
+/**
+ * 최종 이미지 업로드
+ * - 모든 참가자가 각자 업로드 가능
+ */
+export const uploadFinalImage = async (
+  roomCode: string,
+  imageFile: File,
+): Promise<ShootResultItem> => {
+  const formData = new FormData();
+  formData.append("finalImage", imageFile);
+
+  const response = await apiClient.post(
+    `/rooms/${roomCode}/complete/image`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+};
+
+/**
+ * 최종 결과물 조회 (전체 참가자)
+ */
+export const getShootResult = async (
+  roomCode: string,
+): Promise<RoomShootResult> => {
+  const response = await apiClient.get(`/rooms/${roomCode}/result`);
+  return response.data.data;
+};
+
+/**
+ * 내 최종 결과물 조회
+ */
+export const getMyShootResult = async (
+  roomCode: string,
+): Promise<ShootResultItem | null> => {
+  const response = await apiClient.get(`/rooms/${roomCode}/result/me`);
+  return response.data.data;
+};

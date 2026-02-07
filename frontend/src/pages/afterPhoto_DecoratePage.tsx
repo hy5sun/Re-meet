@@ -6,12 +6,13 @@ import { useRoomStore } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
-import { Download, Trash2 } from "lucide-react";
+import { Upload, Trash2, Check, Loader2 } from "lucide-react";
 import { usePhotoEditor } from "@/hooks/usePhotoEditor";
 import { PhotoEditorCanvas } from "@/components/photoEditor/PhotoEditorCanvas";
 import { FilterPanel } from "@/components/photoEditor/FilterPanel";
 import { StickerPanel } from "@/components/photoEditor/StickerPanel";
 import { DrawingToolbar } from "@/components/photoEditor/DrawingToolbar";
+import { uploadFinalImage } from "@/api/roomService";
 
 export const PhotoDecoratePage: React.FC = () => {
   const location = useLocation();
@@ -45,6 +46,8 @@ export const PhotoDecoratePage: React.FC = () => {
   const imageUrl = location.state?.imageUrl || enhancedImageUrl || latestCutUrl || null;
   const [showNoImageMsg, setShowNoImageMsg] = useState(false);
   const [imgError] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isUploaded, setIsUploaded] = useState(false);
 
 
   // --- [NEW] Robust stage-change & navigation logic ---
@@ -120,13 +123,26 @@ export const PhotoDecoratePage: React.FC = () => {
     [initCanvas],
   );
 
-  const handleExport = () => {
+  const handleUpload = async () => {
+    if (!roomCode || isUploading) return;
+
     const dataUrl = exportImage();
-    if (dataUrl) {
-      const link = document.createElement("a");
-      link.download = `edited-photo-${Date.now()}.png`;
-      link.href = dataUrl;
-      link.click();
+    if (!dataUrl) return;
+
+    setIsUploading(true);
+    try {
+      // dataURL → File 변환
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], `decorated-${Date.now()}.png`, { type: "image/png" });
+
+      await uploadFinalImage(roomCode, file);
+      setIsUploaded(true);
+    } catch (error) {
+      console.error("최종 이미지 업로드 실패:", error);
+      alert("이미지 업로드에 실패했습니다. 다시 시도해주세요.");
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -177,11 +193,23 @@ export const PhotoDecoratePage: React.FC = () => {
                 초기화
               </button>
               <button
-                onClick={handleExport}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                onClick={handleUpload}
+                disabled={isUploading || isUploaded}
+                className={`flex items-center gap-2 px-4 py-2 text-white rounded-lg transition-colors ${
+                  isUploaded
+                    ? "bg-green-600"
+                    : isUploading
+                    ? "bg-blue-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
+                }`}
               >
-                <Download size={20} />
-                저장하기
+                {isUploaded ? (
+                  <><Check size={20} /> 업로드 완료</>
+                ) : isUploading ? (
+                  <><Loader2 size={20} className="animate-spin" /> 업로드 중...</>
+                ) : (
+                  <><Upload size={20} /> 저장하기</>
+                )}
               </button>
               {/* ✅ 추가: 방장 전용 다음 단계로 버튼 */}
               {isHost && (
