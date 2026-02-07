@@ -151,10 +151,10 @@ export const PhotoDecoratePage: React.FC = () => {
 
         <div className="h-40 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg p-3 flex flex-col gap-2 shrink-0">
             <div className="flex items-center gap-2 text-sm font-bold text-slate-700 px-1"><RefreshCcw size={16} className="text-indigo-500"/><span>필터 효과</span></div>
-            <div className="flex-1 w-full overflow-x-auto custom-scrollbar">
-                 <div className="flex flex-row items-center h-full gap-3 px-1 min-w-max">
-                     <FilterPanel canvas={canvas} backgroundImage={backgroundImage} applyFilterToImage={applyFilterToImage} currentFilter={currentFilter} />
-                 </div>
+            <div className="flex-1 min-w-max overflow-x-auto custom-scrollbar">
+               <div className="flex flex-row items-center h-full gap-3 px-1 min-w-max">
+                 <FilterPanel canvas={canvas} backgroundImage={backgroundImage} applyFilterToImage={applyFilterToImage} currentFilter={currentFilter} />
+               </div>
             </div>
         </div>
       </main>

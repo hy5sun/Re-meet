@@ -6,7 +6,7 @@ import { PeerConnection } from "@/utils/webrtc/PeerConnection";
 import type { LayerInfo } from "@/services/signaling/types";
 import { useRoomStore } from "./useRoomStore";
 import { useAuthStore } from "./useAuthStore";
-import { usePhotoBoothStore } from "./photoBoothStore";
+import { usePhotoBoothStore, DEFAULT_COMPOSITION_CONFIG } from "./photoBoothStore";
 import { useSessionStore } from "./useSessionStore";
 
 interface PeerState {
@@ -52,6 +52,7 @@ interface WebRTCState {
 
   // 연결 상태
   isConnected: boolean;
+  isJoining: boolean; // ✅ 방안 4: 연결 진행 중 플래그 (mutex)
   signalingService: ISignalingService | null;
 
   // 미디어 상태 (내 것만)
@@ -136,15 +137,16 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   myStream: null,
   peers: {},
   isConnected: false,
+  isJoining: false, // ✅ 방안 4: 초기값
   signalingService: null,
   isAudioEnabled: true,
   isVideoEnabled: true,
   layers: [],
   aiLayer: {
-    x: 427,
-    y: 0,
-    width: 427,
-    height: 480,
+    x: DEFAULT_COMPOSITION_CONFIG.companionX,
+    y: DEFAULT_COMPOSITION_CONFIG.companionY,
+    width: DEFAULT_COMPOSITION_CONFIG.companionWidth,
+    height: DEFAULT_COMPOSITION_CONFIG.companionHeight,
   },
   pendingOffers: [],
   pendingIceCandidates: [],
@@ -223,22 +225,49 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     const actualUserId = userId || user.id;
     const actualNickname = nickname || user.nickname;
 
-    // ✅ idempotent: 이미 같은 방에 연결되어 있으면 즉시 리턴
-    const { isConnected, roomCode: currentRoomCode, signalingService } = get();
+    // ✅ 방안 4: 이미 연결 진행 중이면 대기 후 재시도
+    const { isJoining, isConnected, roomCode: currentRoomCode, signalingService } = get();
+    if (isJoining) {
+      console.log('[WebRTCStore] 연결 진행 중... 대기');
+      // 최대 5초 대기 (100ms 간격으로 체크)
+      for (let i = 0; i < 50; i++) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        if (!get().isJoining) {
+          console.log('[WebRTCStore] 연결 완료 대기 끝');
+          break;
+        }
+      }
+      // 대기 후에도 진행 중이면 에러
+      if (get().isJoining) {
+        console.error('[WebRTCStore] 연결 타임아웃');
+        throw new Error('연결 타임아웃');
+      }
+    }
+
+    // ✅ 방안 3: 같은 방에 이미 연결되어 있으면 절대로 leaveRoom 호출 안 함
     if (isConnected && currentRoomCode === roomCode && signalingService?.isConnected()) {
       console.log('[WebRTCStore] 이미 연결되어 있음 - skip:', roomCode);
       return;
     }
 
-    // ✅ 다른 방이거나 연결이 끊긴 상태면 정리
-    if (isConnected || signalingService) {
-      console.log('[WebRTCStore] 기존 연결 정리 중...', { isConnected, currentRoomCode, targetRoomCode: roomCode });
-      get().leaveRoom();
-      // disconnect 완료 대기 (타이밍 race condition 방지)
-      await new Promise(resolve => setTimeout(resolve, 150));
-    }
+    // ✅ 방안 4: 연결 진행 중 플래그 설정
+    set({ isJoining: true });
 
-    const service = SignalingFactory.create();
+    try {
+      // ✅ 방안 3: 다른 방이거나 연결이 끊긴 상태일 때만 정리
+      if (currentRoomCode !== roomCode && (isConnected || signalingService)) {
+        console.log('[WebRTCStore] 다른 방으로 이동 - 기존 연결 정리 중...', { currentRoomCode, targetRoomCode: roomCode });
+        get().leaveRoom();
+        // disconnect 완료 대기 (타이밍 race condition 방지)
+        await new Promise(resolve => setTimeout(resolve, 150));
+      } else if (!isConnected && signalingService && !signalingService.isConnected()) {
+        // 같은 방이지만 연결이 끊긴 경우에만 정리
+        console.log('[WebRTCStore] 같은 방이지만 연결 끊김 - 재연결 시도');
+        get().leaveRoom();
+        await new Promise(resolve => setTimeout(resolve, 150));
+      }
+
+      const service = SignalingFactory.create();
 
     // ============================================
     // 시그널링 이벤트 리스너 등록
@@ -546,25 +575,32 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       throw new Error(ack.message || ack.reason || "방 입장 실패");
     }
 
-    set({
-      roomCode,
-      myUserId: actualUserId,
-      myNickname: actualNickname,
-      signalingService: service,
-      isConnected: true,
-    });
-
-    // Room Store에 내 정보 설정
-    const roomStore = useRoomStore.getState();
-    roomStore.setMyNickname(actualNickname);
-
-    // 방 생성자면 강제로 roomInfo 업데이트
-    if (roomStore.roomInfo && !roomStore.roomInfo.hostId) {
-      console.warn("[패치] hostId가 없어서 자동 설정");
-      roomStore.setRoomInfo({
-        ...roomStore.roomInfo,
-        hostId: actualUserId,
+      set({
+        roomCode,
+        myUserId: actualUserId,
+        myNickname: actualNickname,
+        signalingService: service,
+        isConnected: true,
       });
+
+      // Room Store에 내 정보 설정
+      const roomStore = useRoomStore.getState();
+      roomStore.setMyNickname(actualNickname);
+
+      // 방 생성자면 강제로 roomInfo 업데이트
+      if (roomStore.roomInfo && !roomStore.roomInfo.hostId) {
+        console.warn("[패치] hostId가 없어서 자동 설정");
+        roomStore.setRoomInfo({
+          ...roomStore.roomInfo,
+          hostId: actualUserId,
+        });
+      }
+    } catch (error) {
+      console.error('[WebRTCStore] joinRoom 에러:', error);
+      throw error;
+    } finally {
+      // ✅ 방안 4: 연결 완료 후 플래그 해제
+      set({ isJoining: false });
     }
   },
 
