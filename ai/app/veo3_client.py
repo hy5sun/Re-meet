@@ -165,7 +165,7 @@ def _try_with_model(
     max_attempts = api_key_manager.key_count
     for attempt in range(max_attempts):
         try:
-            api_key = api_key_manager.get_key()
+            api_key = api_key_manager.get_key(scope=model_name)
             logger.info(
                 f"[{video_id}] 시도 {attempt + 1}/{max_attempts}, "
                 f"모델: {model_name}, API 키: ...{api_key[-8:]}"
@@ -190,7 +190,7 @@ def _try_with_model(
                     f"[{video_id}] API 키 한도 초과 (429), "
                     f"키: ...{api_key[-8:]}, 다음 키로 재시도"
                 )
-                api_key_manager.mark_rate_limited(api_key)
+                api_key_manager.mark_rate_limited(api_key, scope=model_name)
                 continue
             else:
                 raise VeoGenerationError(f"Veo 서비스 내부 오류: {e}")
@@ -243,11 +243,6 @@ def generate_video(prompt: str, image_url: str, video_id: str) -> str:
             logger.info(
                 f"[{video_id}] 모델 {model_idx + 1}/{len(models)} 시도: {model_name}"
             )
-
-            # 다음 모델 시도 전에 키 매니저의 cooldown 초기화
-            if model_idx > 0:
-                api_key_manager.reset_cooldowns()
-                logger.info(f"[{video_id}] API 키 cooldown 초기화 (새 모델 시도)")
 
             return _try_with_model(model_name, prompt, img_bytes, video_id)
 

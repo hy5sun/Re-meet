@@ -25,7 +25,7 @@ Veo 영상 생성 API는 사용량 제한(Rate Limit)이 있어, 단일 API 키�
 │    429      429      429  → 모든 키 실패            │
 └─────────────────────────────────────────────────────┘
                     │
-                    ▼ (키 cooldown 초기화)
+                    ▼ (모델별 cooldown 분리)
 ┌─────────────────────────────────────────────────────┐
 │  Model 2 (veo-2.0-generate-001)                     │
 │  ┌─────┐  ┌─────┐  ┌─────┐                         │
@@ -87,9 +87,11 @@ for model in models:
         return try_with_model(model)
     except VeoQuotaExceededError:
         # 모든 키 실패 → 다음 모델로 전환
-        api_key_manager.reset_cooldowns()  # 키 cooldown 초기화
         continue
 ```
+
+> 참고: 키 cooldown은 **모델별(scope=model_name)로 분리**해서 관리합니다.
+> 즉, Model 1에서 429로 cooldown이 걸린 키라도 Model 2에서는 다시 시도할 수 있습니다(동시 요청 간 전역 reset은 하지 않음).
 
 ### 4.3 재시도 횟수
 
@@ -138,7 +140,7 @@ for model in models:
 ### 6.1 상태 확인 엔드포인트
 
 ```
-GET /ai/status/api-keys
+GET /ai/api-keys/status
 ```
 
 ### 6.2 응답 예시
@@ -147,10 +149,21 @@ GET /ai/status/api-keys
 {
   "total_keys": 3,
   "available_keys": 2,
+  "scopes": {
+    "veo-3.1-fast-generate-preview": {
+      "total_keys": 3,
+      "available_keys": 2,
+      "cooldown_keys": [
+        { "key": "...xQoxEOQ", "remaining_seconds": 45.2 }
+      ]
+    }
+  },
   "cooldown_keys": [
     {
       "key": "...xQoxEOQ",
-      "remaining_seconds": 45.2
+      "scopes": [
+        { "scope": "veo-3.1-fast-generate-preview", "remaining_seconds": 45.2 }
+      ]
     }
   ]
 }

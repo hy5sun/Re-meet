@@ -21,6 +21,10 @@ torchvision==0.25.0
 # Settings
 pydantic-settings==2.12.0
 
+# Job Queue (Redis + RQ)
+redis>=5.0.0,<6
+rq>=1.15,<2
+
 # GPU(CUDA) 사용 시 아래 명령어로 재설치:
 # pip uninstall torch torchvision -y
 # pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu124
