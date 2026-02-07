@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.comment.webcut.common.auth.annotation.Login;
 import com.comment.webcut.common.web.response.Response;
 import com.comment.webcut.module.shoot.dto.response.CaptureCutResponse;
+import com.comment.webcut.module.shoot.dto.response.RoomShootResultResponse;
 import com.comment.webcut.module.shoot.dto.response.ShootResultResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -118,14 +119,15 @@ public interface ShootControllerDocs {
 	@Operation(summary = "최종 이미지 업로드", description = """
 		꾸미기가 완료된 최종 이미지를 업로드합니다.
 
-		- 방장만 업로드할 수 있습니다.
-		- 방 단위로 하나의 결과물이 저장됩니다.
-		- 기존에 타임랩스가 먼저 업로드된 경우 해당 레코드에 이미지가 추가됩니다.
+		- 모든 참가자가 각자 업로드할 수 있습니다.
+		- 참가자별로 하나의 결과물이 저장됩니다.
+		- 같은 참가자가 다시 업로드하면 기존 이미지가 갱신됩니다.
 		""")
 	@ApiResponses(value = {
 		@ApiResponse(responseCode = "201", description = "업로드 성공", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ShootResultResponse.class))),
 		@ApiResponse(responseCode = "400", description = "잘못된 요청", content = @Content(mediaType = "application/json")),
 		@ApiResponse(responseCode = "401", description = "인증 필요"),
+		@ApiResponse(responseCode = "403", description = "방 참가자만 업로드 가능"),
 		@ApiResponse(responseCode = "404", description = "방을 찾을 수 없음")
 	})
 	Response<ShootResultResponse> uploadFinalImage(
@@ -157,17 +159,33 @@ public interface ShootControllerDocs {
 		@Parameter(description = "타임랩스 동영상 파일", required = true) @RequestParam("timelapse")
 		MultipartFile timelapse);
 
-	@Operation(summary = "최종 결과물 조회", description = """
-		방의 최종 결과물을 조회합니다.
+	@Operation(summary = "최종 결과물 조회 (전체)", description = """
+		방의 모든 참가자 최종 결과물을 조회합니다.
 
-		- 해당 방의 최종 결과물을 반환합니다.
+		- 해당 방의 전체 참가자 결과물과 타임랩스를 반환합니다.
 		- 모든 참가자가 조회할 수 있습니다.
+		""")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoomShootResultResponse.class))),
+		@ApiResponse(responseCode = "404", description = "방을 찾을 수 없음")
+	})
+	Response<RoomShootResultResponse> getShootResult(
+		@Parameter(description = "방 코드", required = true, example = "123456") @PathVariable
+		String roomCode);
+
+	@Operation(summary = "내 최종 결과물 조회", description = """
+		방에서 내가 업로드한 최종 결과물을 조회합니다.
+
+		- 본인이 업로드한 결과물만 반환합니다.
+		- 결과물이 없으면 data가 null로 반환됩니다.
 		""")
 	@ApiResponses(value = {
 		@ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ShootResultResponse.class))),
 		@ApiResponse(responseCode = "404", description = "방을 찾을 수 없음")
 	})
-	Response<ShootResultResponse> getShootResult(
+	Response<ShootResultResponse> getMyShootResult(
 		@Parameter(description = "방 코드", required = true, example = "123456") @PathVariable
-		String roomCode);
+		String roomCode,
+		@Parameter(hidden = true) @Login
+		UUID memberId);
 }

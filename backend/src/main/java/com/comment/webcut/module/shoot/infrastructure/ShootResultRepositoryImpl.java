@@ -22,12 +22,22 @@ public class ShootResultRepositoryImpl implements ShootResultRepository {
 	}
 
 	@Override
-	public Optional<ShootResult> findByRoomId(UUID roomId) {
-		return shootResultJpaRepository.findByRoomId(roomId);
+	public Optional<ShootResult> findByRoomIdAndMemberId(UUID roomId, UUID memberId) {
+		return shootResultJpaRepository.findByRoomIdAndMemberId(roomId, memberId);
+	}
+
+	@Override
+	public List<ShootResult> findAllByRoomId(UUID roomId) {
+		return shootResultJpaRepository.findAllByRoomId(roomId);
 	}
 
 	@Override
 	public List<ShootResult> findAllByRoomIdIn(List<UUID> roomIds) {
 		return shootResultJpaRepository.findAllByRoomIdIn(roomIds);
+	}
+
+	@Override
+	public List<ShootResult> findAllByMemberId(UUID memberId) {
+		return shootResultJpaRepository.findAllByMemberId(memberId);
 	}
 }

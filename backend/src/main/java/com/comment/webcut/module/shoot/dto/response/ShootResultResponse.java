@@ -8,6 +8,7 @@ import com.comment.webcut.module.shoot.domain.ShootResult;
 public record ShootResultResponse(
 	UUID resultId,
 	UUID roomId,
+	UUID memberId,
 	String finalImageUrl,
 	String timelapseUrl,
 	LocalDateTime createdAt) {
@@ -15,6 +16,7 @@ public record ShootResultResponse(
 		return new ShootResultResponse(
 			result.getId(),
 			result.getRoomId(),
+			result.getMemberId(),
 			result.getFinalImageUrl(),
 			result.getTimelapseUrl(),
 			result.getCreatedAt());

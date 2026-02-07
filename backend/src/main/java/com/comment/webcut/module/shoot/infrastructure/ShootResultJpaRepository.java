@@ -10,7 +10,11 @@ import com.comment.webcut.module.shoot.domain.ShootResult;
 
 public interface ShootResultJpaRepository extends JpaRepository<ShootResult, UUID> {
 
-	Optional<ShootResult> findByRoomId(UUID roomId);
+	Optional<ShootResult> findByRoomIdAndMemberId(UUID roomId, UUID memberId);
+
+	List<ShootResult> findAllByRoomId(UUID roomId);
 
 	List<ShootResult> findAllByRoomIdIn(List<UUID> roomIds);
+
+	List<ShootResult> findAllByMemberId(UUID memberId);
 }

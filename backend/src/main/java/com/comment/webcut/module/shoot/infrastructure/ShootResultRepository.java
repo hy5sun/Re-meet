@@ -10,7 +10,11 @@ public interface ShootResultRepository {
 
 	ShootResult save(ShootResult shootResult);
 
-	Optional<ShootResult> findByRoomId(UUID roomId);
+	Optional<ShootResult> findByRoomIdAndMemberId(UUID roomId, UUID memberId);
+
+	List<ShootResult> findAllByRoomId(UUID roomId);
 
 	List<ShootResult> findAllByRoomIdIn(List<UUID> roomIds);
+
+	List<ShootResult> findAllByMemberId(UUID memberId);
 }
