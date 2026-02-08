@@ -246,8 +246,11 @@ export const uploadFinalImage = async (roomCode: string, file: File | Blob) => {
   formData.append("finalImage", file, "completed_photo.png");
 
   const response = await apiClient.post(
-    `/rooms/${roomCode}/complete/image`, 
-    formData, 
+    `/rooms/${roomCode}/complete/image`,
+    formData,
+    {
+      headers: { "Content-Type": "multipart/form-data" },
+    },
   );
   return response.data;
 };
