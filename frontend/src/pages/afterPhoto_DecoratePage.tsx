@@ -142,7 +142,7 @@ export const PhotoDecoratePage: React.FC = () => {
         await uploadFinalImage(roomCode, blob);
 
         setIsUploadComplete(true);
-        alert("저장되었습니다! 이제 '다음 단계'를 눌러주세요.");
+        alert("저장되었습니다! 이제 호스트가 다음 단계로 넘어가길 기다려주세요");
       } catch (error) {
         console.error("Upload Error:", error);
         alert("저장에 실패했습니다. 다시 시도해주세요.");

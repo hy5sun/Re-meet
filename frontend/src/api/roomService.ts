@@ -243,7 +243,7 @@ export const getRoomCuts = async (roomCode: string) => {
  */
 export const uploadFinalImage = async (roomCode: string, file: File | Blob) => {
   const formData = new FormData();
-  formData.append("image", file, "completed_photo.png");
+  formData.append("finalImage", file, "completed_photo.png");
 
   const response = await apiClient.post(
     `/rooms/${roomCode}/complete/image`, 
