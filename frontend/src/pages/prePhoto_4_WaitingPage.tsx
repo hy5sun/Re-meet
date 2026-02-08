@@ -1,7 +1,8 @@
 import { getRoomSession } from "@/api/sessionService";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { MessageCircle, Send, Loader2 } from "lucide-react";
+import { MessageCircle, Send, Loader2, Sparkles, User as UserIcon } from "lucide-react";
+import { motion } from "framer-motion";
 import PeerAudio from "@/components/common/PeerAudio";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useRoomStore } from "@/stores/useRoomStore";
@@ -79,6 +80,9 @@ export default function PrePhotoWaitingPage() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const hasStartedRef = useRef(false);
   const gettingReadyPlayedRef = useRef(false);
+
+  // 입력창 포커스 유지를 위한 Ref 추가
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
 
   // Stage 변경 감지용 ref (페이지 진입 후 변경되었을 때만 이동)
   const initialStageRef = useRef<string | null>(null);
@@ -233,6 +237,14 @@ export default function PrePhotoWaitingPage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages.length, isChatLoading]);
 
+  const isChatReady = Boolean(chatSession);
+  // 로딩이 끝났을 때 다시 포커스 잡아주는 효과
+  useEffect(() => {
+    if (!isChatLoading && isChatReady) {
+      chatInputRef.current?.focus();
+    }
+  }, [isChatLoading, isChatReady]);
+
   // 초기 stage 저장 (첫 렌더링 시)
   useEffect(() => {
     if (initialStageRef.current === null) {
@@ -290,7 +302,6 @@ export default function PrePhotoWaitingPage() {
   const isTestMode = import.meta.env.VITE_SKIP_VIDEO_CHECK === "true";
   const isVideoReady = isTestMode || videoStatus?.status === "COMPLETED";
   const canUseChat = Boolean(selectedAvatarId);
-  const isChatReady = Boolean(chatSession);
   const canSendChat =
     isChatReady && !isChatLoading && chatInput.trim().length > 0;
 
@@ -366,6 +377,8 @@ export default function PrePhotoWaitingPage() {
     setChatInput("");
     setChatError(null);
 
+    chatInputRef.current?.focus();
+
     const localId = `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     setChatMessages((prev) => [
       ...prev,
@@ -396,111 +409,86 @@ export default function PrePhotoWaitingPage() {
   };
 
   return (
-    <div
-      className="min-h-screen flex flex-col items-center justify-center bg-gray-800 text-white p-4 overflow-hidden"
-      style={{
-        backgroundImage: "url(/mock/car-driving-bg.jpg)",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-    >
+    <div className="relative min-h-screen bg-[#f0f9ff] text-slate-900 overflow-hidden font-sans">
       <PeerAudio />
-      <div className="bg-black/50 p-8 rounded-xl text-center shadow-2xl">
-        <Loader2 className="w-12 h-12 animate-spin mx-auto mb-4 text-blue-400" />
-        <h1 className="text-3xl font-bold mb-2">
-          촬영 장소로 이동 중입니다...
-        </h1>
-        <p className="text-lg text-zinc-300">
-          동반자와 함께 즐거운 순간을 남겨보세요!
-        </p>
-        {/* 반장만 보이는 Next 버튼: FAILED/PROCESSING 상태에서도 활성화 */}
-        {isHostMemo && (
-          <button
-            onClick={handleNext}
-            disabled={loading || !isVideoReady}
-            className={`mt-6 px-8 py-3 rounded-xl bg-blue-500 text-white font-bold text-xl shadow-lg hover:bg-blue-600 transition-all ${
-              loading || !isVideoReady ? "opacity-50 cursor-not-allowed" : ""
-            }`}
-          >
-            {loading
-              ? "이동 중..."
-              : isVideoReady
-              ? "촬영 장소로 이동"
-              : "AI 영상 준비 중..."}
-          </button>
-        )}
-        {errorMsg && (
-          <p
-            className={`mt-3 text-sm ${
-              errorMsg.includes("실패") ? "text-red-300" : "text-zinc-300"
-            }`}
-          >
-            {errorMsg}
-          </p>
-        )}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 opacity-[0.015] mix-blend-overlay"
+        style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
+      />
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <motion.div animate={{ x: [-20, 20, -20], y: [-10, 10, -10] }} transition={{ duration: 8, repeat: Infinity }} className="absolute top-[-5%] right-[10%] w-[35rem] h-[35rem] rounded-full bg-sky-200/40 blur-[80px]" />
+        <motion.div animate={{ x: [20, -20, 20], y: [10, -10, 10] }} transition={{ duration: 10, repeat: Infinity }} className="absolute bottom-[-10%] left-[-5%] w-[45rem] h-[45rem] rounded-full bg-blue-100/50 blur-[100px]" />
       </div>
 
-      {/* AI Agent 채팅 UI (오른쪽 하단 고정) */}
-      <div className="fixed bottom-5 right-5 w-96 h-125 bg-white/90 backdrop-blur-sm rounded-2xl shadow-2xl flex flex-col text-zinc-900">
-        <header className="flex items-center gap-3 p-4 border-b border-zinc-200">
-          <MessageCircle className="w-6 h-6 text-blue-500" />
-          <h2 className="text-lg font-bold">AI 동반자와의 채팅</h2>
+      <main className="relative z-10 flex flex-col items-center justify-center min-h-screen p-6">
+        <div className="bg-white/40 backdrop-blur-2xl p-10 md:p-14 rounded-[2rem] border border-white/60 shadow-xl shadow-sky-100/20 text-center max-w-lg w-full">
+          <div className="flex justify-center mb-6">
+             <div className="relative">
+                <div className="absolute inset-0 bg-blue-400/20 blur-xl rounded-full animate-pulse" />
+                <Loader2 className="relative w-14 h-14 animate-spin text-sky-500" strokeWidth={1.5} />
+             </div>
+          </div>
+          <h1 className="text-3xl font-light text-slate-800 mb-4 tracking-tight">촬영 장소로 이동 중</h1>
+          <p className="text-lg text-slate-500 font-medium leading-relaxed mb-8">동반자와 함께 즐거운 순간을<br/>남길 준비를 하고 있습니다.</p>
+          {isHostMemo && (
+            <button
+              onClick={handleNext}
+              disabled={loading || !isVideoReady}
+              className={`w-full py-4 rounded-2xl text-lg font-bold tracking-wider transition-all shadow-lg 
+                ${loading || !isVideoReady ? "bg-slate-200 text-slate-400 cursor-not-allowed" : "bg-sky-500 text-white hover:bg-sky-600 hover:scale-105"}`}
+            >
+              {loading ? "이동 중..." : isVideoReady ? "촬영 장소로 이동하기" : "AI 영상 준비 중..."}
+            </button>
+          )}
+          {errorMsg && <div className="mt-4 px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-500">{errorMsg}</div>}
+        </div>
+      </main>
+
+      {/* AI 채팅 UI */}
+      <div className="fixed bottom-6 right-6 w-96 h-[32rem] max-h-[80vh] bg-white/60 backdrop-blur-xl border border-white/60 rounded-[1rem] shadow-2xl shadow-sky-900/10 flex flex-col overflow-hidden z-50">
+        <header className="flex items-center gap-3 px-6 py-5 border-b border-white/50 bg-white/30">
+          <div className="p-2 bg-sky-100/50 rounded-full"><MessageCircle className="w-5 h-5 text-sky-600" /></div>
+          <div>
+            <span className="block text-[10px] font-bold text-sky-500 uppercase tracking-widest">AI Chat</span>
+            <h2 className="text-base font-semibold text-slate-800">동반자와 대화하기</h2>
+          </div>
         </header>
 
-        <main className="flex-1 p-4 space-y-4 overflow-y-auto">
-          {!canUseChat && (
-            <div className="text-xs text-zinc-500">
-              호스트의 AI 동반자 정보를 기다리는 중입니다...
+        <div className="flex-1 p-5 space-y-4 overflow-y-auto custom-scrollbar bg-white/20">
+          {!canUseChat || (!isChatReady && !chatError) ? (
+             <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-2 opacity-60">
+                <Loader2 className="w-6 h-6 animate-spin" /><p className="text-xs font-medium">연결 중...</p>
             </div>
-          )}
-          {canUseChat && !isChatReady && !chatError && (
-            <div className="text-xs text-zinc-500">
-              채팅 세션을 준비 중입니다...
+          ) : chatMessages.length === 0 && !isChatLoading ? (
+            <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3 opacity-70">
+                <Sparkles className="w-8 h-8 text-sky-300" /><p className="text-sm font-light">AI 동반자에게 인사를 건네보세요.</p>
             </div>
-          )}
-          {chatMessages.length === 0 && isChatReady && !isChatLoading && (
-            <div className="text-xs text-zinc-500">
-              AI 동반자에게 말을 걸어보세요.
-            </div>
-          )}
-          {chatMessages.map((message) =>
-            message.role === "ASSISTANT" ? (
-              <div key={message.id} className="flex gap-2">
-                <div className="w-8 h-8 rounded-full bg-blue-200 shrink-0"></div>
-                <div className="bg-blue-100 p-3 rounded-lg max-w-xs">
-                  <p className="text-sm whitespace-pre-wrap">
-                    {message.content}
-                  </p>
+          ) : chatMessages.map((message) => (
+              <div key={message.id} className={`flex gap-3 ${message.role === "ASSISTANT" ? 'justify-start' : 'justify-end'}`}>
+                {message.role === "ASSISTANT" && (
+                    <div className="w-8 h-8 rounded-full bg-white border border-white/80 shadow-sm flex items-center justify-center shrink-0 mt-1"><UserIcon size={14} className="text-sky-500" /></div>
+                )}
+                <div className={`${message.role === "ASSISTANT" ? 'bg-white/80 border-white/60 text-slate-700' : 'bg-gradient-to-br from-sky-400 to-sky-500 text-white'} px-4 py-3 rounded-[1.2rem] ${message.role === "ASSISTANT" ? 'rounded-tl-none' : 'rounded-tr-none'} shadow-sm max-w-[80%]`}>
+                  <p className="text-sm leading-relaxed whitespace-pre-wrap font-medium">{message.content}</p>
                 </div>
               </div>
-            ) : (
-              <div key={message.id} className="flex justify-end gap-2">
-                <div className="bg-zinc-200 p-3 rounded-lg max-w-xs">
-                  <p className="text-sm whitespace-pre-wrap">
-                    {message.content}
-                  </p>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-zinc-300 shrink-0"></div>
-              </div>
-            ),
-          )}
+          ))}
           {isChatLoading && (
-            <div className="flex gap-2">
-              <div className="w-8 h-8 rounded-full bg-blue-200 shrink-0"></div>
-              <div className="bg-blue-100 p-3 rounded-lg max-w-xs flex items-center gap-2 text-sm text-zinc-500">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                응답 생성 중...
-              </div>
+            <div className="flex gap-3 justify-start">
+              <div className="w-8 h-8 rounded-full bg-white border border-white/80 shadow-sm flex items-center justify-center shrink-0"><Loader2 size={14} className="text-sky-500 animate-spin" /></div>
+              <div className="bg-white/50 px-4 py-3 rounded-[1.2rem] rounded-tl-none border border-white/40 flex items-center gap-2"><span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-0"/><span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-100"/><span className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce delay-200"/></div>
             </div>
           )}
           <div ref={chatEndRef} />
-        </main>
+        </div>
 
-        <footer className="p-3 border-t border-zinc-200">
-          <div className="relative">
+        {/* 입력 칸 하단 대비 강화 (bg-white/60) 및 입력창 불투명화 (bg-white) */}
+        <footer className="p-4 bg-white/60 border-t border-white/50 backdrop-blur-md">
+          <div className="relative flex items-center">
             <input
+              ref={chatInputRef}
               type="text"
-              placeholder="메시지를 입력하세요.."
+              placeholder="메시지 입력..."
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={(e) => {
@@ -510,21 +498,18 @@ export default function PrePhotoWaitingPage() {
                 }
               }}
               disabled={!isChatReady || isChatLoading}
-              className="w-full p-2 pr-10 border rounded-lg focus:ring-2 focus:ring-blue-400 outline-none disabled:bg-zinc-100 disabled:text-zinc-400"
+              className="w-full pl-5 pr-12 py-3.5 bg-white border border-white/80 rounded-full text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-200 shadow-inner transition-all"
             />
             <button
               onClick={handleChatSend}
               disabled={!canSendChat}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className={`absolute right-1.5 top-1.5 p-2 rounded-full transition-all duration-300 flex items-center justify-center
+                ${!canSendChat ? "bg-transparent text-slate-300 cursor-not-allowed" : "bg-sky-500 text-white shadow-md hover:bg-sky-600 hover:scale-105"}`}
             >
-              {isChatLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <Send className="w-5 h-5" />
-              )}
+              {isChatLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 ml-0.5" />}
             </button>
           </div>
-          {chatError && <p className="mt-2 text-xs text-red-500">{chatError}</p>}
+          {chatError && <p className="mt-2 text-[10px] text-red-500 text-center font-medium bg-red-50 py-1 rounded-lg">{chatError}</p>}
         </footer>
       </div>
     </div>

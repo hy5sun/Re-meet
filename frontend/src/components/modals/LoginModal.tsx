@@ -39,6 +39,7 @@ export default function LoginModal() {
       setEmail("");
       setPassword("");
       closeLoginModal();
+      alert("로그인에 성공했습니다\nRe:meet 이용을 환영합니다")
     } catch (err: any) {
       setError(err?.response?.data?.message || "로그인에 실패했습니다.");
     }
