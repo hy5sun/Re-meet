@@ -94,7 +94,7 @@ public class ChatService {
 		// =================================================================
 		if (request.purpose() == MessagePurpose.START) {
 
-			String systemPrompt = generatePersonaSystemPrompt(session.getAvatar());
+			String systemPrompt = generatePersonaSystemPrompt(session.getAvatar(), member);
 
 			List<Map<String, Object>> messagesToSend = new ArrayList<>();
 			messagesToSend.add(Map.of("role", "system", "content", (Object)systemPrompt));
@@ -128,7 +128,7 @@ public class ChatService {
 				.build();
 			chatMessageRepository.save(userMessage);
 
-			String systemPrompt = generatePersonaSystemPrompt(session.getAvatar());
+			String systemPrompt = generatePersonaSystemPrompt(session.getAvatar(), member);
 			List<ChatMessage> history = chatMessageRepository.findAllByChatSessionIdOrderByCreatedAtAsc(sessionId);
 
 			List<Map<String, Object>> messagesToSend = new ArrayList<>();
@@ -154,7 +154,7 @@ public class ChatService {
 	}
 
 	// 프롬프트 생성
-	private String generatePersonaSystemPrompt(Avatar avatar) {
+	private String generatePersonaSystemPrompt(Avatar avatar, Member currentMember) {
 		List<SurveyAnswer> answers = surveyRepository.findAllAnswersByAvatarId(avatar.getMemberId(), avatar.getId());
 		List<SurveyQuestion> questions = surveyRepository.findQuestionsByCategories(
 			List.of(
@@ -174,6 +174,7 @@ public class ChatService {
 		Map<UUID, SurveyOption> optionMap = options.stream()
 			.collect(Collectors.toMap(SurveyOption::getId, Function.identity()));
 
-		return chatPromptBuilder.buildSystemPrompt(avatar, answers, questionMap, optionMap);
+		return chatPromptBuilder.buildSystemPrompt(avatar, currentMember.getId(), currentMember.getNickname(), answers,
+			questionMap, optionMap);
 	}
 }
