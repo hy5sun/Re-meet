@@ -106,7 +106,7 @@ export const PhotoBoothPage: React.FC = () => {
       zIndex: 0,
     };
 
-    // 내 레이어 (peers에서 내 정보 제외)
+    // 내 레이어
     const myLayer = {
       id: myUserId,
       name: user?.nickname || '나',
@@ -118,26 +118,37 @@ export const PhotoBoothPage: React.FC = () => {
       height: peers[myUserId]?.height ?? compositionConfig.userHeight,
     };
 
-    // peers에서 본인 제외, 각 peer의 position/width/height 실시간 반영
-    // id가 없는 peer는 필터링 (draggableId 오류 방지)
-    const peerLayers = Object.values(peers)
-      .filter((peer: any) => peer.id && peer.id !== myUserId)
-      .map((peer: any, index: number) => ({
-        id: peer.id,
-        name: peer.nickname || `참가자 ${index + 1}`,
+    // peers + roomInfo.participants 병합하여 누락 방지
+    const otherIds = new Set<string>();
+    // peers에서 수집
+    Object.values(peers).forEach((peer: any) => {
+      if (peer.id && peer.id !== myUserId) otherIds.add(peer.id);
+    });
+    // roomInfo.participants에서도 수집 (peers에 없는 참가자 보완)
+    roomInfo?.participants?.forEach((p: any) => {
+      if (p.id && p.id !== myUserId) otherIds.add(p.id);
+    });
+
+    const peerLayers = Array.from(otherIds).map((id, index) => {
+      const peer = peers[id] as any;
+      const participant = roomInfo?.participants?.find((p: any) => p.id === id);
+      return {
+        id,
+        name: peer?.nickname || participant?.nickname || `참가자 ${index + 1}`,
         type: 'user' as const,
         zIndex: 2 + index,
-        x: peer.position?.x ?? 0,
-        y: peer.position?.y ?? 0,
-        width: typeof peer.width === 'number' ? peer.width : compositionConfig.userWidth,
-        height: typeof peer.height === 'number' ? peer.height : compositionConfig.userHeight,
-      }));
+        x: peer?.position?.x ?? 0,
+        y: peer?.position?.y ?? 0,
+        width: typeof peer?.width === 'number' ? peer.width : compositionConfig.userWidth,
+        height: typeof peer?.height === 'number' ? peer.height : compositionConfig.userHeight,
+      };
+    });
 
     // id 기준 정렬로 모든 참가자에서 순서 일치
     const allLayers = [aiLayer, myLayer, ...peerLayers];
     allLayers.sort((a, b) => String(a.id).localeCompare(String(b.id)));
     setLayers(allLayers);
-  }, [peers, myUserId, user, compositionConfig, setLayers]);
+  }, [peers, myUserId, user, compositionConfig, setLayers, roomInfo?.participants]);
 
 
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
@@ -295,6 +306,40 @@ export const PhotoBoothPage: React.FC = () => {
       signalingService.socket?.off("ai-video-urls", handleAiVideoUrls);
     };
   }, [signalingService, setVideoUrls]);
+
+  // 참가자 fallback: ai-video-urls를 못 받으면 직접 API로 영상 URL 조회
+  useEffect(() => {
+    if (isHost) return;
+    const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId;
+    if (!avatarVideoId) return;
+    // 이미 실제 영상 URL을 받았으면 스킵
+    if (videoUrls.idleVideoUrl !== "/pre_video.webm") return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      // 3초 후에도 디폴트 영상이면 직접 조회
+      const currentUrls = usePhotoBoothStore.getState().videoUrls;
+      if (currentUrls.idleVideoUrl !== "/pre_video.webm") return;
+
+      try {
+        const data = await getAvatarVideo(avatarVideoId);
+        if (cancelled) return;
+        if (data.status === "COMPLETED") {
+          setVideoUrls({
+            idleVideoUrl: data.idlePoseUrl || "/pre_video.webm",
+            poseVideoUrl: data.actionPoseUrl || "/pose_video.webm",
+          });
+        }
+      } catch {
+        // 실패 시 디폴트 유지
+      }
+    }, 3000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isHost, roomInfo?.avatarVideoId, roomInfo?.videoId, videoUrls.idleVideoUrl, setVideoUrls]);
 
   // ✅ photo-captured 이벤트는 WebSocketSignalingService에서 직접 처리
   // (setLatestCutUrl 호출하여 프리뷰 영역에 이미지 표시)
