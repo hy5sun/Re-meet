@@ -104,6 +104,9 @@ export const PhotoBoothPage: React.FC = () => {
       name: 'AI 동반자',
       type: 'background' as const,
       zIndex: 0,
+      x: 0, y: 0,
+      width: compositionConfig.companionWidth,
+      height: compositionConfig.companionHeight,
     };
 
     // 내 레이어
@@ -111,7 +114,7 @@ export const PhotoBoothPage: React.FC = () => {
       id: myUserId,
       name: user?.nickname || '나',
       type: 'user' as const,
-      zIndex: 1,
+      zIndex: 0,
       x: peers[myUserId]?.position?.x ?? 0,
       y: peers[myUserId]?.position?.y ?? 0,
       width: peers[myUserId]?.width ?? compositionConfig.userWidth,
@@ -136,7 +139,7 @@ export const PhotoBoothPage: React.FC = () => {
         id,
         name: peer?.nickname || participant?.nickname || `참가자 ${index + 1}`,
         type: 'user' as const,
-        zIndex: 2 + index,
+        zIndex: 0,
         x: peer?.position?.x ?? 0,
         y: peer?.position?.y ?? 0,
         width: typeof peer?.width === 'number' ? peer.width : compositionConfig.userWidth,
@@ -147,7 +150,27 @@ export const PhotoBoothPage: React.FC = () => {
     // id 기준 정렬로 모든 참가자에서 순서 일치
     const allLayers = [aiLayer, myLayer, ...peerLayers];
     allLayers.sort((a, b) => String(a.id).localeCompare(String(b.id)));
-    setLayers(allLayers);
+
+    // ✅ 정렬 후 zIndex 할당 (배열 순서 = zIndex 순서 = Canvas 렌더링 순서)
+    const layersWithZIndex = allLayers.map((layer, idx) => ({
+      ...layer,
+      zIndex: idx + 1,
+    }));
+    setLayers(layersWithZIndex);
+
+    // ✅ Canvas zIndexMap 동기화: useWebRTCStore.layers에도 반영
+    const layerInfos = layersWithZIndex.map((layer) => {
+      let type: 'user' | 'bg' | 'ai' = 'user';
+      if (layer.id === 'bg') type = 'bg';
+      else if (layer.id === 'ai-companion' || layer.id === 'ai-video' || layer.id === 'ai-background') type = 'ai';
+      return {
+        userId: layer.id,
+        type,
+        nickname: layer.name,
+        zIndex: layer.zIndex,
+      };
+    });
+    useWebRTCStore.setState({ layers: layerInfos });
   }, [peers, myUserId, user, compositionConfig, setLayers, roomInfo?.participants]);
 
 
