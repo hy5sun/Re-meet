@@ -202,6 +202,9 @@ export const uploadCutEnhanced = async (
     const response = await apiClient.post(
       `/rooms/${roomCode}/cuts/enhance`,
       formData,
+      {
+        headers: { "Content-Type": "multipart/form-data" },
+      },
     );
     return response.data.data;
   } catch (error) {
