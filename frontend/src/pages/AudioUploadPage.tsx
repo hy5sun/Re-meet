@@ -53,7 +53,13 @@ const AudioUploadPage = () => {
   }, []);
 
   const handleNext = useCallback(async () => {
-    if (!audioFile) return;
+    if (!audioFile) {
+      if (window.confirm("파일을 업로드하지 않고 건너뛰시겠습니까?")) {
+      setStepCompleted(1, true); // 단계 완료 처리 (필요 시)
+      navigate("/AIgenerate/survey");
+    }
+    return;
+  }
     setIsProcessing(true);
     try {
       const currentTrimRange = trimRangeRef.current;
@@ -111,8 +117,8 @@ const AudioUploadPage = () => {
           className="shrink-0 mb-[0.75rem] text-center"
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
-            동반자의 목소리가 담긴 오디오 파일을 업로드해주세요
+          <p className="text-slate-500 text-[1rem] font-bold font-light tracking-wide">
+            동반자의 목소리가 담긴 음성 파일을 업로드해주세요
           </p>
         </motion.div>
 
@@ -168,9 +174,9 @@ const AudioUploadPage = () => {
                     className="flex flex-col items-center"
                   >
                     <div className="mb-[0.5rem] p-[0.75rem] bg-white rounded-full text-sky-500 shadow-sm border border-sky-100">
-                      <Upload className="w-[1.5rem] h-[1.5rem]" />
+                      <Music className="w-[1.5rem] h-[1.5rem]" />
                     </div>
-                    <p className="text-slate-600 font-medium text-[0.75rem] mb-[0.25rem]">드래그 또는 클릭</p>
+                    <p className="text-slate-600 font-medium text-[0.75rem] mb-[0.5rem]">음성 파일 드래그 또는 클릭</p>
                     <Button variant="secondary" onClick={() => fileInputRef.current?.click()} className="text-[0.625rem] py-[0.375rem] px-[0.75rem] bg-slate-800 text-white shadow-lg">
                       파일 찾기
                     </Button>
@@ -202,7 +208,7 @@ const AudioUploadPage = () => {
                         <AudioWaveform url={audioUrl} onRegionChange={handleRegionChange} />
                     ) : (
                         <div className="text-slate-400 text-[0.625rem] font-light text-center leading-relaxed">
-                            파일을 업로드하면<br/>편집 도구가 나타납니다.
+                            파일을 업로드하면<br/>오디오 편집 도구가 나타납니다.
                         </div>
                     )}
                 </div>
@@ -218,7 +224,7 @@ const AudioUploadPage = () => {
                   <CheckCircle className="w-[0.875rem] h-[0.875rem]" /> Good Audio
                 </div>
                 <ul className="text-[0.625rem] text-slate-600 list-disc list-inside space-y-[0.25rem] leading-relaxed">
-                    <li className="font-semibold text-emerald-600">2분 이내의 파일을 권장합니다.</li>
+                    <li className="font-semibold text-emerald-600">10초 ~ 2분 이내의 파일을 권장합니다.</li>
                     <li>주변 소음이 적고 선명한 파일</li>
                 </ul>
             </motion.div>
@@ -250,13 +256,17 @@ const AudioUploadPage = () => {
                     <ChevronLeft className="w-[0.75rem] h-[0.75rem]" /> 이전으로
                   </Button>
                   
-                  <Button 
-                    variant="primary" 
-                    className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-sky-500 hover:bg-sky-600 shadow-xl shadow-sky-500/20 text-[0.625rem] font-bold text-white flex items-center justify-center"
-                    disabled={!audioUrl || isProcessing} 
+                  <Button
                     onClick={handleNext}
+                    // disabled 속성을 제거하여 항상 클릭 가능하게 합니다.
+                    className={`flex-1 h-14 rounded-2xl font-bold text-lg transition-all shadow-lg ${
+                      audioFile 
+                        ? "bg-sky-400 hover:bg-sky-600 text-white shadow-sky-200" // 파일 있음 (강조)
+                        : "bg-sky-400 hover:bg-sky-600 text-slate-600 shadow-slate-100" // 파일 없음 (건너뛰기)
+                    }`}
                   >
-                    {isProcessing ? <Loader2 className="w-[1rem] h-[1rem] animate-spin" /> : "다음으로"}
+                    {/* 파일 여부에 따른 텍스트 분기 */}
+                    {audioFile ? "다음으로" : "건너뛰기"}
                   </Button>
                 </div>
 

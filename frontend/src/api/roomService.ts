@@ -202,9 +202,6 @@ export const uploadCutEnhanced = async (
     const response = await apiClient.post(
       `/rooms/${roomCode}/cuts/enhance`,
       formData,
-      {
-        headers: { "Content-Type": "multipart/form-data" },
-      },
     );
     return response.data.data;
   } catch (error) {
@@ -248,11 +245,6 @@ export const uploadFinalImage = async (roomCode: string, file: File | Blob) => {
   const response = await apiClient.post(
     `/rooms/${roomCode}/complete/image`, 
     formData, 
-    {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    }
   );
   return response.data;
 };

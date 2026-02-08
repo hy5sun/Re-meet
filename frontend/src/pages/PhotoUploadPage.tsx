@@ -132,8 +132,8 @@ const PhotoUploadPage = () => {
           className="shrink-0 mb-4 text-center"
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
-            가장 자연스러운 표정이 담긴 사진을 골라주세요
+          <p className="text-slate-500 text-[1rem] font-light tracking-wide">
+            동반자의 자연스러운 표정이 담긴 사진을 골라주세요
           </p>
         </motion.div>
 
@@ -256,7 +256,7 @@ const PhotoUploadPage = () => {
                             onClick={handleReset} 
                             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[12px] font-bold bg-white text-slate-600 border border-slate-200 shadow-md"
                           >
-                             <RotateCcw className="w-4 h-4" /> 초기화
+                             <RotateCcw className="w-4 h-4" /> 편집 초기화
                           </motion.button>
                         </div>
                       </div>
