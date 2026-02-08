@@ -357,7 +357,9 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     service.onAILayerUpdate((data) => {
       console.log(`🎨 [ai-layer-updated] from ${data.userId}`, data);
       if (data.userId !== actualUserId) {
-        get().updateAILayer(data.x, data.y, data.width, data.height);
+        // payload 객체에서 값 구조분해 후 전달
+        const { x, y, width, height, zIndex } = data;
+        get().updateAILayer(x, y, width, height, zIndex);
       }
     });
 
