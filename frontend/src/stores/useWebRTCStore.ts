@@ -630,7 +630,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
         [id]: {
           id,
           nickname,
-          position: { x: 0, y: 0 },
+          position: { x: DEFAULT_COMPOSITION_CONFIG.userX, y: DEFAULT_COMPOSITION_CONFIG.userY },
           ready: false,
         },
       },
