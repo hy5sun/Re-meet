@@ -956,16 +956,11 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
    */
   sendAILayer: (id: string, x: number, y: number, width: number, height: number) => {
-    const { signalingService } = get();
-    
-    if (!signalingService?.sendAILayer) {
-      console.warn('[WebRTCStore] sendAILayer not supported by signaling service');
-      return;
-    }
-
-    signalingService.sendAILayer(id, x, y, width, height);
-    
-    // 로컬 상태도 즉시 업데이트 (Optimistic Update)
+    const { sendToOthers } = get();
+    // 방장만 호출하도록 UI에서 제어됨
+    // ai-layer-updated 이벤트로 참가자 동기화
+    sendToOthers("ai-layer-updated", { userId: id, x, y, width, height });
+    // Optimistic update (방장 본인도 즉시 적용)
     set({ aiLayer: { x, y, width, height } });
   },
 
