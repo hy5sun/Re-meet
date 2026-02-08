@@ -55,8 +55,8 @@ export const PhotoDecoratePage: React.FC = () => {
   // 데이터가 없을 경우 홈으로 이동 (보안 및 에러 방지)
   useEffect(() => {
     if (!imageUrl || !roomCode) {
-      console.warn("필요한 데이터가 없어 홈으로 이동합니다.");
-      const timer = setTimeout(() => navigate("/"));
+      alert("필요한 데이터가 없어 홈으로 이동합니다.");
+      const timer = setTimeout(() => navigate("/"), 100);
       return () => clearTimeout(timer);
     }
   }, [imageUrl, roomCode, navigate]);
@@ -204,14 +204,7 @@ export const PhotoDecoratePage: React.FC = () => {
                 {isHost && (
                   <Button 
                     onClick={handleGoToResult} 
-                    // 1. isUploadComplete가 true(저장 완료)일 때만 버튼을 활성화합니다.
-                    disabled={!isUploadComplete} 
-                    // 2. 상태에 따라 버튼 색상을 변경하여 사용자에게 시각적으로 알려줍니다.
-                    className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm ${
-                      isUploadComplete 
-                        ? "bg-indigo-500 hover:bg-indigo-600 text-white" // 저장 완료 시: 진한 파란색
-                        : "bg-slate-300 text-slate-500 cursor-not-allowed" // 저장 전: 회색 및 클릭 불가
-                    }`}
+                    className="h-12 rounded-xl font-bold shadow-md transition-all text-sm bg-indigo-500 hover:bg-indigo-600 text-white"
                   >
                     다음 단계 <ArrowRight className="ml-2 w-4 h-4" />
                   </Button>
@@ -230,8 +223,8 @@ export const PhotoDecoratePage: React.FC = () => {
 
         <div className="flex-1 flex flex-col p-2 gap-4 min-h-0 overflow-visible">
             {/* [1] 펜 그리기 영역 */}
-            <div className="flex-1 flex flex-col min-h-0 bg-white/50 rounded-2xl border border-white/60 shadow-sm overflow-visible relative z-30 text-slate-900">
-                <div className="flex items-center justify-between p-3 pb-2 bg-white/30 border-b border-white/40 shrink-0 text-slate-900">
+            <div className="flex-1 flex flex-col min-h-0 bg-white rounded-2xl border border-white/60 shadow-sm overflow-visible relative z-30 text-slate-900">
+                <div className="flex items-center justify-between p-3 pb-2 bg-white border-b border-white/40 shrink-0 text-slate-900">
                     <div className="flex items-center gap-2 text-sm font-bold text-slate-700"><Wand2 size={16} className="text-orange-500"/><span>펜 그리기</span></div>
                     <div className="flex gap-1.5 text-slate-900">
                         <button onClick={handleSelectMode} className={`p-1.5 rounded-lg transition-all border ${!isDrawingMode ? "bg-sky-100 border-sky-300 text-sky-600 shadow-sm" : "bg-white border-transparent text-slate-400 hover:bg-slate-100"}`}><MousePointer2 size={14} /></button>
@@ -262,8 +255,8 @@ export const PhotoDecoratePage: React.FC = () => {
             </div>
 
             {/* [2] 스티커 영역 */}
-            <div className="flex-1 flex flex-col min-h-0 bg-white/50 rounded-2xl border border-white/60 shadow-sm overflow-hidden relative z-20 text-slate-900">
-                <div className="flex items-center gap-2 p-3 pb-2 text-sm font-bold text-slate-700 bg-white/30 border-b border-white/40 shrink-0 text-slate-900"><Sticker size={16} className="text-pink-500"/><span>스티커 추가</span></div>
+            <div className="flex-1 flex flex-col min-h-0 bg-white rounded-2xl border border-white/60 shadow-sm overflow-hidden relative z-20 text-slate-900">
+                <div className="flex items-center gap-2 p-3 pb-2 text-sm font-bold text-slate-700 bg-white border-b border-white/40 shrink-0 text-slate-900"><Sticker size={16} className="text-pink-500"/><span>스티커 추가</span></div>
                 <div className="flex-1 overflow-y-auto custom-scrollbar p-3 [&_h3]:hidden [&_h2]:hidden text-slate-900">
                     <StickerPanel canvas={canvas} />
                 </div>
