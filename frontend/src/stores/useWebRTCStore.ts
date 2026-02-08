@@ -38,6 +38,7 @@ interface AILayerState {
   y: number;
   width: number;
   height: number;
+  zIndex?: number;
 }
 
 interface WebRTCState {
@@ -147,6 +148,7 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     y: DEFAULT_COMPOSITION_CONFIG.companionY,
     width: DEFAULT_COMPOSITION_CONFIG.companionWidth,
     height: DEFAULT_COMPOSITION_CONFIG.companionHeight,
+    zIndex: 100,
   },
   pendingOffers: [],
   pendingIceCandidates: [],
@@ -955,20 +957,21 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   /**
    * ✅ AI 레이어 이동/리사이즈 전송 (방장만)
    */
-  sendAILayer: (id: string, x: number, y: number, width: number, height: number) => {
+  sendAILayer: (id: string, x: number, y: number, width: number, height: number, zIndex?: number) => {
     const { sendToOthers } = get();
     // 방장만 호출하도록 UI에서 제어됨
     // ai-layer-updated 이벤트로 참가자 동기화
-    sendToOthers("ai-layer-updated", { userId: id, x, y, width, height });
+    sendToOthers("ai-layer-updated", { userId: id, x, y, width, height, zIndex });
     // Optimistic update (방장 본인도 즉시 적용)
-    set({ aiLayer: { x, y, width, height } });
+    set({ aiLayer: { x, y, width, height, zIndex } });
   },
 
   /**
    * ✅ AI 레이어 상태 업데이트 (수신)
    */
-  updateAILayer: (x: number, y: number, width: number, height: number) => {
-    set({ aiLayer: { x, y, width, height } });
+  updateAILayer: (x: number, y: number, width: number, height: number, zIndex?: number) => {
+    console.log('[WebRTCStore][updateAILayer] AI 레이어 값 수신:', { x, y, width, height, zIndex });
+    set({ aiLayer: { x, y, width, height, zIndex } });
   },
 
   /**
