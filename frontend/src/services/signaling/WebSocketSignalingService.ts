@@ -432,8 +432,8 @@ export class WebSocketSignalingService implements ISignalingService {
       width,
       height,
     };
-    console.log(`📤 [Socket.IO] ai-layer 전송 (방장):`, data);
-    this._socket.emit("ai-layer", data);
+    console.log(`📤 [Socket.IO] ai-layer-updated 전송 (방장):`, data);
+    this._socket.emit("ai-layer-updated", data);
   }
 
   // ✅ 카운트다운 시작 전송
