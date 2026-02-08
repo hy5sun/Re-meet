@@ -8,6 +8,7 @@ import { useRoomStore } from "./useRoomStore";
 import { useAuthStore } from "./useAuthStore";
 import { usePhotoBoothStore, DEFAULT_COMPOSITION_CONFIG } from "./photoBoothStore";
 import { useSessionStore } from "./useSessionStore";
+import type { AILayerUpdated } from "@/services/signaling/types";
 
 interface PeerState {
   id: string;
@@ -22,6 +23,7 @@ interface PeerState {
 }
 
 // Pending signal을 위한 인터페이스
+
 interface PendingOffer {
   senderId: string;
   offer: RTCSessionDescriptionInit;
@@ -354,12 +356,12 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
     });
 
     // ✅ AI 레이어 업데이트 수신
-    service.onAILayerUpdate((data) => {
-      console.log(`🎨 [ai-layer-updated] from ${data.userId}`, data);
-      if (data.userId !== actualUserId) {
-        // payload 객체에서 값 구조분해 후 전달
-        const { x, y, width, height, zIndex } = data;
-        get().updateAILayer(x, y, width, height, zIndex);
+    service.onAILayerUpdate((data: AILayerUpdated) => {
+      // payload 객체에서 값 구조분해 후 전달
+      const { x, y, width, height } = data.payload || {};
+      console.log(`🎨 [ai-layer-updated] from ${data.senderId}`, data);
+      if (data.senderId !== actualUserId) {
+        get().updateAILayer(x, y, width, height);
       }
     });
 

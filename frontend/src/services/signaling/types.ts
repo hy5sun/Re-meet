@@ -128,11 +128,16 @@ export interface AILayerRequest {
 
 export interface AILayerUpdated {
   roomCode: string;
-  userId: string; // 방장 ID
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+  senderId: string;
+  eventType: string;
+  payload: {
+    userId: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    zIndex?: number;
+  };
 }
 
 // ✅ 카운트다운 동기화 관련 (신규)
