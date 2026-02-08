@@ -128,21 +128,27 @@ export const PhotoDecoratePage: React.FC = () => {
 
   // --- 서버 저장 로직 ---
   const handleUploadToServer = async () => {
-    if (!roomCode) { alert("방 정보를 찾을 수 없습니다."); return; }
+    if (!roomCode) { 
+      alert("방 정보를 찾을 수 없습니다."); 
+      return; 
+    }
 
-    if (window.confirm("현재 꾸미기를 완료하고 저장하시겠습니까?")) {
+    if (window.confirm("현재 꾸미기를 완료하고 저장하시겠습니까?\n저장되면 수정할 수 없습니다")) {
       try {
         setIsUploading(true);
         const dataUrl = exportImage(); 
         if (!dataUrl) throw new Error("이미지 생성 실패");
         
         const res = await fetch(dataUrl);
-        const blob = await res.blob();
+        let blob = await res.blob();
+
+        blob = new Blob([blob], { type: "image/png" });
         
         await uploadFinalImage(roomCode, blob);
 
         setIsUploadComplete(true);
-        alert("저장되었습니다! 이제 호스트가 다음 단계로 넘어가길 기다려주세요");
+        if (canvas) canvas.selection = false;
+        alert("저장되었습니다!\n이제 호스트가 다음 단계로 넘어가길 기다려주세요");
       } catch (error) {
         console.error("Upload Error:", error);
         alert("저장에 실패했습니다. 다시 시도해주세요.");
@@ -195,7 +201,13 @@ export const PhotoDecoratePage: React.FC = () => {
         <div className="p-6 border-b border-white/50 flex flex-col gap-4 shrink-0 bg-white/40">
             <div className="flex items-center justify-between">
                 <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Palette className="text-sky-500" size={20} /> 꾸미기 도구</h1>
-                <button onClick={handleClear} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors"><Trash2 size={14} /> 초기화</button>
+                {!isUploadComplete && (
+                  <button 
+                    onClick={handleClear} 
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors">
+                    <Trash2 size={14} /> 초기화
+                  </button>
+                )}
             </div>
             <div className="grid grid-cols-2 gap-3">
                 <Button onClick={handleUploadToServer} disabled={isUploading || isUploadComplete} className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all ${isUploadComplete ? "bg-slate-400 cursor-not-allowed" : "bg-sky-500 hover:bg-sky-600 shadow-sky-200"}`}>
