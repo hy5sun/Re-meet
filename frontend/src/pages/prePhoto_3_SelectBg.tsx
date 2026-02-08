@@ -365,7 +365,7 @@ export default function PrePhotoSelectBg() {
   };
 
   return (
-    <div className="h-screen w-screen bg-[#1a1c23] text-white flex flex-col font-spoqa overflow-hidden select-none">
+    <div className="h-screen w-screen bg-[#f0f9ff] text-white flex flex-col font-spoqa overflow-hidden select-none">
       <PeerAudio />
       {/* 상단 헤더 */}
       <div className="relative w-full pt-16 px-16 flex justify-between items-start shrink-0 z-50">
