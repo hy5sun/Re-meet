@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useMemo, useEffect } from "react";
+import React, { useCallback, useState, useMemo, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useRoomStore } from "@/stores/useRoomStore";
@@ -52,6 +52,8 @@ export const PhotoDecoratePage: React.FC = () => {
   const [isUploadComplete, setIsUploadComplete] = useState(false);
   const [imgError] = useState(false);
 
+  const isUploadCompleteRef = useRef(false);
+
   // 데이터가 없을 경우 홈으로 이동 (보안 및 에러 방지)
   useEffect(() => {
     if (!imageUrl || !roomCode) {
@@ -61,13 +63,52 @@ export const PhotoDecoratePage: React.FC = () => {
     }
   }, [imageUrl, roomCode, navigate]);
 
-  // --- 단계 이동 로직 ---
+  // --- 포토 에디터 설정 ---
+  const { 
+    canvas, initCanvas, backgroundImage, isDrawingMode, 
+    drawingOptions, toggleDrawingMode, updateDrawingOptions, 
+    applyFilterToImage, currentFilter, exportImage, clearObjects, undo 
+  } = usePhotoEditor(imageUrl || "");
+
+  // [수정] 공통 업로드 로직 (자동 저장 시에도 사용)
+  const performUpload = async () => {
+    if (!roomCode) return false;
+    try {
+      setIsUploading(true);
+      const dataUrl = exportImage(); 
+      if (!dataUrl) throw new Error("이미지 생성 실패");
+      
+      const res = await fetch(dataUrl);
+      let blob = await res.blob();
+      blob = new Blob([blob], { type: "image/png" });
+      
+      await uploadFinalImage(roomCode, blob);
+      
+      setIsUploadComplete(true);
+      isUploadCompleteRef.current = true;
+      if (canvas) canvas.selection = false;
+      return true;
+    } catch (error) {
+      console.error("Upload Error:", error);
+      return false;
+    } finally {
+      setIsUploading(false);
+    }
+  };
+  
+  // --- 단계 이동 로직 (호스트용) ---
   const handleGoToResult = async () => {
     if (!isHost) { alert("방장만 진행 가능합니다."); return; }
-    if (!isUploadComplete) { 
-      if (!window.confirm("저장하지 않고 넘어가면 꾸민 사진이 반영되지 않습니다. 진행할까요?")) return; 
+
+    // 호스트 본인이 저장을 안 했다면 저장 시도
+    if (!isUploadCompleteRef.current) {
+      const success = await performUpload();
+      if (!success) {
+        if (!window.confirm("사진을 저장하지 않아 기본 사진이 저장됩니다. 그래도 이동할까요?")) return;
+      }
     }
-    // --- [NEW] stage 전환 전 session 동기화 ---
+
+    // 세션 동기화 및 이동
     if (roomCode) {
       const session = await getRoomSession(roomCode);
       if (session) {
@@ -76,11 +117,7 @@ export const PhotoDecoratePage: React.FC = () => {
           const mergedParticipants = prevRoomInfo.participants.map(p => {
             const match = session.participants?.find(sp => sp.nickname === p.nickname || sp.userId === p.id);
             if (match) {
-              const merged = {
-                ...p,
-                id: match.userId,
-                isHost: match.host,
-              };
+              const merged = { ...p, id: match.userId, isHost: match.host };
               Object.keys(p).forEach(key => {
                 if (key !== 'id' && key !== 'isHost' && match[key] !== undefined) {
                   merged[key] = match[key];
@@ -90,71 +127,55 @@ export const PhotoDecoratePage: React.FC = () => {
             }
             return p;
           });
-          useRoomStore.getState().setRoomInfo({
-            ...prevRoomInfo,
-            participants: mergedParticipants,
-          });
+          useRoomStore.getState().setRoomInfo({ ...prevRoomInfo, participants: mergedParticipants });
         }
       }
     }
-    // 단계 변경 신호 전송 및 이동
+
     sendToAll("stage-change", { stage: "result" });
     nextStage();
     navigate("/after-photo/download");
   };
 
+  // [수정] 소켓을 통한 단계 이동 수신 (참여자용)
   useEffect(() => {
     if (!signalingService?.socket) return;
-    const handleStageChange = (data: any) => {
+
+    const handleStageChange = async (data: any) => {
       const payload = data?.payload ?? data;
       if (payload?.stage === "result" && currentStage !== "result") { 
+        // 저장이 안 되어 있다면 현재 캔버스 상태(원본 혹은 꾸미던 중)로 자동 저장
+        if (!isUploadCompleteRef.current) {
+          console.log("자동 저장을 시작합니다...");
+          await performUpload();
+        }
         useSessionStore.getState().setStage("result"); 
         navigate("/after-photo/download");
       }
     };
+
     signalingService.socket.on("stage-change", handleStageChange);
     return () => { signalingService.socket?.off("stage-change", handleStageChange); };
-  }, [signalingService, currentStage, navigate]);
+  }, [signalingService, currentStage, navigate, exportImage, roomCode]);
 
-  // --- 포토 에디터 설정 ---
-  const { 
-    canvas, initCanvas, backgroundImage, isDrawingMode, 
-    drawingOptions, toggleDrawingMode, updateDrawingOptions, 
-    applyFilterToImage, currentFilter, exportImage, clearObjects, undo 
-  } = usePhotoEditor(imageUrl || "");
 
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement) => initCanvas(canvas), [initCanvas]);
   const handleClear = () => { if (window.confirm("모든 편집 내용을 초기화하시겠습니까?")) clearObjects(); };
 
   // --- 서버 저장 로직 ---
+  // 수동 저장 버튼 클릭 시
   const handleUploadToServer = async () => {
     if (!roomCode) { 
       alert("방 정보를 찾을 수 없습니다."); 
       return; 
     }
-
     if (window.confirm("현재 꾸미기를 완료하고 저장하시겠습니까?\n저장되면 수정할 수 없습니다")) {
-      try {
-        setIsUploading(true);
-        const dataUrl = exportImage(); 
-        if (!dataUrl) throw new Error("이미지 생성 실패");
-        
-        const res = await fetch(dataUrl);
-        let blob = await res.blob();
+      const success = await performUpload();
 
-        blob = new Blob([blob], { type: "image/png" });
-        
-        await uploadFinalImage(roomCode, blob);
-
-        setIsUploadComplete(true);
-        if (canvas) canvas.selection = false;
+      if (success) 
         alert("저장되었습니다!\n이제 호스트가 다음 단계로 넘어가길 기다려주세요");
-      } catch (error) {
-        console.error("Upload Error:", error);
+      else 
         alert("저장에 실패했습니다. 다시 시도해주세요.");
-      } finally {
-        setIsUploading(false);
-      }
     }
   };
 

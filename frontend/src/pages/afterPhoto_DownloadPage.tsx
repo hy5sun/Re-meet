@@ -7,6 +7,7 @@ import { useSessionStore } from '@/stores/useSessionStore';
 import { fetchMyResult, fetchRoomResults } from '@/api/roomService';
 import LandingHeader from "@/components/common/LandingHeader";
 import PeerAudio from "@/components/common/PeerAudio";
+import { useWebRTCStore } from '@/stores/useWebRTCStore';
 
 interface ParticipantData {
   memberId: string;
@@ -23,22 +24,32 @@ interface MyResultData {
 const PhotoDownloadPage = () => {
   const navigate = useNavigate();
   const { roomCode } = useSessionStore();
+  const { leaveRoom } = useWebRTCStore();
 
   const [activeTab, setActiveTab] = useState<'mine' | 'others'>('mine');
   const [isLoading, setIsLoading] = useState(true);
   const [myResult, setMyResult] = useState<MyResultData | null>(null);
   const [participants, setParticipants] = useState<ParticipantData[]>([]);
 
+  // 페이지 이탈 시 WebRTC 연결 및 Room 상태 초기화
+  useEffect(() => {
+    return () => {
+      console.log("다운로드 페이지 이탈 - WebRTC 연결 종료");
+      leaveRoom();
+    };
+  }, [leaveRoom]);
+
   useEffect(() => {
     const loadData = async () => {
       if (!roomCode) {
         alert("방 정보(roomCode)가 없어 데이터를 불러올 수 없습니다.");
         navigate('/')
+        return;
       }
       try {
         setIsLoading(true);
         
-        // 1. 내 결과물 가져오기 (성공 시에만 state 업데이트)
+        // 1. 내 결과물 가져오기
         try {
           const myRes = await fetchMyResult(roomCode);
           if (myRes.data) {
@@ -48,7 +59,7 @@ const PhotoDownloadPage = () => {
           console.error("내 사진을 불러오는데 실패했습니다:", e); 
         }
 
-        // 2. 전체 결과물 가져오기 (성공 시에만 state 업데이트)
+        // 2. 전체 결과물 가져오기
         try {
           const roomRes = await fetchRoomResults(roomCode);
           if (roomRes.data?.participants) {
