@@ -359,31 +359,8 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       }
     });
 
-    // ✅ 카운트다운 값 수신 (서버는 send-all의 eventType을 소켓 이벤트명으로 재방출)
-    service.socket?.on("countdown", (data: any) => {
-      const count = data?.payload?.count;
-      if (typeof count !== "number") return;
-
-      console.log(`[WebRTCStore] 카운트다운 수신: ${count}`);
-      const photoBoothStore = usePhotoBoothStore.getState();
-      // onComplete 콜백이 없으면 참가자 측에서 강제로 등록
-      if (!photoBoothStore.countdown.onComplete && typeof window !== 'undefined') {
-        photoBoothStore.startCountdown(() => {
-          window.dispatchEvent(new CustomEvent('countdownComplete'));
-        });
-      }
-      photoBoothStore.setCountdownValue(count);
-      console.log(`[WebRTCStore] 카운트다운 store 갱신: ${count}`);
-      if (count === 1) {
-        console.log('[WebRTCStore] 카운트다운 완료, onComplete 호출 시도');
-        if (photoBoothStore.countdown.onComplete) {
-          photoBoothStore.countdown.onComplete();
-          console.log('[WebRTCStore] 카운트다운 onComplete 호출 완료');
-        } else {
-          console.log('[WebRTCStore] 카운트다운 onComplete 없음');
-        }
-      }
-    });
+    // ✅ 카운트다운 수신은 WebSocketSignalingService 생성자에서 직접 처리
+    // (photo-captured와 동일 패턴: 서버가 send-all의 eventType을 소켓 이벤트명으로 재방출)
 
     // ✅ 크기 조절 수신
     service.onResize((data) => {
