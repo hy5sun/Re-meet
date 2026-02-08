@@ -226,6 +226,8 @@ export const usePhotoEditor = (imageUrl: string | null) => {
       return;
     }
 
+    setCurrentFilter(filterName);
+
     const canvas = canvasRef.current;
     const image = backgroundImageRef.current;
 
@@ -244,13 +246,11 @@ export const usePhotoEditor = (imageUrl: string | null) => {
     image.applyFilters();
     canvas.renderAll();
 
+
     requestAnimationFrame(() => {
       canvas.renderAll();
     });
 
-    waitForImageReady(image, () => {
-      setCurrentFilter(filterName);
-    });
   }, []);
 
   const toggleDrawingMode = useCallback((enabled: boolean) => {

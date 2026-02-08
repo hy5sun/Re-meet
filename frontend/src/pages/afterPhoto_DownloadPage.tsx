@@ -176,11 +176,18 @@ const PhotoDownloadPage = () => {
                     </Button>
 
                     <Button 
-                      variant="ghost" 
-                      className="h-14 bg-white/60 border border-white text-slate-500 hover:bg-white hover:text-sky-600 transition-all rounded-2xl shadow-sm hover:shadow-md"
+                      className="h-14 bg-sky-100 hover:bg-sky-200 text-sky-700 rounded-2xl shadow-md font-bold tracking-wide transition-all hover:-translate-y-1"
                       onClick={() => navigate('/album')}
                     >
                       <Grid className="w-4 h-4 mr-2" /> 앨범으로 이동
+                    </Button>
+                    
+                    <Button 
+                      variant="ghost" 
+                      className="h-14 bg-white/60 border border-white text-slate-500 hover:bg-white hover:text-sky-600 transition-all rounded-2xl shadow-sm hover:shadow-md"
+                      onClick={() => navigate('/')}
+                    >
+                      <Home className="w-5 h-5 mr-2" /> 홈으로 가기
                     </Button>
                   </div>
                 </div>
