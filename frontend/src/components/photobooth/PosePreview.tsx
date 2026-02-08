@@ -1,12 +1,41 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 
 interface PosePreviewProps {
   videoUrl: string;
 }
 
+const POSE_START = 4;
+const POSE_END = 8;
+
 export const PosePreview: React.FC<PosePreviewProps> = ({ videoUrl }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
+
+  // 4~8초 구간 루프
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.currentTime = POSE_START;
+
+    const handleTimeUpdate = () => {
+      if (video.currentTime >= POSE_END || video.currentTime < POSE_START) {
+        video.currentTime = POSE_START;
+      }
+    };
+
+    const handleEnded = () => {
+      video.currentTime = POSE_START;
+      video.play();
+    };
+
+    video.addEventListener("timeupdate", handleTimeUpdate);
+    video.addEventListener("ended", handleEnded);
+    return () => {
+      video.removeEventListener("timeupdate", handleTimeUpdate);
+      video.removeEventListener("ended", handleEnded);
+    };
+  }, [videoUrl]);
 
   const togglePlayPause = () => {
     if (!videoRef.current) return;
@@ -30,7 +59,7 @@ export const PosePreview: React.FC<PosePreviewProps> = ({ videoUrl }) => {
           ref={videoRef}
           src={videoUrl}
           autoPlay
-          loop
+          loop={false}
           muted
           className="w-full h-full object-cover"
         />
