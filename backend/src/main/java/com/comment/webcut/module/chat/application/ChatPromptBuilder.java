@@ -25,6 +25,8 @@ public class ChatPromptBuilder {
 	// 시스템 프롬프트 생성
 	public String buildSystemPrompt(
 		Avatar avatar,
+		UUID currentMemberId,
+		String currentMemberNickname,
 		List<SurveyAnswer> answers,
 		Map<UUID, SurveyQuestion> questionMap,
 		Map<UUID, SurveyOption> optionMap) {
@@ -37,11 +39,18 @@ public class ChatPromptBuilder {
 		String personalityKey = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.PERSONALITY);
 
 		String verbalHabits = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.VERBAL_HABITS);
-		String userNickname = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.USER_NICKNAME);
-		String catchphrase = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.CATCHPHRASE); // Python에는
-																													// 없지만
-																													// 유지
-																													// (선택사항)
+
+		// [Logic] 방장(Creator) vs 참여자(Participant) 호칭 분기
+		String userNickname;
+		if (avatar.getMemberId().equals(currentMemberId)) {
+			// 방장인 경우: 설문조사(Q11)에서 설정한 호칭 사용
+			userNickname = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.USER_NICKNAME);
+		} else {
+			// 참여자인 경우: 본인의 닉네임 사용
+			userNickname = currentMemberNickname;
+		}
+
+		String catchphrase = findPromptByCategory(answers, questionMap, optionMap, QuestionCategory.CATCHPHRASE);
 
 		String speechExamples = findSubjectiveByCategory(answers, questionMap, QuestionCategory.SPEECH_EXAMPLES);
 		String sharedMemory = findSubjectiveByCategory(answers, questionMap, QuestionCategory.SHARED_MEMORY);
@@ -52,8 +61,9 @@ public class ChatPromptBuilder {
 		String persPrompt = mapPersonality(personalityKey);
 
 		// 기본값 처리
-		if (userNickname.isEmpty())
+		if (userNickname == null || userNickname.isEmpty())
 			userNickname = DEFAULT_USER_NICKNAME;
+
 		String relation = (avatar.getAvatarRole() != null && !avatar.getAvatarRole().isBlank())
 			? avatar.getAvatarRole()
 			: DEFAULT_RELATIONSHIP;
