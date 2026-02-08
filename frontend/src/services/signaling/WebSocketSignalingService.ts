@@ -216,6 +216,28 @@ export class WebSocketSignalingService implements ISignalingService {
       }
     });
 
+    // ✅ countdown 이벤트 (방장이 sendToAll로 브로드캐스트한 카운트다운 값 수신)
+    this._socket.on("countdown", (data: { payload?: { count?: number } }) => {
+      const count = data?.payload?.count;
+      if (typeof count !== "number") return;
+
+      console.log(`📨 [Socket.IO] countdown 수신 (참가자 측): ${count}`);
+      const photoBoothStore = usePhotoBoothStore.getState();
+      // onComplete 콜백이 없으면 참가자 측에서 강제로 등록
+      if (!photoBoothStore.countdown.isActive) {
+        photoBoothStore.startCountdown(() => {
+          // 참가자는 촬영하지 않으므로 빈 콜백
+        });
+      }
+      photoBoothStore.setCountdownValue(count);
+      if (count === 1) {
+        // 카운트다운 완료 → 촬영 상태 정리
+        setTimeout(() => {
+          photoBoothStore.stopCountdown();
+        }, 1000);
+      }
+    });
+
     // avatar-selected 이벤트 (채팅용 아바타 ID 공유)
     this._socket.on("avatar-selected", (data) => {
       const avatarId = data?.payload?.avatarId;

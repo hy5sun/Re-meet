@@ -96,8 +96,48 @@ export const PhotoBoothPage: React.FC = () => {
   // ✅ WebRTC layers 구독하여 PhotoBoothStore에도 반영
   const webrtcLayers = useWebRTCStore((state) => state.layers);
   
+  // ✅ 참가자 ID 목록 (peers + roomInfo 병합) - 구성원 변경 시에만 레이어 재생성
+  const participantIds = useMemo(() => {
+    const ids = new Set<string>();
+    Object.values(peers).forEach((peer: any) => {
+      if (peer.id) ids.add(peer.id);
+    });
+    roomInfo?.participants?.forEach((p: any) => {
+      if (p.id) ids.add(p.id);
+    });
+    if (myUserId) ids.add(myUserId);
+    return Array.from(ids).sort().join(',');
+  }, [peers, roomInfo?.participants, myUserId]);
+
+  // ✅ 레이어 초기화: 참가자 구성이 변경될 때만 재생성 (position/size 변경 시 재생성하지 않음)
   useEffect(() => {
     if (!myUserId) return;
+
+    // 현재 레이어의 id 집합
+    const existingLayers = usePhotoBoothStore.getState().layers;
+    const existingIds = new Set(existingLayers.map(l => l.id));
+    const currentIds = new Set(participantIds.split(',').filter(Boolean));
+    currentIds.add('ai-companion'); // AI 레이어는 항상 포함
+
+    // 구성원이 동일하면 레이어 재생성하지 않음 (zIndex 보존)
+    const isSameSet = existingIds.size === currentIds.size &&
+      [...existingIds].every(id => currentIds.has(id));
+    if (isSameSet && existingLayers.length > 0) {
+      // 기존 레이어의 zIndex를 Canvas에 동기화만 수행
+      const layerInfos = existingLayers.map((layer) => {
+        let type: 'user' | 'bg' | 'ai' = 'user';
+        if (layer.id === 'bg') type = 'bg';
+        else if (layer.id === 'ai-companion' || layer.id === 'ai-video' || layer.id === 'ai-background') type = 'ai';
+        return {
+          userId: layer.id,
+          type,
+          nickname: layer.name,
+          zIndex: layer.zIndex,
+        };
+      });
+      useWebRTCStore.setState({ layers: layerInfos });
+      return;
+    }
 
     const aiLayer = {
       id: 'ai-companion',
@@ -109,30 +149,19 @@ export const PhotoBoothPage: React.FC = () => {
       height: compositionConfig.companionHeight,
     };
 
-    // 내 레이어
     const myLayer = {
       id: myUserId,
       name: user?.nickname || '나',
       type: 'user' as const,
       zIndex: 0,
-      x: peers[myUserId]?.position?.x ?? 0,
-      y: peers[myUserId]?.position?.y ?? 0,
-      width: peers[myUserId]?.width ?? compositionConfig.userWidth,
-      height: peers[myUserId]?.height ?? compositionConfig.userHeight,
+      x: 0,
+      y: 0,
+      width: compositionConfig.userWidth,
+      height: compositionConfig.userHeight,
     };
 
-    // peers + roomInfo.participants 병합하여 누락 방지
-    const otherIds = new Set<string>();
-    // peers에서 수집
-    Object.values(peers).forEach((peer: any) => {
-      if (peer.id && peer.id !== myUserId) otherIds.add(peer.id);
-    });
-    // roomInfo.participants에서도 수집 (peers에 없는 참가자 보완)
-    roomInfo?.participants?.forEach((p: any) => {
-      if (p.id && p.id !== myUserId) otherIds.add(p.id);
-    });
-
-    const peerLayers = Array.from(otherIds).map((id, index) => {
+    const otherIds = Array.from(currentIds).filter(id => id !== myUserId && id !== 'ai-companion');
+    const peerLayers = otherIds.map((id, index) => {
       const peer = peers[id] as any;
       const participant = roomInfo?.participants?.find((p: any) => p.id === id);
       return {
@@ -140,10 +169,10 @@ export const PhotoBoothPage: React.FC = () => {
         name: peer?.nickname || participant?.nickname || `참가자 ${index + 1}`,
         type: 'user' as const,
         zIndex: 0,
-        x: peer?.position?.x ?? 0,
-        y: peer?.position?.y ?? 0,
-        width: typeof peer?.width === 'number' ? peer.width : compositionConfig.userWidth,
-        height: typeof peer?.height === 'number' ? peer.height : compositionConfig.userHeight,
+        x: 0,
+        y: 0,
+        width: compositionConfig.userWidth,
+        height: compositionConfig.userHeight,
       };
     });
 
@@ -158,7 +187,7 @@ export const PhotoBoothPage: React.FC = () => {
     }));
     setLayers(layersWithZIndex);
 
-    // ✅ Canvas zIndexMap 동기화: useWebRTCStore.layers에도 반영
+    // ✅ Canvas zIndexMap 동기화
     const layerInfos = layersWithZIndex.map((layer) => {
       let type: 'user' | 'bg' | 'ai' = 'user';
       if (layer.id === 'bg') type = 'bg';
@@ -171,7 +200,8 @@ export const PhotoBoothPage: React.FC = () => {
       };
     });
     useWebRTCStore.setState({ layers: layerInfos });
-  }, [peers, myUserId, user, compositionConfig, setLayers, roomInfo?.participants]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [participantIds, myUserId, user, compositionConfig, setLayers]);
 
 
   // Robust signaling reconnection: 진입 시 연결 안 되어 있으면 자동 재입장
