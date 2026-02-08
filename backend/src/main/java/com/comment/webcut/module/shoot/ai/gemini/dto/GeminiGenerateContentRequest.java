@@ -68,7 +68,7 @@ public record GeminiGenerateContentRequest(
 				null, // topK - 기본값 사용
 				null, // candidateCount - 기본값 사용
 				null, // responseMimeType - 기본값 사용
-				new ImageConfig("3:4", null) // aspectRatio: 3:4 (600x800 입력에 맞춤)
+				new ImageConfig("4:3", null) // aspectRatio: 3:4 (600x800 입력에 맞춤)
 			));
 	}
 }
