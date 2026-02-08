@@ -452,35 +452,78 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
     }
   }, [onCanvasReady, isBgRemovalReady]);
 
-  // ✅ Idle video 자동 재생
+  // ✅ Idle video 자동 재생 (0~4초 구간 루프)
   useEffect(() => {
     const idleVideo = idleVideoRef.current;
     if (!idleVideo || !videoUrls.idleVideoUrl) return;
 
+    const IDLE_END = 4;
+
+    idleVideo.currentTime = 0;
     idleVideo.play().catch((err) => {
       if (err.name !== "AbortError") {
         console.error("[CompositionCanvas] Idle 영상 재생 오류:", err);
       }
     });
+
+    const handleTimeUpdate = () => {
+      if (idleVideo.currentTime >= IDLE_END) {
+        idleVideo.currentTime = 0;
+      }
+    };
+
+    const handleEnded = () => {
+      idleVideo.currentTime = 0;
+      idleVideo.play();
+    };
+
+    idleVideo.addEventListener("timeupdate", handleTimeUpdate);
+    idleVideo.addEventListener("ended", handleEnded);
+    return () => {
+      idleVideo.removeEventListener("timeupdate", handleTimeUpdate);
+      idleVideo.removeEventListener("ended", handleEnded);
+    };
   }, [videoUrls.idleVideoUrl]);
 
-  // Pose video control
+  // Pose video control (4~8초 구간 루프)
   useEffect(() => {
     const poseVideo = poseVideoRef.current;
     if (!poseVideo) return;
 
+    const POSE_START = 4;
+    const POSE_END = 8;
+
+    const handleTimeUpdate = () => {
+      if (poseVideo.currentTime >= POSE_END || poseVideo.currentTime < POSE_START) {
+        poseVideo.currentTime = POSE_START;
+      }
+    };
+
+    const handleEnded = () => {
+      poseVideo.currentTime = POSE_START;
+      poseVideo.play();
+    };
+
     if (isCapturing) {
-      poseVideo.currentTime = 0;
+      poseVideo.currentTime = POSE_START;
       poseVideo.play().catch((err) => {
-        // AbortError는 새 로드 요청으로 인한 것이므로 무시
         if (err.name !== "AbortError") {
           console.error("[CompositionCanvas] 포즈 영상 재생 오류:", err);
         }
       });
+      poseVideo.addEventListener("timeupdate", handleTimeUpdate);
+      poseVideo.addEventListener("ended", handleEnded);
     } else {
+      poseVideo.removeEventListener("timeupdate", handleTimeUpdate);
+      poseVideo.removeEventListener("ended", handleEnded);
       poseVideo.pause();
-      poseVideo.currentTime = 0;
+      poseVideo.currentTime = POSE_START;
     }
+
+    return () => {
+      poseVideo.removeEventListener("timeupdate", handleTimeUpdate);
+      poseVideo.removeEventListener("ended", handleEnded);
+    };
   }, [isCapturing]);
 
   // Mouse helpers
@@ -1183,8 +1226,8 @@ const CompositionCanvas: React.FC<CompositionCanvasProps> = ({
       )}
 
       <div className="hidden">
-        <video ref={idleVideoRef} src={videoUrls.idleVideoUrl} playsInline muted loop preload="auto" crossOrigin="anonymous" />
-        <video ref={poseVideoRef} src={videoUrls.poseVideoUrl} playsInline muted loop preload="auto" crossOrigin="anonymous" />
+        <video ref={idleVideoRef} src={videoUrls.idleVideoUrl} playsInline muted preload="auto" crossOrigin="anonymous" />
+        <video ref={poseVideoRef} src={videoUrls.poseVideoUrl} playsInline muted preload="auto" crossOrigin="anonymous" />
         <video ref={userVideoRef} playsInline muted autoPlay />
         <canvas ref={inputCanvasRef} />
         <canvas ref={maskCanvasRef} />

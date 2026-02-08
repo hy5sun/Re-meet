@@ -998,16 +998,21 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       // ✅ 2. 방장 자신의 store도 업데이트 (UI에 3, 2, 1 표시)
       photoBoothStore.setCountdownValue(count);
 
-      // ✅ 3. count === 1일 때 방장의 onComplete 호출 (사진 촬영)
+      // ✅ 3. count === 1일 때 interval 종료 후, 1초 뒤 촬영 (포즈 영상 재생 시간 확보)
       if (count === 1) {
-        console.log('[WebRTCStore] 카운트다운 완료, 방장 onComplete 호출');
-        console.log('[WebRTCStore] onComplete 존재 여부:', !!photoBoothStore.countdown.onComplete);
-        if (photoBoothStore.countdown.onComplete) {
-          photoBoothStore.countdown.onComplete();
-          console.log('[WebRTCStore] 방장 onComplete 호출 완료');
-        } else {
-          console.warn('[WebRTCStore] 방장 onComplete 콜백 없음');
-        }
+        clearInterval(interval);
+        console.log('[WebRTCStore] 카운트다운 "1" 표시, 1초 후 촬영 예정');
+        setTimeout(() => {
+          const latestStore = usePhotoBoothStore.getState();
+          console.log('[WebRTCStore] 카운트다운 완료, 방장 onComplete 호출');
+          if (latestStore.countdown.onComplete) {
+            latestStore.countdown.onComplete();
+            console.log('[WebRTCStore] 방장 onComplete 호출 완료');
+          } else {
+            console.warn('[WebRTCStore] 방장 onComplete 콜백 없음');
+          }
+        }, 1000);
+        return;
       }
 
       count--;
