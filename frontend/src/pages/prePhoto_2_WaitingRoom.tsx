@@ -75,7 +75,6 @@ export default function PrePhotoWaitingRoom() {
   // AI 영상 상태 (5초 폴링)
   const [aiVideoStatus, setAiVideoStatus] =
     useState<AvatarVideoStatusResponse | null>(null);
-  const AI_FALLBACK_IMAGE = "/mock/poodle.jpg";
   const avatarVideoId = roomInfo?.avatarVideoId ?? roomInfo?.videoId ?? null;
 
   // 방 코드 복사 핸들러
@@ -113,7 +112,6 @@ export default function PrePhotoWaitingRoom() {
         }
       }
     };
-
     fetchAiStatus();
     const timer = setInterval(fetchAiStatus, 5000);
 
@@ -163,9 +161,7 @@ export default function PrePhotoWaitingRoom() {
     roomInfo !== null &&
     !roomInfo.participants.some((p) => p.id === myUserId);
 
-  /**
-   * 초기화
-   */
+  //초기화
   useEffect(() => {
     if (hasJoined) {
       return;
@@ -183,14 +179,13 @@ export default function PrePhotoWaitingRoom() {
       return;
     }
 
-    // ✅ 반드시 내 userId를 store에 먼저 세팅
+    // 내 userId를 store에 먼저 세팅
     useRoomStore.getState().setMyUserId(user.id);
 
     // 참가자라면 currentStage를 'waiting-room'으로 초기화
     if (!isHostMemo) {
       useSessionStore.getState().setStage('waiting-room');
     }
-
 
     let cancelled = false;
 
@@ -272,7 +267,6 @@ export default function PrePhotoWaitingRoom() {
       if (videoEl && peer.stream && videoEl.srcObject !== peer.stream) {
         videoEl.srcObject = peer.stream;
       }
-      // ...existing code...
     });
   }, [peers]);
 
@@ -427,44 +421,39 @@ export default function PrePhotoWaitingRoom() {
           </p>
         </motion.div>
 
-        <div className="flex items-center gap-[0.8rem] mt-2">
-          {/* 내 정보 배지 */}
-          <div className="flex items-center gap-2 px-[1.5rem] py-[0.6rem] bg-white text-slate-900 rounded-full shadow-xl shadow-sky-900/10">
-            {isHostMemo && <span className="ml-1 text-sky-400 text-[0.7rem] font-black tracking-widest">HOST</span>}
-            <span className="font-bold text-[0.9rem]">{user?.nickname}</span>
-            <span className="text-[0.8rem] opacity-60">(나)</span>
+        {/* --- Section 1: Header 하단 배지 영역 --- */}
+        <div className="flex items-center gap-[0.8rem] mt-4">
+          {/* 내 정보 배지 (통일된 스타일) */}
+          <div className="flex items-center gap-2 px-5 py-2 bg-white/60 backdrop-blur-xl border border-white rounded-full shadow-sm shadow-sky-900/5">
+            {isHostMemo && (
+              <span className="text-sky-500 text-[0.65rem] font-black tracking-widest border border-sky-200 px-1.5 py-0.5 rounded-md bg-sky-50/50 mr-1">
+                HOST
+              </span>
+            )}
+            <span className="font-bold text-[0.85rem] text-slate-800">{user?.nickname}</span>
+            <span className="text-[0.75rem] text-slate-500 font-medium">(나)</span>
           </div>
 
-          {/* 초대 버튼 */}
-          {isHostMemo && !isFull() && (
-            <button
-              onClick={() => setInviteModalOpen(true)}
-              className="flex items-center gap-2 px-[1.5rem] py-[0.6rem] bg-white border border-white text-slate-700 rounded-full font-bold shadow-xl shadow-sky-900/5 hover:bg-sky-50 transition-all active:scale-95"
-            >
-              <UserPlus size={18} className="text-sky-500" />
-              <span className="text-[0.9rem]">초대하기</span>
-            </button>
-          )}
-
-        {/* 방 정보 및 클릭 복사 영역 */}
-        <div
-          onClick={handleCopyCode}
-          className="group mt-2 flex items-center gap-3 text-slate-500 text-[0.85rem] font-medium bg-white/60 backdrop-blur-xl px-5 py-2 rounded-full border border-white cursor-pointer hover:bg-white/90 transition-all shadow-sm shadow-sky-900/5"
-        >
-          <div className="flex items-center gap-2">
-            <span className="opacity-50">Room ID</span>
-            <span className="font-bold text-slate-800 tracking-wider">{roomCode}</span>
+          {/* 방 정보 및 클릭 복사 영역 (통일된 스타일) */}
+          <div
+            onClick={handleCopyCode}
+            className="group flex items-center gap-3 text-slate-500 text-[0.85rem] font-medium bg-white/60 backdrop-blur-xl px-5 py-2 rounded-full border border-white cursor-pointer hover:bg-white/90 transition-all shadow-sm shadow-sky-900/5"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-[0.75rem] opacity-50 font-bold uppercase tracking-tight">Room ID</span>
+              <span className="font-bold text-slate-800 tracking-wider">{roomCode}</span>
+            </div>
+            <div className="text-sky-500 transition-transform group-hover:scale-110">
+              {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+            </div>
+            
+            <div className="w-[1px] h-3 bg-slate-200" />
+            
+            <div className="flex items-center gap-2">
+              <span className="text-[0.75rem] opacity-50 font-bold uppercase tracking-tight">참가자</span>
+              <span className="font-bold text-slate-800">{participants.length}/{MAX_PARTICIPANTS}</span>
+            </div>
           </div>
-          <div className="ml-2 text-sky-500 transition-transform group-hover:scale-110">
-            {copied ? <Check size={16} className="text-green-500" /> : <Copy size={16} />}
-          </div>
-          <div className="w-[1px] h-3 bg-slate-200 mx-1" />
-          <div className="flex items-center gap-2">
-            <span className="opacity-50">참가자</span>
-            <span className="font-bold text-slate-800">{participants.length}/{MAX_PARTICIPANTS}</span>
-          </div>
-        </div>
-
         </div>
 
       </header>
@@ -527,7 +516,7 @@ export default function PrePhotoWaitingRoom() {
                     )}
 
                     {isMe && (
-                      <div className="absolute top-5 right-8 flex gap-2">
+                      <div className="absolute top-5 right-8 flex gap-2 z-20">
                         <button onClick={toggleAudio} className={`p-3 rounded-full shadow-lg transition-all active:scale-90 ${isAudioEnabled ? "bg-white/90 text-slate-600 hover:bg-white" : "bg-rose-500 text-white"}`}>
                           {isAudioEnabled ? <Mic size={18} /> : <MicOff size={18} />}
                         </button>
