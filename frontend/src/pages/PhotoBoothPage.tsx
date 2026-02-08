@@ -83,13 +83,13 @@ export const PhotoBoothPage: React.FC = () => {
       return;
     }
 
-    const aiLayer = { id: 'ai-companion', name: 'AI 동반자', type: 'background' as const, zIndex: 0, x: 0, y: 0, width: compositionConfig.companionWidth, height: compositionConfig.companionHeight };
-    const myLayer = { id: myUserId, name: user?.nickname || '나', type: 'user' as const, zIndex: 0, x: 0, y: 0, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
+    const aiLayer = { id: 'ai-companion', name: 'AI 동반자', type: 'background' as const, zIndex: 0, x: compositionConfig.companionX, y: compositionConfig.companionY, width: compositionConfig.companionWidth, height: compositionConfig.companionHeight };
+    const myLayer = { id: myUserId, name: user?.nickname || '나', type: 'user' as const, zIndex: 0, x: compositionConfig.userX, y: compositionConfig.userY, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
     const otherIds = Array.from(currentIds).filter(id => id !== myUserId && id !== 'ai-companion');
     const peerLayers = otherIds.map((id, index) => {
       const peer = peers[id] as any;
       const participant = roomInfo?.participants?.find((p: any) => p.id === id);
-      return { id, name: peer?.nickname || participant?.nickname || `참가자 ${index + 1}`, type: 'user' as const, zIndex: 0, x: 0, y: 0, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
+      return { id, name: peer?.nickname || participant?.nickname || `참가자 ${index + 1}`, type: 'user' as const, zIndex: 0, x: compositionConfig.userX, y: compositionConfig.userY, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
     });
     const allLayers = [aiLayer, myLayer, ...peerLayers];
     allLayers.sort((a, b) => String(a.id).localeCompare(String(b.id)));
