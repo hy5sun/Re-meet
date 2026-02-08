@@ -118,12 +118,7 @@ export class WebSocketSignalingService implements ISignalingService {
       console.log(`📨 [Socket.IO] ai-layer-updated 수신 (참가자 측):`, data);
       
       // ✅ WebRTCStore의 aiLayer 상태 업데이트
-      useWebRTCStore.getState().setAILayer({
-        x: data.x,
-        y: data.y,
-        width: data.width,
-        height: data.height,
-      });
+      useWebRTCStore.getState().updateAILayer(data.x, data.y, data.width, data.height);
       
       this.aiLayerUpdateCallbacks.forEach((cb) => cb(data));
     });
