@@ -238,28 +238,19 @@ const AudioUploadPage = () => {
             >
               <div className="flex gap-[0.5rem] w-full items-center">
                 
-                <div className="flex-[1.2] flex justify-start">
-                  <button 
-                    className="text-slate-400 underline hover:text-sky-600 text-[0.625rem] font-medium transition-colors whitespace-nowrap"
-                    onClick={() => navigate("/AIgenerate/survey")}
-                  >
-                    음성이 필요 없나요? 건너뛰기
-                  </button>
-                </div>
-                
                 <div className="flex-[2] flex gap-[0.5rem]">
                   <Button 
                     variant="secondary" 
-                    className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-[0.625rem] font-bold shadow-sm flex items-center justify-center gap-1"
+                    className="flex-1 py-[0.75rem] rounded-[0.75rem] bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 text-lg font-bold shadow-sm flex items-center justify-center gap-1"
                     onClick={() => navigate("/AIgenerate/upload/image")}
                   >
-                    <ChevronLeft className="w-[0.75rem] h-[0.75rem]" /> 이전으로
+                    <ChevronLeft className="w-[1rem] h-[1rem]" /> 이전으로
                   </Button>
                   
                   <Button
                     onClick={handleNext}
                     // disabled 속성을 제거하여 항상 클릭 가능하게 합니다.
-                    className={`flex-1 h-14 rounded-2xl font-bold text-lg transition-all shadow-lg ${
+                    className={`flex-1 h-10 rounded-[0.75rem] font-bold text-lg transition-all shadow-lg ${
                       audioFile 
                         ? "bg-sky-400 hover:bg-sky-600 text-white shadow-sky-200" // 파일 있음 (강조)
                         : "bg-sky-400 hover:bg-sky-600 text-slate-600 shadow-slate-100" // 파일 없음 (건너뛰기)
