@@ -35,7 +35,7 @@ export const PhotoDecoratePage: React.FC = () => {
   
   // --- Store 연결 ---
   const { user } = useAuthStore();
-  const { roomInfo, myUserId: storeMyUserId } = useRoomStore();
+  const { roomInfo, myUserId: storeMyUserId, updateParticipant } = useRoomStore();
   const { roomCode, currentStage, nextStage } = useSessionStore();
   const { enhancedImageUrl, latestCutUrl } = usePhotoBoothStore();
   const { myUserId: webrtcMyUserId, signalingService, sendToAll } = useWebRTCStore();
@@ -74,13 +74,30 @@ export const PhotoDecoratePage: React.FC = () => {
     }
   }, [imageUrl, roomCode, navigate]);
 
-  // 페이지 진입 시 준비 상태 초기화 (Unready)
+  // 페이지 진입 시 준비 상태 초기화 및 리스너 등록
   useEffect(() => {
-    if (signalingService && myUserId) {
-      signalingService.sendReady(false);
-      useRoomStore.getState().updateParticipant(myUserId, { ready: false });
-    }
-  }, [signalingService, myUserId]);
+    if (!signalingService || !myUserId) return;
+
+    // 1. 진입 시 내 상태 Unready로 초기화
+    signalingService.sendReady(false);
+    updateParticipant(myUserId, { ready: false });
+
+    // 2. 다른 참가자의 Ready 상태 변화 감지 리스너
+    const handleReadyUpdate = (data: { userId: string; ready: boolean }) => {
+      updateParticipant(data.userId, { ready: data.ready });
+    };
+
+    signalingService.onReady(handleReadyUpdate);
+    
+    return () => {
+      if (signalingService.offReady) {
+        signalingService.offReady(handleReadyUpdate);
+      } else {
+        // 만약 signalingService에 offReady가 없다면 직접 소켓에서 제거
+        signalingService.socket?.off("ready", handleReadyUpdate);
+      }
+    };
+  }, [signalingService, myUserId, updateParticipant]);
 
   // --- 포토 에디터 설정 ---
   const { 
@@ -187,12 +204,16 @@ export const PhotoDecoratePage: React.FC = () => {
   const handleClear = () => { if (window.confirm("모든 편집 내용을 초기화하시겠습니까?")) clearObjects(); };
 
   // 준비 상태 토글 핸들러 (저장 버튼 대체)
-  const handleToggleReady = () => {
-    if (!signalingService) return;
-    signalingService.sendReady(!isMyReady);
-  };
-
-  // --- 서버 저장 로직 ---
+  const handleToggleReady = useCallback(() => {
+    if (!signalingService || !myUserId) return;
+    const nextState = !isMyReady;
+    
+    // 1. 서버 전송
+    signalingService.sendReady(nextState);
+    
+    // 2. 로컬 즉시 반영 (버튼 반응 속도 향상)
+    updateParticipant(myUserId, { ready: nextState });
+  }, [signalingService, myUserId, isMyReady, updateParticipant]);
 
   const handleSelectMode = () => { if (isDrawingMode) toggleDrawingMode(); };
 
@@ -223,8 +244,8 @@ export const PhotoDecoratePage: React.FC = () => {
            </div>
         </div>
 
-        <div className="h-40 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg p-3 flex flex-col gap-2 shrink-0">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-700 px-1"><RefreshCcw size={16} className="text-indigo-500"/><span>필터 효과</span></div>
+        <div className={`h-40 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg p-3 flex flex-col gap-2 shrink-0 transition-opacity ${isMyReady ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-700 px-1"><RefreshCcw size={16} className="text-indigo-500"/><span>필터 효과 {isMyReady && "(편집 불가)"}</span></div>
             <div className="flex-1 min-w-max overflow-x-auto custom-scrollbar">
                <div className="flex flex-row items-center h-full gap-3 px-1 min-w-max">
                  <FilterPanel canvas={canvas} backgroundImage={backgroundImage} applyFilterToImage={applyFilterToImage} currentFilter={currentFilter} />
@@ -234,9 +255,11 @@ export const PhotoDecoratePage: React.FC = () => {
       </main>
 
       <aside className="relative z-20 w-[420px] h-full bg-white/60 backdrop-blur-xl border-l border-white/60 shadow-2xl flex flex-col">
+        {/* 🛡️ [수정] 안내 오버레이를 aside 최상단으로 옮김 (버튼 밖으로) */}
         {isMyReady && (
-          <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[4px] flex flex-col items-center justify-center p-8 text-center">
-            <div className="bg-white/95 p-8 rounded-[2rem] shadow-2xl border border-emerald-100 flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-300">
+          <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[4px] flex flex-col items-center justify-center p-8 text-center pointer-events-none">
+            {/* 내부 컨텐츠는 pointer-events-auto로 하여 오버레이 위라도 상호작용 가능성을 열어둠 */}
+            <div className="bg-white/95 p-8 rounded-[2rem] shadow-2xl border border-emerald-100 flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-300 pointer-events-auto">
               <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
                 <CheckCircle2 size={40} className="text-emerald-500" />
               </div>
@@ -261,6 +284,7 @@ export const PhotoDecoratePage: React.FC = () => {
                 )}
             </div>
             <div className="grid grid-cols-2 gap-3">
+                {/* 🏁 [수정] 버튼 내부에서 오버레이 제거 & z-index 상향 조정 */}
                 <Button 
                     onClick={handleToggleReady} 
                     className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 relative z-[110]
@@ -276,19 +300,14 @@ export const PhotoDecoratePage: React.FC = () => {
                 {isHost && (
                   <Button 
                     onClick={handleGoToResult} 
-                    disabled={!isAllReady || isUploading} // 모두 준비되어야 활성화
+                    disabled={!isAllReady || isUploading}
                     className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm flex items-center justify-center relative z-[110]
-                        ${!isAllReady 
-                            ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
-                            : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"
-                        }
-                    `}
+                        ${!isAllReady ? "bg-slate-300 text-slate-500 cursor-not-allowed" : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"}`}
                   >
                     다음 단계 <ArrowRight className="ml-2 w-4 h-4" />
                   </Button>
                 )}
             </div>
-            {/* 방장에게 보여주는 안내 메시지 */}
             {isHost && !isAllReady && (
                 <p className="text-xs text-center text-slate-500 font-medium">모든 참가자가 꾸미기를 완료해야 넘어갈 수 있습니다.</p>
             )}
