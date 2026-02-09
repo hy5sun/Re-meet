@@ -1,7 +1,7 @@
 ﻿﻿﻿﻿// src/pages/prePhoto_2_WaitingRoom.tsx
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { UserPlus, Mic, MicOff, Video, VideoOff, User, Copy, Check, ChevronLeft } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, User, Copy, Check, ChevronLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import StepIndicator from "@/components/common/StepIndicator";
 import IconButton from "@/components/common/IconButton";
@@ -409,14 +409,14 @@ export default function PrePhotoWaitingRoom() {
         </button>
       </nav>
 
-      <header className="w-full flex flex-col items-center pt-[12vh] pb-[2vh] gap-[1rem] relative z-20">
+      <header className="w-full flex flex-col items-center pt-[12vh] pb-[2vh] gap-4 relative z-20">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col items-center gap-2"
         >
           <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+          <p className="text-slate-600 text-3xl font-light tracking-wide">
             함께 촬영할 멤버들을 확인하고 준비를 마쳐주세요.
           </p>
         </motion.div>
@@ -447,7 +447,7 @@ export default function PrePhotoWaitingRoom() {
               {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
             </div>
             
-            <div className="w-[1px] h-3 bg-slate-200" />
+            <div className="w-px h-3 bg-slate-200" />
             
             <div className="flex items-center gap-2">
               <span className="text-[0.75rem] opacity-50 font-bold uppercase tracking-tight">참가자</span>
@@ -460,7 +460,7 @@ export default function PrePhotoWaitingRoom() {
 
       {/* --- Section 2: Main Video Grid --- */}
       <main className="flex-1 w-full flex items-center justify-center px-[5vw] pb-[12vh] relative z-10">
-        <div className="grid grid-cols-2 gap-[2rem] w-full max-w-[60rem]">
+        <div className="grid grid-cols-2 gap-8 w-full max-w-240">
           {slots.map((slot, idx) => {
             const isAI = slot.type === "ai";
             const participant = !isAI ? slot.participant : null;
@@ -473,7 +473,7 @@ export default function PrePhotoWaitingRoom() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: idx * 0.05 }}
-                className={`relative aspect-[7/3] rounded-[1rem] overflow-hidden shadow-2xl transition-all duration-500 border
+                className={`relative aspect-video rounded-2xl overflow-hidden shadow-2xl transition-all duration-500 border
                   ${participant || isAI
                     ? 'bg-white/60 backdrop-blur-3xl border-white shadow-sky-900/5'
                     : 'bg-white/30 border-dashed border-sky-200 opacity-60'}`}
@@ -567,7 +567,7 @@ export default function PrePhotoWaitingRoom() {
 
       {/* --- Section 3: Footer --- */}
       <footer className="fixed bottom-0 left-0 w-full h-[12vh] px-[5vw] flex items-center justify-center z-[30]">
-        <div className="w-full max-w-[75rem] flex items-center justify-between relative">
+        <div className="w-full max-w-300 flex items-center justify-between relative">
 
           {/* 중앙 배치된 준비 버튼 */}
           <div className="absolute left-1/2 -translate-x-1/2">
@@ -575,7 +575,7 @@ export default function PrePhotoWaitingRoom() {
               whileHover={!myReady ? { scale: 1.02, y: -2 } : {}}
               whileTap={{ scale: 0.98 }}
               onClick={handleReadyToggle}
-              className={`px-[6rem] py-4 rounded-2xl font-black text-[0.9rem] tracking-[0.15em] shadow-2xl transition-all duration-300 uppercase
+              className={`px-24 py-4 rounded-2xl font-black text-[0.9rem] tracking-[0.15em] shadow-2xl transition-all duration-300 uppercase
                 ${myReady
                   ? "bg-white text-sky-500 border-2 border-sky-500 shadow-sky-200"
                   : "bg-sky-500 text-white shadow-sky-200 hover:bg-sky-600"}`}
@@ -588,7 +588,7 @@ export default function PrePhotoWaitingRoom() {
           <div className="ml-auto">
             {isHostMemo && (
               <button
-                className={`px-[2.5rem] py-4 rounded-2xl text-[0.9rem] font-black tracking-widest transition-all duration-300 shadow-xl uppercase
+                className={`px-10 py-4 rounded-2xl text-[0.9rem] font-black tracking-widest transition-all duration-300 shadow-xl uppercase
                   ${!isStarting && roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
                     ? "bg-sky-500 text-white hover:bg-slate-800 active:scale-95"
                     : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"}`}

@@ -449,7 +449,7 @@ export default function PrePhotoWaitingPage() {
         <header className="flex items-center gap-3 px-6 py-5 border-b border-white/50 bg-white/30">
           <div className="p-2 bg-sky-100/50 rounded-full"><MessageCircle className="w-5 h-5 text-sky-600" /></div>
           <div>
-            <span className="block text-[10px] font-bold text-sky-500 uppercase tracking-widest">AI Chat</span>
+            <span className="block text-[10px] font-bold text-sky-500 uppercase tracking-widest">Re:meet</span>
             <h2 className="text-base font-semibold text-slate-800">동반자와 대화하기</h2>
           </div>
         </header>

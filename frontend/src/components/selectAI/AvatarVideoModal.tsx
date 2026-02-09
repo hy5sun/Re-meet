@@ -207,7 +207,7 @@ export default function AvatarVideoModal({
           <h2 className="text-[#3b82f6] text-2xl font-black tracking-tight">
             {avatar.name}
           </h2>
-          <p className="text-sm text-zinc-500 mt-1">포즈를 선택해주세요</p>
+          <p className="text-sm text-zinc-500 mt-1">생성 중이어도 선택하여 다음 단계로 넘어가세요.</p>
         </div>
 
         {/* 영상 목록 (스크롤 가능) */}

@@ -378,11 +378,14 @@ export default function PrePhotoSelectBg() {
         <div className="flex items-center gap-4">
         </div>
 
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center mb-10">
             <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-sky-600 mb-1">Step 02</span>
-            <h1 className="text-2xl font-light tracking-tight text-slate-900">
+            <h1 className="text-3xl font-light tracking-tight text-slate-600 mb-2">
                 배경 선택
             </h1>
+            <p className="text-sm text-slate-400 mt-1">
+              이곳에서는 호스트만 배경을 변경할 수 있습니다.
+            </p>
         </div>
 
         <motion.button
@@ -445,7 +448,7 @@ export default function PrePhotoSelectBg() {
             className="flex-1 flex flex-col items-center"
           >
             <div 
-                className="relative w-full rounded-[3rem] overflow-hidden shadow-2xl shadow-sky-200/20 border-[12px] border-white bg-white flex items-center justify-center transition-all duration-500"
+                className="relative w-full rounded-[3rem] overflow-hidden shadow-2xl shadow-sky-200/20 border-12 border-white bg-white flex items-center justify-center transition-all duration-500"
                 style={{ aspectRatio: videoRatio }}
             >
                 {renderBg()}
@@ -538,9 +541,8 @@ export default function PrePhotoSelectBg() {
         )}
       </AnimatePresence>
 
-      <footer className="relative z-10 py-10 text-center text-[10px] font-bold uppercase tracking-[0.4em] text-slate-400/60">
-        © 2026 re:meet studio. All rights reserved.
-      </footer>
+      <div className="relative z-10 py-10 text-center text-[10px] font-bold uppercase tracking-[0.4em] text-slate-400/60">
+      </div>
     </div>
   );
 }

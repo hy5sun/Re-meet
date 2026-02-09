@@ -1,203 +1,257 @@
 import { useEffect, useState } from "react";
-import { Download, Play, X } from "lucide-react"; // 다운로드, 재생, 닫기 아이콘
+import { Download, Play, X, Camera, Calendar } from "lucide-react"; 
+import { motion, AnimatePresence } from "framer-motion"; // 애니메이션 추가
 import LandingHeader from "@/components/common/LandingHeader";
-import { fetchMyAlbum } from "@/api/albumService"; // 앨범 목록 조회 API
+import { fetchMyAlbum } from "@/api/albumService";
 
-// 앨범 항목 타입 정의 (백엔드 ShootResultResponse와 동일 구조)
+// 앨범 항목 타입 정의
 type AlbumItem = {
-  resultId: string;        // 촬영 결과 고유 ID
-  roomId: string;          // 촬영이 진행된 방 ID
-  finalImageUrl: string | null;  // 최종 합성 사진 URL (없으면 null)
-  timelapseUrl: string | null;   // 타임랩스 영상 URL (없으면 null)
-  createdAt: string;       // 촬영 일시
+  resultId: string;
+  roomId: string;
+  finalImageUrl: string | null;
+  timelapseUrl: string | null;
+  createdAt: string;
 };
 
 export default function AlbumPage() {
-  // 앨범 사진 목록
+  // ------------------- 기존 로직 유지 ------------------
   const [photos, setPhotos] = useState<AlbumItem[]>([]);
-  // 로딩 상태
   const [isLoading, setIsLoading] = useState(true);
-  // 에러 메시지
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // 타임랩스 모달에 표시할 URL (null이면 모달 닫힘)
   const [timelapseUrl, setTimelapseUrl] = useState<string | null>(null);
 
-  // 컴포넌트 마운트 시 앨범 데이터 로드
-  useEffect(() => {
-    // 언마운트 후 상태 업데이트 방지용 플래그
-    let isMounted = true;
+  // 날짜 가독성을 위한 포맷팅 함수
+  const formatDate = (dateString: string) => {
+    try {
+      const date = new Date(dateString);
+      return new Intl.DateTimeFormat("ko-KR", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(date);
+    } catch (e) {
+      return dateString; // 파싱 실패 시 원본 반환
+    }
+  };
 
+  useEffect(() => {
+    let isMounted = true;
     const loadAlbum = async () => {
       setIsLoading(true);
       setErrorMessage(null);
       try {
-        // GET /api/v1/me/album?page=1&size=10 호출
         const response = await fetchMyAlbum({ page: 1, size: 10 });
         if (!isMounted) return;
-        // 응답 데이터가 배열이 아닐 경우 빈 배열로 처리
         const items = Array.isArray(response?.data) ? response.data : [];
         setPhotos(items);
       } catch (error) {
         if (!isMounted) return;
-        setErrorMessage("Failed to load album.");
+        setErrorMessage("앨범 데이터를 불러오는 데 실패했습니다.");
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (isMounted) setIsLoading(false);
       }
     };
-
     loadAlbum();
-    // 클린업: 언마운트 시 플래그 해제
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
-  /**
-   * 사진 다운로드 핸들러
-   * 서버가 Content-Disposition: inline으로 응답하므로
-   * fetch → blob → 임시 <a> 태그로 다운로드 트리거
-   * 실패 시 새 탭에서 열기
-   */
   const handleDownload = async (url: string, filename: string) => {
     try {
       const res = await fetch(url);
       const blob = await res.blob();
-      // blob URL 생성
       const blobUrl = URL.createObjectURL(blob);
-      // 임시 링크 태그 생성 후 클릭으로 다운로드
       const a = document.createElement("a");
       a.href = blobUrl;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
-      // 정리
       document.body.removeChild(a);
       URL.revokeObjectURL(blobUrl);
     } catch {
-      // 다운로드 실패 시 새 탭에서 열기
       window.open(url, "_blank");
     }
   };
+  // ------------------- 로직 끝 ------------------
 
   return (
-    <div className="min-h-screen bg-[#f0f9ff] text-slate-900">
+    <div className="relative min-h-screen bg-[#f0f9ff] text-slate-900 overflow-x-hidden font-sans">
+      
+      {/* 마이페이지 스타일 배경: 노이즈 질감 */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")",
+        }}
+      />
+      
+      {/* 마이페이지 스타일 배경: 애니메이션 블롭 */}
+      <motion.div
+        animate={{
+          filter: ["blur(60px) saturate(1.0)", "blur(60px) saturate(1.4)", "blur(60px) saturate(1.0)"],
+        }}
+        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <motion.div
+          animate={{ x: [-50, 50, -50], y: [-30, 30, -30], scale: [1, 1.1, 1] }}
+          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-[-10%] left-[-10%] h-[50vw] w-[50vw] rounded-full bg-sky-200/40 mix-blend-multiply blur-3xl"
+        />
+        <motion.div
+          animate={{ x: [30, -30, 30], y: [20, -20, 20], scale: [1.1, 0.9, 1.1] }}
+          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute bottom-[-10%] right-[-10%] h-[60vw] w-[60vw] rounded-full bg-blue-100/40 mix-blend-multiply blur-3xl"
+        />
+      </motion.div>
+
       <LandingHeader />
+      
+      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-6 py-24 md:px-10 md:py-32">
+        
+        {/* Title Section: 마이페이지 타이틀 스타일 계승 */}
+        <div className="mb-12 md:mb-16">
+          <motion.span 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-2 block text-xs font-bold uppercase tracking-[0.3em] text-sky-600"
+          >
+            My Memories
+          </motion.span>
+          <motion.h1 
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="text-4xl md:text-5xl font-light tracking-tight text-slate-900"
+          >
+            앨범
+          </motion.h1>
+        </div>
 
-      <main className="mx-auto w-full max-w-6xl px-6 pb-14 pt-28 md:px-12 md:pt-32 lg:px-16">
-        {/* 페이지 제목 */}
-        <header className="mb-7">
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">Album</h1>
-          <p className="mt-2 text-sm text-slate-500 md:text-base">
-            Your latest results are listed below.
-          </p>
-        </header>
-
-        {/* 상태별 분기 렌더링: 로딩 → 에러 → 빈 목록 → 앨범 그리드 */}
+        {/* 상태별 그리드 렌더링 */}
         {isLoading ? (
-          <div className="rounded-2xl border border-white/80 bg-white/70 px-4 py-6 text-center text-sm text-slate-500 shadow-[0_10px_30px_-15px_rgba(15,23,42,0.35)] backdrop-blur-md">
-            Loading album...
+          <div className="flex flex-col items-center justify-center py-32 bg-white/30 rounded-[2.5rem] backdrop-blur-sm border border-white/40">
+            <div className="animate-pulse text-slate-500 font-medium tracking-widest">앨범을 불러오는 중...</div>
           </div>
         ) : errorMessage ? (
-          <div className="rounded-2xl border border-white/80 bg-white/70 px-4 py-6 text-center text-sm text-rose-500 shadow-[0_10px_30px_-15px_rgba(15,23,42,0.35)] backdrop-blur-md">
+          <div className="flex flex-col items-center justify-center py-20 bg-rose-50/30 rounded-[2.5rem] backdrop-blur-sm border border-rose-100/40 text-rose-500">
             {errorMessage}
           </div>
         ) : photos.length === 0 ? (
-          <div className="rounded-2xl border border-white/80 bg-white/70 px-4 py-6 text-center text-sm text-slate-500 shadow-[0_10px_30px_-15px_rgba(15,23,42,0.35)] backdrop-blur-md">
-            No album items yet.
+          <div className="flex flex-col items-center justify-center py-32 bg-white/30 rounded-[2.5rem] backdrop-blur-sm border border-white/40">
+            <Camera className="w-12 h-12 text-slate-300 mb-4" strokeWidth={1.5} />
+            <p className="text-slate-400 font-medium tracking-wide">아직 저장된 사진이 없습니다.</p>
           </div>
         ) : (
-          /* 앨범 그리드: 반응형 1~3열 */
-          <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
-            {photos.map((photo) => (
-              <article
+          /* 앨범 그리드: 마이페이지 AI 동반자 목록 스타일 */
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10">
+            {photos.map((photo, index) => (
+              <motion.article
                 key={photo.resultId}
-                className="overflow-hidden rounded-2xl border border-white/80 bg-white/70 shadow-[0_10px_30px_-15px_rgba(15,23,42,0.35)] backdrop-blur-md"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.1 * index }}
+                className="group relative flex flex-col h-[28rem] rounded-[2.5rem] overflow-hidden bg-white shadow-xl shadow-sky-900/5 hover:shadow-2xl hover:shadow-sky-400/20 transition-all duration-500 hover:-translate-y-2 border border-white/80"
               >
-                {/* 사진 영역 (4:3 비율) */}
-                <div className="relative w-full" style={{ aspectRatio: "4 / 3" }}>
+                {/* 이미지 영역 */}
+                <div className="h-full w-full overflow-hidden relative">
                   {photo.finalImageUrl ? (
                     <img
                       src={photo.finalImageUrl}
-                      alt={`Album result ${photo.resultId}`}
-                      className="h-full w-full object-cover"
+                      alt={`Result ${photo.resultId}`}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-sm text-slate-400">
-                      No image
+                    <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400 text-sm">
+                      이미지 없음
                     </div>
                   )}
-                </div>
-
-                {/* 카드 하단: 촬영 일시 + 액션 버튼 */}
-                <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-sm font-medium text-slate-600">
-                    Taken at {photo.createdAt}
-                  </span>
-                  <div className="flex gap-2">
-                    {/* 사진 다운로드 버튼 (finalImageUrl이 있을 때만 표시) */}
-                    {photo.finalImageUrl && (
-                      <button
-                        onClick={() =>
-                          handleDownload(
-                            photo.finalImageUrl!,
-                            `photo-${photo.resultId}.jpg`,
-                          )
-                        }
-                        className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-blue-600"
-                        title="Download photo"
-                      >
-                        <Download size={18} />
-                      </button>
-                    )}
-                    {/* 타임랩스 보기 버튼 (timelapseUrl이 있을 때만 표시) */}
-                    {photo.timelapseUrl && (
-                      <button
-                        onClick={() => setTimelapseUrl(photo.timelapseUrl)}
-                        className="rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-blue-600"
-                        title="Watch timelapse"
-                      >
-                        <Play size={18} />
-                      </button>
-                    )}
+                  
+                  {/* 그라데이션 오버레이 (마이페이지 카드 스타일) */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/20 to-transparent opacity-60 group-hover:opacity-80 transition-opacity duration-500" />
+                  
+                  {/* 카드 내부 정보 및 버튼 */}
+                  <div className="absolute bottom-0 left-0 right-0 p-8 flex flex-col gap-4">
+                    <div className="flex items-center gap-2 text-white/90">
+                      <Calendar size={14} className="text-sky-400" />
+                      <span className="text-xs font-bold tracking-widest uppercase opacity-80">Taken At</span>
+                    </div>
+                    
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xl font-medium text-white tracking-tight">
+                        {/* 가독성 좋게 포맷팅된 날짜 적용 */}
+                        {formatDate(photo.createdAt)}
+                      </h3>
+                      
+                      <div className="flex gap-2">
+                        {/* 사진 다운로드 버튼 */}
+                        {photo.finalImageUrl && (
+                          <button
+                            onClick={() => handleDownload(photo.finalImageUrl!, `re-meet-${photo.resultId}.jpg`)}
+                            className="w-11 h-11 rounded-2xl bg-white/20 hover:bg-white/90 hover:text-sky-600 backdrop-blur-md text-white flex items-center justify-center transition-all duration-300"
+                            title="사진 다운로드"
+                          >
+                            <Download size={20} />
+                          </button>
+                        )}
+                        {/* 타임랩스 재생 버튼 */}
+                        {photo.timelapseUrl && (
+                          <button
+                            onClick={() => setTimelapseUrl(photo.timelapseUrl)}
+                            className="w-11 h-11 rounded-2xl bg-sky-500/80 hover:bg-sky-500 backdrop-blur-md text-white flex items-center justify-center transition-all duration-300 shadow-lg shadow-sky-500/20"
+                            title="타임랩스 보기"
+                          >
+                            <Play size={20} fill="currentColor" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </article>
+              </motion.article>
             ))}
-          </section>
+          </div>
         )}
       </main>
 
-      {/* 타임랩스 모달: timelapseUrl이 설정되면 표시 */}
-      {timelapseUrl && (
-        // 오버레이 배경 (클릭 시 모달 닫기)
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm"
-          onClick={() => setTimelapseUrl(null)}
-        >
-          {/* 모달 본체 (클릭 이벤트 전파 차단으로 배경 클릭과 분리) */}
-          <div
-            className="relative w-full max-w-3xl rounded-2xl border border-white/70 bg-white/90 p-4 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.25)] backdrop-blur-3xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* 닫기 버튼 */}
-            <button
-              onClick={() => setTimelapseUrl(null)}
-              className="absolute right-3 top-3 rounded-full p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+      {/* ---------------- 타임랩스 비디오 모달 (마이페이지 모달 스타일) ---------------- */}
+      <AnimatePresence>
+        {timelapseUrl && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-lg">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="relative w-full max-w-4xl bg-white/90 rounded-[2.5rem] overflow-hidden shadow-2xl border border-white/80 p-2"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X size={20} />
-            </button>
-            {/* 비디오 플레이어: 자동 재생 + 컨트롤 표시 */}
-            <video
-              src={timelapseUrl}
-              controls
-              autoPlay
-              className="w-full rounded-xl"
-            />
+              {/* 닫기 버튼 */}
+              <button
+                onClick={() => setTimelapseUrl(null)}
+                className="absolute right-6 top-6 z-10 p-2 bg-white/50 hover:bg-white rounded-full transition-all text-slate-500 hover:text-slate-800 shadow-sm backdrop-blur-md"
+              >
+                <X size={24} />
+              </button>
+              
+              <div className="w-full h-full rounded-[2rem] overflow-hidden bg-black">
+                <video
+                  src={timelapseUrl}
+                  controls
+                  autoPlay
+                  className="w-full h-full"
+                />
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
+
+      <footer className="relative z-10 py-12 text-center text-[10px] font-bold uppercase tracking-[0.4em] text-slate-400/60">
+        © 2026 re:meet studio. all memories reserved.
+      </footer>
     </div>
   );
 }
