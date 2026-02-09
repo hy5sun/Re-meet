@@ -76,10 +76,11 @@ export const PhotoDecoratePage: React.FC = () => {
 
   // 페이지 진입 시 준비 상태 초기화 (Unready)
   useEffect(() => {
-    if (signalingService) {
+    if (signalingService && myUserId) {
       signalingService.sendReady(false);
+      useRoomStore.getState().updateParticipant(myUserId, { ready: false });
     }
-  }, [signalingService]);
+  }, [signalingService, myUserId]);
 
   // --- 포토 에디터 설정 ---
   const { 
@@ -88,7 +89,7 @@ export const PhotoDecoratePage: React.FC = () => {
     applyFilterToImage, currentFilter, exportImage, clearObjects, undo 
   } = usePhotoEditor(imageUrl || "");
 
-  // [수정] 공통 업로드 로직 (자동 저장 시에도 사용)
+  // 공통 업로드 로직 (자동 저장 시에도 사용)
   const performUpload = async () => {
     if (!roomCode) return false;
     try {
@@ -233,39 +234,42 @@ export const PhotoDecoratePage: React.FC = () => {
       </main>
 
       <aside className="relative z-20 w-[420px] h-full bg-white/60 backdrop-blur-xl border-l border-white/60 shadow-2xl flex flex-col">
+        {isMyReady && (
+          <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[4px] flex flex-col items-center justify-center p-8 text-center">
+            <div className="bg-white/95 p-8 rounded-[2rem] shadow-2xl border border-emerald-100 flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-300">
+              <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
+                <CheckCircle2 size={40} className="text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-xl font-bold text-slate-800">꾸미기 준비 완료!</p>
+                <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+                  수정하고 싶으시다면 상단의<br/>
+                  <span className="text-emerald-600 font-bold">'Finished'</span> 버튼을 눌러 해제해주세요.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="p-6 border-b border-white/50 flex flex-col gap-4 shrink-0 bg-white/40">
             <div className="flex items-center justify-between">
                 <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Palette className="text-sky-500" size={20} /> 꾸미기 도구</h1>
                 {!isUploadComplete && !isMyReady && (
-                  <button 
-                    onClick={handleClear} 
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors hover:bg-rose-100"
-                  >
+                  <button onClick={handleClear} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors hover:bg-rose-100">
                     <Trash2 size={14} /> 초기화
                   </button>
                 )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-                {/* 준비 완료 버튼 */}
                 <Button 
                     onClick={handleToggleReady} 
-                    className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 
-                      ${isMyReady 
-                        ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200" 
-                        : "bg-sky-500 hover:bg-sky-600 text-white shadow-sky-200"
-                      }`}
+                    className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 relative z-[110]
+                      ${isMyReady ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200" : "bg-sky-500 hover:bg-sky-600 text-white shadow-sky-200"}`}
                 >
-                    {isMyReady && (
-                      <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center">
-                        <div className="bg-white/90 p-6 rounded-2xl shadow-xl border border-emerald-100 flex flex-col items-center gap-3">
-                          <CheckCircle2 size={40} className="text-emerald-500" />
-                          <p className="text-slate-800 font-bold">꾸미기 준비 완료!</p>
-                          <p className="text-xs text-slate-500 leading-relaxed">
-                            수정하고 싶으시다면 상단의<br/>
-                            <span className="text-emerald-600 font-bold">'준비 완료됨'</span> 버튼을 눌러 해제해주세요.
-                          </p>
-                        </div>
-                      </div>
+                    {isMyReady ? (
+                        <><CheckCircle2 size={18} /> Finished</>
+                    ) : (
+                        <><Check size={18} /> 꾸미기 완료</>
                     )}
                 </Button>
 
@@ -273,7 +277,7 @@ export const PhotoDecoratePage: React.FC = () => {
                   <Button 
                     onClick={handleGoToResult} 
                     disabled={!isAllReady || isUploading} // 모두 준비되어야 활성화
-                    className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm flex items-center justify-center
+                    className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm flex items-center justify-center relative z-[110]
                         ${!isAllReady 
                             ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
                             : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"
