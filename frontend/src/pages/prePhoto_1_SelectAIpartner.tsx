@@ -184,22 +184,25 @@ export default function PrePhotoSelectAIpartner() {
         </button>
       </nav>
 
-      <header className="w-full flex flex-col items-center pt-[12vh] gap-[1rem] relative z-20">
+      <header className="w-full flex flex-col items-center pt-[12vh] gap-4 relative z-20">
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           className="flex flex-col items-center gap-2"
         >
           <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">
+          <p className="text-slate-600 text-3xl font-light tracking-wide">
             함께 촬영할 동반자를 선택하거나 새로 만들어보세요.
+          </p>
+          <p className="text-sm text-slate-400 mt-1">
+            아바타를 클릭하면 포즈 선택 창이 열립니다. 포즈를 선택해야 다음 단계로 진행할 수 있습니다.
           </p>
         </motion.div>
       </header>
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center w-full mx-auto h-full min-h-0">
 
-        <div className="w-full flex-1 flex flex-col justify-center min-h-[30rem] max-h-[75vh]">
+        <div className="w-full flex-1 flex flex-col justify-center min-h-120 max-h-[75vh]">
           <div className="flex gap-6 items-stretch overflow-x-auto w-full pt-5 pb-6 px-4 justify-start md:justify-center custom-scrollbar">
             <AnimatePresence mode="popLayout">
               {partners.map((partner, idx) => (
@@ -219,7 +222,7 @@ export default function PrePhotoSelectAIpartner() {
                     stiffness: 260,
                     damping: 20
                   }}
-                  className={`group relative flex flex-col w-72 h-[30rem] shrink-0 rounded-[3rem] overflow-hidden border transition-colors duration-300 cursor-pointer 
+                  className={`group relative flex flex-col w-72 h-120 shrink-0 rounded-[3rem] overflow-hidden border transition-colors duration-300 cursor-pointer 
                     ${selectedPartner?.avatarId === partner.avatarId
                       ? "ring-4 ring-sky-400 shadow-2xl shadow-sky-200/40"
                       : "bg-white/60 backdrop-blur-xl border-white hover:bg-white/80 shadow-xl shadow-sky-900/5"
@@ -228,7 +231,7 @@ export default function PrePhotoSelectAIpartner() {
                 >
                   <div className="h-full w-full relative">
                     <ImageDisplay src={partner.imageUrl} alt={partner.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/10 to-transparent opacity-80" />
+                    <div className="absolute inset-0 bg-linear-to-t from-slate-900/90 via-slate-900/10 to-transparent opacity-80" />
                     <div className="absolute bottom-0 left-0 right-0 p-8 flex flex-col gap-1">
                       <h3 className={`text-2xl font-bold transition-colors ${selectedPartner?.avatarId === partner.avatarId ? 'text-sky-300' : 'text-white'}`}>
                         {partner.name}
@@ -258,7 +261,7 @@ export default function PrePhotoSelectAIpartner() {
                 whileHover={{ y: -10, backgroundColor: "rgba(255, 255, 255, 0.7)" }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ delay: partners.length * 0.05, type: "spring", stiffness: 260, damping: 20 }}
-                className="w-72 h-[30rem] shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
+                className="w-72 h-120 shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
                 onClick={() => {
                   setReturnPath('/pre-photo/select-ai');
                   navigate("/AIgenerate/upload/image");
