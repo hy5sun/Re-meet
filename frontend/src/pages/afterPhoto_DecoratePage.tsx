@@ -15,7 +15,9 @@ import {
   MousePointer2, 
   RefreshCcw,
   Pencil,
-  Undo2
+  Undo2,
+  CheckCircle2,
+  Check
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { usePhotoEditor } from "@/hooks/usePhotoEditor";
@@ -39,6 +41,15 @@ export const PhotoDecoratePage: React.FC = () => {
   const { myUserId: webrtcMyUserId, signalingService, sendToAll } = useWebRTCStore();
 
   const myUserId = storeMyUserId || webrtcMyUserId || user?.id || null;
+  
+  const isMyReady = useMemo(() => {
+    return roomInfo?.participants.find(p => p.id === myUserId)?.ready || false;
+  }, [roomInfo, myUserId]);
+
+  const isAllReady = useMemo(() => {
+    return roomInfo?.participants.length ? roomInfo.participants.every(p => p.ready) : false;
+  }, [roomInfo]);
+
   const isHost = useMemo(() => {
     if (!roomInfo || !myUserId) return true; 
     return roomInfo.hostId === myUserId;
@@ -62,6 +73,13 @@ export const PhotoDecoratePage: React.FC = () => {
       return () => clearTimeout(timer);
     }
   }, [imageUrl, roomCode, navigate]);
+
+  // 페이지 진입 시 준비 상태 초기화 (Unready)
+  useEffect(() => {
+    if (signalingService) {
+      signalingService.sendReady(false);
+    }
+  }, [signalingService]);
 
   // --- 포토 에디터 설정 ---
   const { 
@@ -100,6 +118,11 @@ export const PhotoDecoratePage: React.FC = () => {
   const handleGoToResult = async () => {
     if (!isHost) { alert("방장만 진행 가능합니다."); return; }
 
+    if (!isAllReady) {
+      alert("모든 참가자가 꾸미기를 완료(준비)해야 다음으로 넘어갈 수 있습니다.");
+      return;
+    }
+
     // 호스트 본인이 저장을 안 했다면 저장 시도
     if (!isUploadCompleteRef.current) {
       const success = await performUpload();
@@ -137,7 +160,7 @@ export const PhotoDecoratePage: React.FC = () => {
     navigate("/after-photo/download");
   };
 
-  // [수정] 소켓을 통한 단계 이동 수신 (참여자용)
+  // 소켓을 통한 단계 이동 수신 (참여자용)
   useEffect(() => {
     if (!signalingService?.socket) return;
 
@@ -146,7 +169,7 @@ export const PhotoDecoratePage: React.FC = () => {
       if (payload?.stage === "result" && currentStage !== "result") { 
         // 저장이 안 되어 있다면 현재 캔버스 상태(원본 혹은 꾸미던 중)로 자동 저장
         if (!isUploadCompleteRef.current) {
-          console.log("자동 저장을 시작합니다...");
+          console.log("다음 단계 이동: 자동 저장을 시작합니다...");
           await performUpload();
         }
         useSessionStore.getState().setStage("result"); 
@@ -162,22 +185,13 @@ export const PhotoDecoratePage: React.FC = () => {
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement) => initCanvas(canvas), [initCanvas]);
   const handleClear = () => { if (window.confirm("모든 편집 내용을 초기화하시겠습니까?")) clearObjects(); };
 
-  // --- 서버 저장 로직 ---
-  // 수동 저장 버튼 클릭 시
-  const handleUploadToServer = async () => {
-    if (!roomCode) { 
-      alert("방 정보를 찾을 수 없습니다."); 
-      return; 
-    }
-    if (window.confirm("현재 꾸미기를 완료하고 저장하시겠습니까?\n저장되면 수정할 수 없습니다")) {
-      const success = await performUpload();
-
-      if (success) 
-        alert("저장되었습니다!\n이제 호스트가 다음 단계로 넘어가길 기다려주세요");
-      else 
-        alert("저장에 실패했습니다. 다시 시도해주세요.");
-    }
+  // 준비 상태 토글 핸들러 (저장 버튼 대체)
+  const handleToggleReady = () => {
+    if (!signalingService) return;
+    signalingService.sendReady(!isMyReady);
   };
+
+  // --- 서버 저장 로직 ---
 
   const handleSelectMode = () => { if (isDrawingMode) toggleDrawingMode(); };
 
@@ -222,27 +236,58 @@ export const PhotoDecoratePage: React.FC = () => {
         <div className="p-6 border-b border-white/50 flex flex-col gap-4 shrink-0 bg-white/40">
             <div className="flex items-center justify-between">
                 <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2"><Palette className="text-sky-500" size={20} /> 꾸미기 도구</h1>
-                {!isUploadComplete && (
+                {!isUploadComplete && !isMyReady && (
                   <button 
                     onClick={handleClear} 
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors">
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-500 bg-rose-50 rounded-full transition-colors hover:bg-rose-100"
+                  >
                     <Trash2 size={14} /> 초기화
                   </button>
                 )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-                <Button onClick={handleUploadToServer} disabled={isUploading || isUploadComplete} className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all ${isUploadComplete ? "bg-slate-400 cursor-not-allowed" : "bg-sky-500 hover:bg-sky-600 shadow-sky-200"}`}>
-                    {isUploadComplete ? "변경 저장완료" : "꾸미기 저장하기"}
+                {/* 준비 완료 버튼 */}
+                <Button 
+                    onClick={handleToggleReady} 
+                    className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 
+                      ${isMyReady 
+                        ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200" 
+                        : "bg-sky-500 hover:bg-sky-600 text-white shadow-sky-200"
+                      }`}
+                >
+                    {isMyReady && (
+                      <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center">
+                        <div className="bg-white/90 p-6 rounded-2xl shadow-xl border border-emerald-100 flex flex-col items-center gap-3">
+                          <CheckCircle2 size={40} className="text-emerald-500" />
+                          <p className="text-slate-800 font-bold">꾸미기 준비 완료!</p>
+                          <p className="text-xs text-slate-500 leading-relaxed">
+                            수정하고 싶으시다면 상단의<br/>
+                            <span className="text-emerald-600 font-bold">'준비 완료됨'</span> 버튼을 눌러 해제해주세요.
+                          </p>
+                        </div>
+                      </div>
+                    )}
                 </Button>
+
                 {isHost && (
                   <Button 
                     onClick={handleGoToResult} 
-                    className="h-12 rounded-xl font-bold shadow-md transition-all text-sm bg-indigo-500 hover:bg-indigo-600 text-white"
+                    disabled={!isAllReady || isUploading} // 모두 준비되어야 활성화
+                    className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm flex items-center justify-center
+                        ${!isAllReady 
+                            ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
+                            : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"
+                        }
+                    `}
                   >
                     다음 단계 <ArrowRight className="ml-2 w-4 h-4" />
                   </Button>
                 )}
             </div>
+            {/* 방장에게 보여주는 안내 메시지 */}
+            {isHost && !isAllReady && (
+                <p className="text-xs text-center text-slate-500 font-medium">모든 참가자가 꾸미기를 완료해야 넘어갈 수 있습니다.</p>
+            )}
         </div>
 
         <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 shrink-0 text-[11px] text-slate-400">
