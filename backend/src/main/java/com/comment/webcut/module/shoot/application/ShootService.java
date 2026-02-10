@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.storage.application.FileStorageService;
+import com.comment.webcut.common.storage.application.ThumbnailService;
 import com.comment.webcut.common.util.FileUtils;
 import com.comment.webcut.module.room.domain.Room;
 import com.comment.webcut.module.room.infrastructure.RoomParticipantRepository;
@@ -43,12 +44,16 @@ public class ShootService {
 	private final RoomRepository roomRepository;
 	private final RoomParticipantRepository roomParticipantRepository;
 	private final FileStorageService fileStorageService;
+	private final ThumbnailService thumbnailService;
 	private final GeminiImageService geminiImageService;
 	private final SocketIOServer socketIOServer;
 
 	private static final String CUTS_DIRECTORY = "cuts";
 	private static final String RESULTS_DIRECTORY = "results";
+	private static final String RESULTS_THUMB_DIRECTORY = "results-thumb";
 	private static final String TIMELAPSE_DIRECTORY = "timelapse";
+	private static final int ALBUM_THUMB_MAX_WIDTH = 400;
+	private static final float THUMB_JPEG_QUALITY = 0.8f;
 	private static final String SIGNALING_NAMESPACE = "/ws-signaling";
 
 	/**
@@ -163,15 +168,31 @@ public class ShootService {
 
 		String finalImageUrl = fileStorageService.store(finalImage, RESULTS_DIRECTORY);
 
+		String thumbnailUrl = null;
+		try {
+			byte[] thumbBytes = thumbnailService.generateThumbnail(finalImage, ALBUM_THUMB_MAX_WIDTH,
+				THUMB_JPEG_QUALITY);
+			if (thumbBytes != null) {
+				String thumbFilename = UUID.randomUUID() + ".jpg";
+				thumbnailUrl = fileStorageService.store(thumbBytes, RESULTS_THUMB_DIRECTORY, thumbFilename,
+					"image/jpeg");
+			}
+		} catch (Exception e) {
+			log.warn("Thumbnail generation failed for final image: roomCode={}, memberId={}", roomCode, memberId, e);
+		}
+
+		String finalThumbnailUrl = thumbnailUrl;
 		ShootResult shootResult = shootResultRepository.findByRoomIdAndMemberId(room.getId(), memberId)
 			.map(existing -> {
 				existing.updateFinalImageUrl(finalImageUrl);
+				existing.updateThumbnailImageUrl(finalThumbnailUrl);
 				return existing;
 			})
 			.orElseGet(() -> ShootResult.builder()
 				.roomId(room.getId())
 				.memberId(memberId)
 				.finalImageUrl(finalImageUrl)
+				.thumbnailImageUrl(finalThumbnailUrl)
 				.build());
 
 		ShootResult saved = shootResultRepository.save(shootResult);
@@ -278,6 +299,7 @@ public class ShootService {
 			result.getRoomId(),
 			result.getMemberId(),
 			fileStorageService.getFullUrl(result.getFinalImageUrl()),
+			fileStorageService.getFullUrl(result.getThumbnailImageUrl()),
 			fileStorageService.getFullUrl(result.getTimelapseUrl()),
 			result.getCreatedAt());
 	}

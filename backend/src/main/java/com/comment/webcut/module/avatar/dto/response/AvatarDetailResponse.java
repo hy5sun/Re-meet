@@ -13,10 +13,11 @@ public record AvatarDetailResponse(
 	String memberRole,
 	Boolean dead,
 	String imageUrl,
+	String thumbnailImageUrl,
 	String voiceUrl,
 	List<QuestionAndAnswerDto> answers) {
 	public static AvatarDetailResponse from(Avatar avatar, List<QuestionAndAnswerDto> answers, String fullImageUrl,
-		String fullVoiceUrl) {
+		String fullThumbnailUrl, String fullVoiceUrl) {
 		return new AvatarDetailResponse(
 			avatar.getId(),
 			avatar.getName(),
@@ -25,6 +26,7 @@ public record AvatarDetailResponse(
 			avatar.getMemberRole(),
 			avatar.getDead(),
 			fullImageUrl,
+			fullThumbnailUrl,
 			fullVoiceUrl,
 			answers);
 	}
