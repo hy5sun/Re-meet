@@ -7,7 +7,7 @@ import io
 import tempfile
 from google import genai
 from google.genai import types
-from PIL import Image
+from PIL import Image, ImageOps
 import httpx
 import logging
 
@@ -35,8 +35,9 @@ class VeoContentFilterError(VeoGenerationError):
 
 
 def _process_image(image_bytes: bytes) -> bytes:
-    """이미지 리사이즈 및 JPEG 변환"""
+    """이미지 리사이즈 및 JPEG 변환 (EXIF Orientation 보정 포함)"""
     with Image.open(io.BytesIO(image_bytes)) as img:
+        img = ImageOps.exif_transpose(img)
         if img.mode != "RGB":
             img = img.convert("RGB")
         img.thumbnail((1024, 1024))
