@@ -130,6 +130,7 @@ public class AvatarService {
 			.description(request.description())
 			.avatarRole(request.avatarRole())
 			.memberRole(request.memberRole())
+			.dead(request.dead())
 			.build();
 
 		return avatarRepository.save(avatar);
