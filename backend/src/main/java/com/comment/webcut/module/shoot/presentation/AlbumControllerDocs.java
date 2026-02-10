@@ -1,13 +1,12 @@
 package com.comment.webcut.module.shoot.presentation;
 
-import java.util.List;
 import java.util.UUID;
 
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.comment.webcut.common.auth.annotation.Login;
 import com.comment.webcut.common.web.response.Response;
-import com.comment.webcut.module.shoot.dto.response.ShootResultResponse;
+import com.comment.webcut.module.shoot.dto.response.AlbumPageResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,10 +27,10 @@ public interface AlbumControllerDocs {
 		- 페이지네이션을 지원합니다.
 		""")
 	@ApiResponses(value = {
-		@ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(mediaType = "application/json", schema = @Schema(implementation = ShootResultResponse.class))),
+		@ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(mediaType = "application/json", schema = @Schema(implementation = AlbumPageResponse.class))),
 		@ApiResponse(responseCode = "401", description = "인증 필요")
 	})
-	Response<List<ShootResultResponse>> getMyAlbum(
+	Response<AlbumPageResponse> getMyAlbum(
 		@Parameter(hidden = true) @Login
 		UUID memberId,
 		@Parameter(description = "페이지 번호 (1부터 시작)", example = "1") @RequestParam(defaultValue = "1")
