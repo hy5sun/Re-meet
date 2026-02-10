@@ -131,6 +131,12 @@ export const PhotoDecoratePage: React.FC = () => {
       setIsUploading(false);
     }
   };
+
+  // 업로드 중일 때 버튼 텍스트 변경 로직 추가
+  const nextButtonText = useMemo(() => {
+    if (isUploading) return "저장 중...";
+    return <><ArrowRight className="ml-2 w-4 h-4" /> 다음 단계</>;
+  }, [isUploading]);
   
   // --- 단계 이동 로직 (호스트용) ---
   const handleGoToResult = async () => {
@@ -141,11 +147,14 @@ export const PhotoDecoratePage: React.FC = () => {
       return;
     }
 
+    // 업로드 시작 전 로딩 상태 확인 (중복 실행 방지)
+    if (isUploading) return;
+
     // 호스트 본인이 저장을 안 했다면 저장 시도
     if (!isUploadCompleteRef.current) {
       const success = await performUpload();
       if (!success) {
-        if (!window.confirm("사진을 저장하지 않아 기본 사진이 저장됩니다. 그래도 이동할까요?")) return;
+        if (!window.confirm("사진을 저장하지 않아 기본 사진이 저장됩니다. 그래도 다음으로 이동할까요?")) return;
       }
     }
 
@@ -238,15 +247,15 @@ export const PhotoDecoratePage: React.FC = () => {
 
       <main className="relative z-10 flex-1 h-full flex flex-col p-4 md:p-6 gap-4 bg-slate-50/30 backdrop-blur-sm min-w-0">
         <div className="flex-1 flex items-center justify-center min-h-0">
-           <div className="relative aspect-[4/3] h-full max-h-full rounded-[2rem] border-2 border-dashed border-sky-200/50 bg-white/40 shadow-inner overflow-hidden flex items-center justify-center">
-             {imgError ? <div className="text-rose-400 font-medium">이미지 로딩 실패</div> : <PhotoEditorCanvas onCanvasReady={handleCanvasReady} />}
-             <div className="absolute top-6 left-6 bg-white/90 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold text-sky-500 shadow-md border border-white/50 z-20 pointer-events-none">✨ DECORATING MODE</div>
-           </div>
+          <div className="relative aspect-[4/3] w-auto h-auto max-w-full max-h-full rounded-[2rem] border-2 border-dashed border-sky-200/50 bg-white/40 shadow-inner overflow-hidden flex items-center justify-center">
+            {imgError ? <div className="text-rose-400 font-medium">이미지 로딩 실패</div> : <PhotoEditorCanvas onCanvasReady={handleCanvasReady} />}
+            <div className="absolute top-6 left-6 bg-white/90 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold text-sky-500 shadow-md border border-white/50 z-20 pointer-events-none">✨ 꾸미기 모드</div>
+          </div>
         </div>
 
         <div className={`h-40 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg p-3 flex flex-col gap-2 shrink-0 transition-opacity ${isMyReady ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
             <div className="flex items-center gap-2 text-sm font-bold text-slate-700 px-1"><RefreshCcw size={16} className="text-indigo-500"/><span>필터 효과 {isMyReady && "(편집 불가)"}</span></div>
-            <div className="flex-1 min-w-max overflow-x-auto custom-scrollbar">
+            <div className="flex-1 w-full overflow-x-auto custom-scrollbar">
                <div className="flex flex-row items-center h-full gap-3 px-1 min-w-max">
                  <FilterPanel canvas={canvas} backgroundImage={backgroundImage} applyFilterToImage={applyFilterToImage} currentFilter={currentFilter} />
                </div>
@@ -255,10 +264,8 @@ export const PhotoDecoratePage: React.FC = () => {
       </main>
 
       <aside className="relative z-20 w-[420px] h-full bg-white/60 backdrop-blur-xl border-l border-white/60 shadow-2xl flex flex-col">
-        {/* 🛡️ [수정] 안내 오버레이를 aside 최상단으로 옮김 (버튼 밖으로) */}
         {isMyReady && (
           <div className="absolute inset-0 z-[100] bg-white/40 backdrop-blur-[4px] flex flex-col items-center justify-center p-8 text-center pointer-events-none">
-            {/* 내부 컨텐츠는 pointer-events-auto로 하여 오버레이 위라도 상호작용 가능성을 열어둠 */}
             <div className="bg-white/95 p-8 rounded-[2rem] shadow-2xl border border-emerald-100 flex flex-col items-center gap-4 animate-in fade-in zoom-in duration-300 pointer-events-auto">
               <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center">
                 <CheckCircle2 size={40} className="text-emerald-500" />
@@ -266,8 +273,8 @@ export const PhotoDecoratePage: React.FC = () => {
               <div>
                 <p className="text-xl font-bold text-slate-800">꾸미기 준비 완료!</p>
                 <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                  수정하고 싶으시다면 상단의<br/>
-                  <span className="text-emerald-600 font-bold">'Finished'</span> 버튼을 눌러 해제해주세요.
+                  친구가 꾸미기를 마칠 때까지 잠시 기다려주세요.<br/>
+                  수정하고 싶으시다면 <span className="text-emerald-600 font-bold">'수정하기'</span> 버튼을 눌러주세요.
                 </p>
               </div>
             </div>
@@ -284,16 +291,15 @@ export const PhotoDecoratePage: React.FC = () => {
                 )}
             </div>
             <div className="grid grid-cols-2 gap-3">
-                {/* 🏁 [수정] 버튼 내부에서 오버레이 제거 & z-index 상향 조정 */}
                 <Button 
                     onClick={handleToggleReady} 
                     className={`h-12 rounded-xl text-sm font-bold shadow-md transition-all flex items-center justify-center gap-2 relative z-[110]
                       ${isMyReady ? "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-200" : "bg-sky-500 hover:bg-sky-600 text-white shadow-sky-200"}`}
                 >
                     {isMyReady ? (
-                        <><CheckCircle2 size={18} /> Finished</>
+                        <><CheckCircle2 size={18} /> 수정하기</>
                     ) : (
-                        <><Check size={18} /> 꾸미기 완료</>
+                        <><Check size={18} /> 준비 완료</>
                     )}
                 </Button>
 
@@ -302,9 +308,12 @@ export const PhotoDecoratePage: React.FC = () => {
                     onClick={handleGoToResult} 
                     disabled={!isAllReady || isUploading}
                     className={`h-12 rounded-xl font-bold shadow-md transition-all text-sm flex items-center justify-center relative z-[110]
-                        ${!isAllReady ? "bg-slate-300 text-slate-500 cursor-not-allowed" : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"}`}
+                        ${!isAllReady 
+                          ? "bg-slate-300 text-slate-500 cursor-not-allowed" 
+                          : "bg-indigo-500 hover:bg-indigo-600 text-white shadow-indigo-200"
+                        }`}
                   >
-                    다음 단계 <ArrowRight className="ml-2 w-4 h-4" />
+                    {nextButtonText}
                   </Button>
                 )}
             </div>
