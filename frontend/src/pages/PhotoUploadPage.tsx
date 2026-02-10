@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { Home, Image as ImageIcon, CheckCircle, XCircle, Crop as CropIcon, RotateCcw, Check, X, ZoomIn, ZoomOut, RectangleHorizontal, RectangleVertical, Square } from "lucide-react";
+import { Image as ImageIcon, CheckCircle, XCircle, Crop as CropIcon, RotateCcw, Check, X, ZoomIn, ZoomOut, RectangleHorizontal, RectangleVertical, Square } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import Cropper from "react-easy-crop";
@@ -132,7 +132,7 @@ const PhotoUploadPage = () => {
           className="shrink-0 mb-4 text-center"
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[1rem] font-light tracking-wide">
+          <p className="text-slate-600 text-3xl font-light tracking-wide mb-2">
             동반자의 자연스러운 표정이 담긴 사진을 골라주세요
           </p>
         </motion.div>
@@ -148,7 +148,7 @@ const PhotoUploadPage = () => {
           {/* 왼쪽 업로드 영역 */}
           <div className="flex-1 flex flex-col min-h-0">
             <div
-              className={`flex-1 rounded-[2rem] border-2 border-dashed flex flex-col items-center justify-center transition-all relative overflow-hidden ${
+              className={`flex-1 rounded-4xl border-2 border-dashed flex flex-col items-center justify-center transition-all relative overflow-hidden ${
                 isDragging 
                   ? "border-sky-400 bg-sky-50/50" 
                   : "border-slate-200 bg-slate-50/30 hover:border-sky-300 hover:bg-white/50"
@@ -225,7 +225,7 @@ const PhotoUploadPage = () => {
                       </div>
                     ) : (
                       <div className="relative w-full h-full p-4 flex flex-col items-center justify-center bg-slate-50/20">
-                        <div className="relative flex-1 w-full flex items-center justify-center overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm group">
+                        <div className="relative flex-1 w-full flex items-center justify-center overflow-hidden rounded-2xl bg-white border border-slate-100 shadow-sm">
                           <img 
                             src={photoUrl} 
                             alt="Preview" 
@@ -234,7 +234,7 @@ const PhotoUploadPage = () => {
                           {/* 이미지 제거 버튼 */}
                           <button 
                             onClick={handleRemove} 
-                            className="absolute top-4 right-4 bg-white/90 text-slate-400 p-2 rounded-full hover:bg-rose-50 hover:text-rose-500 transition-all shadow-md opacity-0 group-hover:opacity-100"
+                            className="absolute top-4 right-4 bg-white/90 text-slate-400 p-2 rounded-full hover:bg-rose-50 hover:text-rose-500 transition-all shadow-md"
                           >
                             <XCircle className="w-5 h-5" />
                           </button>
@@ -298,34 +298,34 @@ const PhotoUploadPage = () => {
                 
                 <div className="space-y-4">
                   {/* Good Photos Guide */}
-                  <div className="p-5 bg-emerald-50/40 rounded-[1.5rem] border border-emerald-100/50">
+                  <div className="p-5 bg-emerald-50/40 rounded-3xl border border-emerald-100/50">
                     <div className="flex items-center gap-1.5 mb-3 text-emerald-600 font-bold text-[11px]">
                       <CheckCircle className="w-4 h-4" /> Good Photos
                     </div>
-                    <p className="text-[11px] text-slate-500 mb-4 leading-relaxed font-light">
+                    <p className="text-sm text-slate-500 mb-4 leading-relaxed font-light">
                       정면을 응시하고, 얼굴이 선명하게 나온 독사진을 권장합니다.
                     </p>
                     <div className="grid grid-cols-4 gap-2">
                       {[good1, good2, good3, good4].map((src, i) => (
                         <div key={i} className="aspect-square bg-white rounded-xl overflow-hidden border border-emerald-100/30 shadow-sm">
-                          <img src={src} alt="good" className="w-full h-full object-cover grayscale-[20%] hover:grayscale-0 transition-all" />
+                          <img src={src} alt="good" className="w-full h-full object-cover grayscale-20 hover:grayscale-0 transition-all" />
                         </div>
                       ))}
                     </div>
                   </div>
 
                   {/* Bad Photos Guide */}
-                  <div className="p-5 bg-rose-50/40 rounded-[1.5rem] border border-rose-100/50">
+                  <div className="p-5 bg-rose-50/40 rounded-3xl border border-rose-100/50">
                     <div className="flex items-center gap-1.5 mb-3 text-rose-500 font-bold text-[11px]">
                       <XCircle className="w-4 h-4" /> Bad Photos
                     </div>
-                    <p className="text-[11px] text-slate-500 mb-4 leading-relaxed font-light">
+                    <p className="text-sm text-slate-500 mb-4 leading-relaxed font-light">
                       단체 사진, 선글라스, 마스크 착용 사진은 피해주세요.
                     </p>
                     <div className="grid grid-cols-4 gap-2">
                       {[bad1, bad2, bad3, bad4].map((src, i) => (
                         <div key={i} className="aspect-square bg-white rounded-xl overflow-hidden border border-rose-100/30 shadow-sm">
-                          <img src={src} alt="bad" className="w-full h-full object-cover grayscale-[20%]" />
+                          <img src={src} alt="bad" className="w-full h-full object-cover grayscale-20" />
                         </div>
                       ))}
                     </div>
