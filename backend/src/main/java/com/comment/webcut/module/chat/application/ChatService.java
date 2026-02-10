@@ -98,8 +98,18 @@ public class ChatService {
 
 			List<Map<String, Object>> messagesToSend = new ArrayList<>();
 			messagesToSend.add(Map.of("role", "system", "content", (Object)systemPrompt));
+
+			// [HISTORY INJECTION]
+			List<ChatMessage> history = chatMessageRepository.findAllByChatSessionIdOrderByCreatedAtAsc(sessionId);
+			for (ChatMessage msg : history) {
+				String role = (msg.getRole() == MessageRole.USER) ? "user" : "assistant";
+				messagesToSend.add(Map.of("role", role, "content", (Object)msg.getContent()));
+			}
+
 			messagesToSend.add(Map.of("role", "user", "content",
-				(Object)"(System: 사용자가 입장했습니다. 설정된 상황(First Message Convention)에 맞춰서 자연스럽게 첫 마디를 건네세요.)"));
+				(Object)"(System: 사용자가 입장했습니다. **설정된 말투(Honorific/Casual)와 성격, 관계(Relation)**에 맞춰 자연스럽게 인사하세요. \n"
+					+
+					"**절대 '무엇을 도와드릴까요?' 같은 서비스 멘트는 하지 마세요.** 대신 안부를 묻거나 반가움을 표현하세요.)"));
 
 			String aiFirstMessage = gptService.callGpt(messagesToSend);
 
