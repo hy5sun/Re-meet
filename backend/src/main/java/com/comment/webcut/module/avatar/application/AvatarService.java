@@ -4,8 +4,15 @@ import static com.comment.webcut.common.exception.value.ErrorCode.AVATAR_ACCESS_
 import static com.comment.webcut.common.exception.value.ErrorCode.AVATAR_NOT_FOUND;
 import static com.comment.webcut.common.exception.value.ErrorCode.FILE_EMPTY;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -13,6 +20,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
+import net.coobird.thumbnailator.Thumbnails;
 
 import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.storage.application.FileStorageService;
@@ -28,13 +37,18 @@ import com.comment.webcut.module.avatar.event.AvatarCreatedEvent;
 import com.comment.webcut.module.avatar.infrastructure.AvatarRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AvatarService {
 
 	private static final String AVATAR_IMAGE_DIR = "avatars/images";
+	private static final String AVATAR_THUMBNAIL_DIR = "avatars/thumbnails";
 	private static final String AVATAR_VOICE_DIR = "avatars/voices";
+	private static final int THUMBNAIL_WIDTH = 300;
+	private static final float THUMBNAIL_QUALITY = 0.8f;
 
 	private final AvatarRepository avatarRepository;
 	private final SurveyService surveyService;
@@ -63,7 +77,7 @@ public class AvatarService {
 			eventPublisher.publishEvent(new AvatarCreatedEvent(avatar.getId()));
 		}
 
-		return AvatarDto.from(avatar, fileStorageService.getFullUrl(avatar.getImagePath()));
+		return AvatarDto.from(avatar, getThumbnailOrOriginalUrl(avatar));
 	}
 
 	@Transactional(readOnly = true)
@@ -74,7 +88,7 @@ public class AvatarService {
 		Page<Avatar> avatarPage = avatarRepository.findAllByMemberId(memberId, PageRequest.of(safePage - 1, safeSize));
 
 		List<AvatarDto> avatars = avatarPage.getContent().stream()
-			.map(avatar -> AvatarDto.from(avatar, fileStorageService.getFullUrl(avatar.getImagePath())))
+			.map(avatar -> AvatarDto.from(avatar, getThumbnailOrOriginalUrl(avatar)))
 			.toList();
 
 		return AvatarListResponse.of(avatars, safePage, safeSize, avatarPage.getTotalElements());
@@ -108,6 +122,11 @@ public class AvatarService {
 			fileStorageService.delete(imagePath);
 		}
 
+		String thumbnailPath = avatar.getThumbnailPath();
+		if (thumbnailPath != null && !thumbnailPath.isBlank()) {
+			fileStorageService.delete(thumbnailPath);
+		}
+
 		String voicePath = avatar.getVoicePath();
 		if (voicePath != null && !voicePath.isBlank()) {
 			fileStorageService.delete(voicePath);
@@ -116,6 +135,7 @@ public class AvatarService {
 
 	private Avatar saveAvatar(UUID memberId, MultipartFile image, MultipartFile voice, AvatarRequest request) {
 		String imagePath = fileStorageService.store(image, AVATAR_IMAGE_DIR);
+		String thumbnailPath = generateThumbnail(image);
 
 		String voicePath = null;
 		if (voice != null && !voice.isEmpty()) {
@@ -125,6 +145,7 @@ public class AvatarService {
 		Avatar avatar = Avatar.builder()
 			.memberId(memberId)
 			.imagePath(imagePath)
+			.thumbnailPath(thumbnailPath)
 			.voicePath(voicePath)
 			.name(request.name())
 			.description(request.description())
@@ -134,6 +155,47 @@ public class AvatarService {
 			.build();
 
 		return avatarRepository.save(avatar);
+	}
+
+	private String generateThumbnail(MultipartFile image) {
+		try {
+			BufferedImage resized = Thumbnails.of(image.getInputStream())
+				.width(THUMBNAIL_WIDTH)
+				.outputFormat("jpg")
+				.asBufferedImage();
+
+			byte[] thumbnailBytes = toProgressiveJpeg(resized);
+			String filename = UUID.randomUUID() + ".jpg";
+			return fileStorageService.store(thumbnailBytes, AVATAR_THUMBNAIL_DIR, filename, "image/jpeg");
+		} catch (IOException e) {
+			log.warn("썸네일 생성 실패, 원본 이미지를 사용합니다.", e);
+			return null;
+		}
+	}
+
+	private byte[] toProgressiveJpeg(BufferedImage image) throws IOException {
+		ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
+		ImageWriteParam param = writer.getDefaultWriteParam();
+		param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+		param.setCompressionQuality(THUMBNAIL_QUALITY);
+		param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+
+		ByteArrayOutputStream baos = new ByteArrayOutputStream();
+		try (ImageOutputStream ios = ImageIO.createImageOutputStream(baos)) {
+			writer.setOutput(ios);
+			writer.write(null, new javax.imageio.IIOImage(image, null, null), param);
+		} finally {
+			writer.dispose();
+		}
+		return baos.toByteArray();
+	}
+
+	private String getThumbnailOrOriginalUrl(Avatar avatar) {
+		String thumbnailPath = avatar.getThumbnailPath();
+		if (thumbnailPath != null && !thumbnailPath.isBlank()) {
+			return fileStorageService.getFullUrl(thumbnailPath);
+		}
+		return fileStorageService.getFullUrl(avatar.getImagePath());
 	}
 
 	private Avatar getValidatedAvatar(UUID memberId, UUID avatarId) {

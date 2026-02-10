@@ -78,6 +78,9 @@ dependencies {
 
 	// Google Cloud Platform
 	implementation 'com.google.cloud:spring-cloud-gcp-starter-storage'
+
+	// Image thumbnail
+	implementation 'net.coobird:thumbnailator:0.4.20'
 }
 
 tasks.named('test') {
