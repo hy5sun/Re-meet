@@ -169,7 +169,7 @@ export default function LandingHeader() {
                     앨범
                   </button>
                   <button type="button" onClick={() => move("/AIgenerate/upload/image")} className={menuItemClass}>
-                    동반자 생성
+                    메이트 추가하기
                   </button>
                   <button type="button" onClick={() => move("/mypage")} className={menuItemClass}>
                     마이페이지

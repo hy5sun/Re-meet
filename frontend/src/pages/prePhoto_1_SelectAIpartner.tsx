@@ -192,7 +192,7 @@ export default function PrePhotoSelectAIpartner() {
         >
           <span className="mt-2 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-600 text-3xl font-light tracking-wide">
-            함께 촬영할 동반자를 선택하거나 새로 만들어보세요.
+            함께 촬영할 메이트를 선택하거나 새로 만들어보세요.
           </p>
           <p className="text-sm text-slate-400 mt-1">
             아바타를 클릭하면 포즈 선택 창이 열립니다. 포즈를 선택해야 다음 단계로 진행할 수 있습니다.
@@ -274,7 +274,7 @@ export default function PrePhotoSelectAIpartner() {
                   <Plus className="w-8 h-8" />
                 </motion.div>
                 <span className="text-sm font-bold text-slate-500 group-hover:text-sky-600 uppercase tracking-widest">
-                  새 동반자 만들기
+                  새 메이트 추가하기
                 </span>
               </motion.div>
             </AnimatePresence>

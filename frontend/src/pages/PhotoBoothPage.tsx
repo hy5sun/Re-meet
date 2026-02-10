@@ -83,7 +83,7 @@ export const PhotoBoothPage: React.FC = () => {
       return;
     }
 
-    const aiLayer = { id: 'ai-companion', name: 'AI 동반자', type: 'background' as const, zIndex: 0, x: compositionConfig.companionX, y: compositionConfig.companionY, width: compositionConfig.companionWidth, height: compositionConfig.companionHeight };
+    const aiLayer = { id: 'ai-companion', name: 'AI 메이트', type: 'background' as const, zIndex: 0, x: compositionConfig.companionX, y: compositionConfig.companionY, width: compositionConfig.companionWidth, height: compositionConfig.companionHeight };
     const myLayer = { id: myUserId, name: user?.nickname || '나', type: 'user' as const, zIndex: 0, x: compositionConfig.userX, y: compositionConfig.userY, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
     const otherIds = Array.from(currentIds).filter(id => id !== myUserId && id !== 'ai-companion');
     const peerLayers = otherIds.map((id, index) => {

@@ -133,7 +133,7 @@ const PhotoUploadPage = () => {
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-600 text-3xl font-light tracking-wide mb-2">
-            동반자의 자연스러운 표정이 담긴 사진을 골라주세요
+            메이트의 자연스러운 표정이 담긴 사진을 골라주세요
           </p>
         </motion.div>
 

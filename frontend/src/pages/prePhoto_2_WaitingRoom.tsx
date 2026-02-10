@@ -485,10 +485,10 @@ export default function PrePhotoWaitingRoom() {
                     ) : (
                       <div className="flex flex-col items-center gap-3">
                         <div className="w-8 h-8 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin" />
-                        <span className="font-bold text-[0.8rem] text-slate-400 tracking-widest uppercase">AI Avatar Loading</span>
+                        <span className="font-bold text-[0.8rem] text-slate-400 tracking-widest uppercase">Mate Loading</span>
                       </div>
                     )}
-                    <div className="absolute bottom-5 left-8 bg-sky-500 text-white px-4 py-1.5 rounded-full text-[0.7rem] font-black tracking-widest shadow-lg uppercase">나의 동반자</div>
+                    <div className="absolute bottom-5 left-8 bg-sky-500 text-white px-4 py-1.5 rounded-full text-[0.7rem] font-black tracking-widest shadow-lg uppercase">나의 메이트</div>
                   </div>
                 ) : participant ? (
                   <>

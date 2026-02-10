@@ -85,12 +85,12 @@ const ResultPage = () => {
       formData.append("persona", new Blob([JSON.stringify(personaData)], { type: "application/json" }));
       await createAvatar(formData);
       setStepCompleted(2, true); 
-      alert("나만의 AI 동반자가 생성되었습니다!");
+      alert("나만의 메이트가 생성되었습니다!");
       resetAvatarData();
       navigate(returnPath || "/"); 
     } catch (error) {
       console.error("생성 실패:", error);
-      alert("AI 동반자 생성 중 오류가 발생했습니다.");
+      alert("메이트 생성 중 오류가 발생했습니다.");
     } finally {
       setIsSubmitting(false);
     }
@@ -130,7 +130,7 @@ const ResultPage = () => {
           className="shrink-0 mb-[1rem] text-center"
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
-          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">AI 동반자 생성을 위해 최종 정보를 확인해주세요</p>
+          <p className="text-slate-500 text-[0.75rem] font-light tracking-wide">메이트 생성을 위해 최종 정보를 확인해주세요</p>
         </motion.div>
 
         <motion.div 
@@ -195,7 +195,7 @@ const ResultPage = () => {
                     <p className="text-[0.875rem] text-slate-600 leading-relaxed font-medium italic mb-[1rem]">"{profile?.characterDescription || "설명이 없습니다."}"</p>
                     <div className="flex gap-[0.5rem] text-[0.75rem]">
                       <span className="px-[0.75rem] py-[0.25rem] bg-white rounded-lg border border-slate-200 text-slate-500">본인: <strong className="text-sky-600">{profile.memberRole}</strong></span>
-                      <span className="px-[0.75rem] py-[0.25rem] bg-white rounded-lg border border-slate-200 text-slate-500">동반자: <strong className="text-sky-600">{profile.avatarRole}</strong></span>
+                      <span className="px-[0.75rem] py-[0.25rem] bg-white rounded-lg border border-slate-200 text-slate-500">메이트: <strong className="text-sky-600">{profile.avatarRole}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -226,7 +226,7 @@ const ResultPage = () => {
                 <ChevronLeft size={18} className="mr-2" /> 이전으로
               </Button>
               <Button variant="primary" className="flex-[2] h-[3.5rem] rounded-[1.25rem] shadow-xl shadow-sky-500/20 text-[1rem]" onClick={handleSubmit} disabled={isSubmitting}>
-                {isSubmitting ? <><Loader2 className="w-[1.125rem] h-[1.125rem] animate-spin mr-2" /> 생성 중...</> : <><Sparkles size={18} className="mr-2" /> AI 동반자 생성하기</>}
+                {isSubmitting ? <><Loader2 className="w-[1.125rem] h-[1.125rem] animate-spin mr-2" /> 생성 중...</> : <><Sparkles size={18} className="mr-2" /> 메이트 생성하기</>}
               </Button>
             </div>
           </div>

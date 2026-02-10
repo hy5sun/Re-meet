@@ -118,7 +118,7 @@ const AudioUploadPage = () => {
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-600 text-3xl font-light tracking-wide mb-2">
-            동반자의 목소리가 담긴 음성 파일을 업로드해주세요
+            메이트의 목소리가 담긴 음성 파일을 업로드해주세요
           </p>
         </motion.div>
 
