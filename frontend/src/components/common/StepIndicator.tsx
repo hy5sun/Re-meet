@@ -17,7 +17,7 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
       currentStep: 0,
     },
     prePhoto: {
-      steps: ['동반자 선택', '대기실', '배경 선택', '촬영 준비'],
+      steps: ['메이트 선택', '대기실', '배경 선택', '촬영 준비'],
       paths: ['/pre-photo/select-ai', '/pre-photo/waiting-room', '/pre-photo/select-bg', '/pre-photo/waiting'],
       currentStep: 0,
     }

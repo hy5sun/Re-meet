@@ -39,12 +39,12 @@ export default function AICompanionDetail() {
   const handleWithdrawal = async () => {
     if (!id) return;
     const isConfirmed = window.confirm(
-      '정말로 삭제하시겠습니까?\n삭제 시 해당 AI 동반자의 데이터는 삭제되며 복구가 불가능합니다.'
+      '정말로 삭제하시겠습니까?\n삭제 시 해당 AI 메이트의 데이터는 삭제되며 복구가 불가능합니다.'
     );
     if (isConfirmed) {
       try {
         await deleteAvatar(id);
-        alert('동반자가 삭제되었습니다.');
+        alert('메이트가 삭제되었습니다.');
 
         navigate('/mypage');
       } catch (error) {
@@ -65,7 +65,7 @@ export default function AICompanionDetail() {
   if (!companion) {
     return (
       <div className="min-h-screen bg-[#23262d] flex items-center justify-center text-white">
-        <p>해당 동반자 정보를 찾을 수 없습니다.</p>
+        <p>해당 메이트 정보를 찾을 수 없습니다.</p>
         <Button className="ml-4" onClick={() => navigate('/mypage')}>마이페이지로 돌아가기</Button>
       </div>
     );

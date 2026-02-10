@@ -135,7 +135,7 @@ const SurveyPage = () => {
         >
           <span className="mt-16 block text-[10px] font-bold uppercase tracking-[0.3em] text-sky-500 mb-1"></span>
           <p className="text-slate-600 text-3xl font-light tracking-wide mb-2">
-            {currentSubStep === 4 ? "마지막으로 기본 정보를 입력해주세요" : "AI 동반자의 성격을 파악하기 위한 질문입니다"}
+            {currentSubStep === 4 ? "마지막으로 기본 정보를 입력해주세요" : "메이트의 성격을 파악하기 위한 질문입니다"}
           </p>
         </motion.div>
 
@@ -189,7 +189,7 @@ const SurveyPage = () => {
                    })
                  ) : (
                     <div className="space-y-8">
-                      <SurveySection title="AI 동반자의 기본 정보 *">
+                      <SurveySection title="메이트의 기본 정보 *">
                         <div className="space-y-4">
                           <div>
                             <label className="text-[0.75rem] font-bold text-slate-500 mb-1 block">이름</label>

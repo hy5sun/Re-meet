@@ -86,8 +86,8 @@ const MyPage = () => {
     }
   };
   
-  //------------------- AI 동반자 목록 (최신 로직 유지) ------------------
-  // AI 동반자 목록
+  //------------------- AI 메이트 목록 (최신 로직 유지) ------------------
+  // AI 메이트 목록
   const [companions, setCompanions] = useState<AvatarSummary[]>([]);
   const [isLoadingAvatars, setIsLoadingAvatars] = useState(false);
 
@@ -235,11 +235,11 @@ const MyPage = () => {
             </div>
         </motion.section>
 
-        {/* ---------------- Section 2: AI 동반자 목록 ---------------- */}
+        {/* ---------------- Section 2: AI 메이트 목록 ---------------- */}
         <section className="w-full">
             <div className="flex items-end justify-between mb-8 px-2">
                 <h2 className="text-2xl md:text-3xl font-light text-slate-900 flex items-center gap-3">
-                    나의 AI 동반자
+                    나의 AI 메이트
                     <span className="text-sm font-bold bg-sky-100 text-sky-600 px-3 py-1 rounded-full">{companions.length}</span>
                 </h2>
             </div>
@@ -292,7 +292,7 @@ const MyPage = () => {
                   <Plus className="w-8 h-8" />
                 </div>
                 <span className="text-lg font-bold text-slate-600 group-hover:text-sky-600 transition-colors">
-                  새 동반자 만들기
+                  새 메이트 만들기
                 </span>
               </motion.button>
             </div>

@@ -429,7 +429,7 @@ export default function PrePhotoWaitingPage() {
              </div>
           </div>
           <h1 className="text-3xl font-light text-slate-800 mb-4 tracking-tight">촬영 장소로 이동 중</h1>
-          <p className="text-lg text-slate-500 font-medium leading-relaxed mb-8">동반자와 함께 즐거운 순간을<br/>남길 준비를 하고 있습니다.</p>
+          <p className="text-lg text-slate-500 font-medium leading-relaxed mb-8">메이트와 함께 즐거운 순간을<br/>남길 준비를 하고 있습니다.</p>
           {isHostMemo && (
             <button
               onClick={handleNext}
@@ -450,7 +450,7 @@ export default function PrePhotoWaitingPage() {
           <div className="p-2 bg-sky-100/50 rounded-full"><MessageCircle className="w-5 h-5 text-sky-600" /></div>
           <div>
             <span className="block text-[10px] font-bold text-sky-500 uppercase tracking-widest">Re:meet</span>
-            <h2 className="text-base font-semibold text-slate-800">동반자와 대화하기</h2>
+            <h2 className="text-base font-semibold text-slate-800">메이트와 대화하기</h2>
           </div>
         </header>
 
@@ -461,7 +461,7 @@ export default function PrePhotoWaitingPage() {
             </div>
           ) : chatMessages.length === 0 && !isChatLoading ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3 opacity-70">
-                <Sparkles className="w-8 h-8 text-sky-300" /><p className="text-sm font-light">AI 동반자에게 인사를 건네보세요.</p>
+                <Sparkles className="w-8 h-8 text-sky-300" /><p className="text-sm font-light">메이트에게 인사를 건네보세요.</p>
             </div>
           ) : chatMessages.map((message) => (
               <div key={message.id} className={`flex gap-3 ${message.role === "ASSISTANT" ? 'justify-start' : 'justify-end'}`}>
