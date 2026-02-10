@@ -22,6 +22,7 @@ import com.comment.webcut.module.room.infrastructure.RoomRepository;
 import com.comment.webcut.module.shoot.ai.gemini.GeminiImageService;
 import com.comment.webcut.module.shoot.domain.CaptureCut;
 import com.comment.webcut.module.shoot.domain.ShootResult;
+import com.comment.webcut.module.shoot.dto.response.AlbumPageResponse;
 import com.comment.webcut.module.shoot.dto.response.CaptureCutResponse;
 import com.comment.webcut.module.shoot.dto.response.RoomShootResultResponse;
 import com.comment.webcut.module.shoot.dto.response.ShootResultResponse;
@@ -227,21 +228,24 @@ public class ShootService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<ShootResultResponse> getAlbumByMember(UUID memberId, int page, int size) {
+	public AlbumPageResponse getAlbumByMember(UUID memberId, int page, int size) {
 		int safePage = Math.max(page, 1);
 		int safeSize = Math.max(size, 1);
 
 		List<ShootResult> allResults = shootResultRepository.findAllByMemberId(memberId);
+		int totalCount = allResults.size();
 
 		int fromIndex = (safePage - 1) * safeSize;
-		if (fromIndex >= allResults.size()) {
-			return Collections.emptyList();
+		if (fromIndex >= totalCount) {
+			return new AlbumPageResponse(totalCount, Collections.emptyList());
 		}
-		int toIndex = Math.min(fromIndex + safeSize, allResults.size());
+		int toIndex = Math.min(fromIndex + safeSize, totalCount);
 
-		return allResults.subList(fromIndex, toIndex).stream()
+		List<ShootResultResponse> results = allResults.subList(fromIndex, toIndex).stream()
 			.map(this::toShootResultResponse)
 			.toList();
+
+		return new AlbumPageResponse(totalCount, results);
 	}
 
 	private Room getRoomByCode(String roomCode) {

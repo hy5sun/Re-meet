@@ -34,24 +34,27 @@ Method: GET
 {
   "status": 200,
   "message": "앨범을 조회했습니다.",
-  "data": [
-    {
-      "resultId": "550e8400-e29b-41d4-a716-446655440001",
-      "roomId": "550e8400-e29b-41d4-a716-446655440002",
-      "memberId": "550e8400-e29b-41d4-a716-446655440003",
-      "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440001.jpg",
-      "timelapseUrl": "https://storage.googleapis.com/remeet-storage/timelapse/550e8400-e29b-41d4-a716-446655440001.mp4",
-      "createdAt": "2026-02-01T10:40:00"
-    },
-    {
-      "resultId": "550e8400-e29b-41d4-a716-446655440010",
-      "roomId": "550e8400-e29b-41d4-a716-446655440011",
-      "memberId": "550e8400-e29b-41d4-a716-446655440003",
-      "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440010.jpg",
-      "timelapseUrl": null,
-      "createdAt": "2026-01-30T15:20:00"
-    }
-  ]
+  "data": {
+    "totalCount": 25,
+    "results": [
+      {
+        "resultId": "550e8400-e29b-41d4-a716-446655440001",
+        "roomId": "550e8400-e29b-41d4-a716-446655440002",
+        "memberId": "550e8400-e29b-41d4-a716-446655440003",
+        "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440001.jpg",
+        "timelapseUrl": "https://storage.googleapis.com/remeet-storage/timelapse/550e8400-e29b-41d4-a716-446655440001.mp4",
+        "createdAt": "2026-02-01T10:40:00"
+      },
+      {
+        "resultId": "550e8400-e29b-41d4-a716-446655440010",
+        "roomId": "550e8400-e29b-41d4-a716-446655440011",
+        "memberId": "550e8400-e29b-41d4-a716-446655440003",
+        "finalImageUrl": "https://storage.googleapis.com/remeet-storage/results/550e8400-e29b-41d4-a716-446655440010.jpg",
+        "timelapseUrl": null,
+        "createdAt": "2026-01-30T15:20:00"
+      }
+    ]
+  }
 }
 
 ```
@@ -81,6 +84,8 @@ Method: GET
 
 | **필드** | **유형** | **설명** |
 | --- | --- | --- |
+| totalCount | int | 전체 결과물 수 |
+| results | List | 결과물 목록 |
 | resultId | UUID | 최종 결과물 ID |
 | roomId | UUID | 촬영이 진행된 방 ID |
 | memberId | UUID | 업로드한 참가자 ID |
