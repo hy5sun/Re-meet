@@ -238,3 +238,11 @@ INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
     (X'29352d906e7843d2c692a69692929292', 'double_thumbs_up', 'keeping elbows close to the body, extending both forearms forward to show an enthusiastic double thumbs-up without overstretching', 'ACTION', NOW(), NOW());
 INSERT INTO pose_emotions (pose_id, personalities) VALUES
                                                        (X'29352d906e7843d2c692a69692929292', 'PLAYFUL');
+
+-- hand_v_sign: warm, calm, playful
+INSERT INTO poses (id, name, prompt, pose_type, created_at, updated_at) VALUES
+    (X'3a463ea17f8944e3d7a3b7a7a3a3a3a4', 'hand_v_sign', 'lifting one hand near the eye to make a cute V-sign gesture', 'ACTION', NOW(), NOW());
+INSERT INTO pose_emotions (pose_id, personalities) VALUES
+                                                       (X'3a463ea17f8944e3d7a3b7a7a3a3a3a4', 'WARM'),
+                                                       (X'3a463ea17f8944e3d7a3b7a7a3a3a3a4', 'CALM'),
+                                                       (X'3a463ea17f8944e3d7a3b7a7a3a3a3a4', 'PLAYFUL');

@@ -35,8 +35,9 @@ public class GptService {
 		Map<String, Object> requestBody = new HashMap<>();
 		requestBody.put("model", model);
 		requestBody.put("messages", messages);
-		requestBody.put("temperature", 0.7);
-		requestBody.put("max_tokens", 500);
+		// requestBody.put("temperature", 0.7); // o1/gpt-5 계열 모델은 temperature 설정 불가 도는
+		// 제한될 수 있음
+		requestBody.put("max_completion_tokens", 2000); // 추론형 모델은 max_tokens 대신 max_completion_tokens 사용 권장
 
 		try {
 			Map response = gptWebClient.post()
@@ -59,7 +60,9 @@ public class GptService {
 			}
 
 			Map<String, Object> message = (Map<String, Object>)choices.get(0).get("message");
-			return (String)message.get("content");
+			String content = (String)message.get("content");
+			// \n 과 같은 개행문자가 포함되지 않도록 제거
+			return content != null ? content.replace("\n", " ").replace("\r", " ").trim() : "";
 
 		} catch (Exception e) {
 			log.error("GPT API 호출 실패 상세 원인: ", e);
