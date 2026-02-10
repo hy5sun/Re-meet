@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, Home, Grid, Users, User, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -8,6 +8,8 @@ import { fetchMyResult, fetchRoomResults } from '@/api/roomService';
 import LandingHeader from "@/components/common/LandingHeader";
 import PeerAudio from "@/components/common/PeerAudio";
 import { useWebRTCStore } from '@/stores/useWebRTCStore';
+import { usePhotoBoothStore } from '@/stores/photoBoothStore';
+import { usePrePhotoStore } from '@/stores/prePhotoStore';
 
 interface ParticipantData {
   memberId: string;
@@ -30,18 +32,34 @@ const PhotoDownloadPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [myResult, setMyResult] = useState<MyResultData | null>(null);
   const [participants, setParticipants] = useState<ParticipantData[]>([]);
+  const isLeavingRef = useRef(false);
 
-  // 페이지 이탈 시 WebRTC 연결 및 Room 상태 초기화
-  useEffect(() => {
-    return () => {
-      console.log("다운로드 페이지 이탈 - WebRTC 연결 종료");
-      leaveRoom();
-    };
-  }, [leaveRoom]);
+  // 전체 세션 정리 함수
+  const cleanupSession = () => {
+    isLeavingRef.current = true;
+    console.log("세션 정리 - WebRTC/WebSocket 연결 종료 및 상태 초기화");
+    leaveRoom();
+    const myStream = useWebRTCStore.getState().myStream;
+    if (myStream) {
+      myStream.getTracks().forEach(track => track.stop());
+    }
+    useSessionStore.getState().reset();
+    usePhotoBoothStore.getState().clearAllMedia();
+    usePhotoBoothStore.getState().setEnhancedImageUrl(null);
+    usePhotoBoothStore.getState().setLatestCutUrl(null);
+    usePrePhotoStore.getState().reset();
+  };
+
+  // 홈으로 이동 (정리 후 네비게이트)
+  const goHome = () => {
+    cleanupSession();
+    navigate('/');
+  };
 
   useEffect(() => {
     const loadData = async () => {
       if (!roomCode) {
+        if (isLeavingRef.current) return;
         alert("방 정보(roomCode)가 없어 데이터를 불러올 수 없습니다.");
         navigate('/')
         return;
@@ -175,17 +193,17 @@ const PhotoDownloadPage = () => {
                       <Download className="w-5 h-5 mr-2" /> 사진 저장하기
                     </Button>
 
-                    <Button 
+                    <Button
                       className="h-14 bg-sky-100 hover:bg-sky-200 text-sky-700 rounded-2xl shadow-md font-bold tracking-wide transition-all hover:-translate-y-1"
-                      onClick={() => navigate('/album')}
+                      onClick={() => { cleanupSession(); navigate('/album'); }}
                     >
                       <Grid className="w-4 h-4 mr-2" /> 앨범으로 이동
                     </Button>
                     
-                    <Button 
-                      variant="ghost" 
+                    <Button
+                      variant="ghost"
                       className="h-14 bg-white/60 border border-white text-slate-500 hover:bg-white hover:text-sky-600 transition-all rounded-2xl shadow-sm hover:shadow-md"
-                      onClick={() => navigate('/')}
+                      onClick={goHome}
                     >
                       <Home className="w-5 h-5 mr-2" /> 홈으로 가기
                     </Button>

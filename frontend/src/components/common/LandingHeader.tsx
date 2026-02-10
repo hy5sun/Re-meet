@@ -6,6 +6,11 @@ import { useAuthStore } from "@/stores/useAuthStore";
 import { useUIStore } from "@/stores/uiStore";
 import { useLocation } from "react-router-dom";
 import { useAvatarStore } from "@/stores/avatarStore";
+import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { useSessionStore } from "@/stores/useSessionStore";
+import { usePhotoBoothStore } from "@/stores/photoBoothStore";
+import { usePrePhotoStore } from "@/stores/prePhotoStore";
+// useSessionStore, usePhotoBoothStore, usePrePhotoStore는 getState()로 직접 접근
 
 
 /**
@@ -18,6 +23,7 @@ export default function LandingHeader() {
   const navigate = useNavigate();
   const location = useLocation();
   const { setReturnPath } = useAvatarStore();
+  const { leaveRoom, isConnected, myStream } = useWebRTCStore();
 
   const { user, logout, isAuthenticated } = useAuthStore();
   const { openLoginModal } = useUIStore();
@@ -47,6 +53,25 @@ export default function LandingHeader() {
     if (isProtected && !isAuthenticated) {
       openLoginModal();
       return;
+    }
+
+    // 포토 세션 관련 페이지에서 벗어날 때 모든 연결 해제 및 상태 초기화
+    const sessionRoutes = ["/pre-photo", "/booth", "/after-photo"];
+    const isLeavingSession = sessionRoutes.some(route => location.pathname.startsWith(route))
+      && !sessionRoutes.some(route => path.startsWith(route));
+
+    if (isLeavingSession || (path === "/" && isConnected)) {
+      if (isConnected) {
+        leaveRoom();
+      }
+      if (myStream) {
+        myStream.getTracks().forEach(track => track.stop());
+      }
+      useSessionStore.getState().reset();
+      usePhotoBoothStore.getState().clearAllMedia();
+      usePhotoBoothStore.getState().setEnhancedImageUrl(null);
+      usePhotoBoothStore.getState().setLatestCutUrl(null);
+      usePrePhotoStore.getState().reset();
     }
 
     // 동반자 생성으로 이동하는 경우에만 현재 경로 저장
