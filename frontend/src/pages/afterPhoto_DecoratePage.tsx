@@ -247,10 +247,10 @@ export const PhotoDecoratePage: React.FC = () => {
 
       <main className="relative z-10 flex-1 h-full flex flex-col p-4 md:p-6 gap-4 bg-slate-50/30 backdrop-blur-sm min-w-0">
         <div className="flex-1 flex items-center justify-center min-h-0">
-          <div className="relative aspect-[4/3] w-auto h-auto max-w-full max-h-full rounded-[2rem] border-2 border-dashed border-sky-200/50 bg-white/40 shadow-inner overflow-hidden flex items-center justify-center">
-            {imgError ? <div className="text-rose-400 font-medium">이미지 로딩 실패</div> : <PhotoEditorCanvas onCanvasReady={handleCanvasReady} />}
-            <div className="absolute top-6 left-6 bg-white/90 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold text-sky-500 shadow-md border border-white/50 z-20 pointer-events-none">✨ 꾸미기 모드</div>
-          </div>
+           <div className="relative aspect-[4/3] max-w-full max-h-full mx-auto rounded-[2rem] border-2 border-dashed border-sky-200/50 bg-white/40 shadow-inner overflow-hidden flex items-center justify-center">
+              {imgError ? <div className="text-rose-400 font-medium">이미지 로딩 실패</div> : <PhotoEditorCanvas onCanvasReady={handleCanvasReady} />}
+             <div className="absolute top-6 left-6 bg-white/90 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold text-sky-500 shadow-md border border-white/50 z-20 pointer-events-none">✨ DECORATING MODE</div>
+           </div>
         </div>
 
         <div className={`h-40 bg-white/60 backdrop-blur-xl rounded-2xl border border-white/60 shadow-lg p-3 flex flex-col gap-2 shrink-0 transition-opacity ${isMyReady ? "opacity-50 pointer-events-none" : "opacity-100"}`}>

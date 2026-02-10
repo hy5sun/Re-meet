@@ -20,7 +20,7 @@ export const PhotoEditorCanvas = ({
       <canvas
         ref={canvasRef}
         id="photo-editor-canvas"
-        style={{ display: "block", maxWidth: "100%", height: "auto" }}
+        style={{ display: "block", maxWidth: "100%", height: "100%", objectFit: "contain" }}
       />
     </div>
   );
