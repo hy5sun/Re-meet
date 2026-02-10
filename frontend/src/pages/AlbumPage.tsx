@@ -45,7 +45,7 @@ export default function AlbumPage() {
       try {
         const response = await fetchMyAlbum({ page: 1, size: 10 });
         if (!isMounted) return;
-        const items = Array.isArray(response?.data) ? response.data : [];
+        const items = Array.isArray(response?.data?.results) ? response.data.results : [];
         setPhotos(items);
       } catch (error) {
         if (!isMounted) return;
