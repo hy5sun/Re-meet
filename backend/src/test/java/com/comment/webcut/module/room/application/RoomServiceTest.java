@@ -50,7 +50,7 @@ class RoomServiceTest {
 	@BeforeEach
 	void setUp() {
 		hostId = UUID.randomUUID();
-		createRoomRequest = new CreateRoomRequest(null, null, 4);
+		createRoomRequest = new CreateRoomRequest(null, null, null, 4);
 
 		// VideoService mock 설정
 		given(videoService.generateVideo(any(), any()))
@@ -93,7 +93,7 @@ class RoomServiceTest {
 		@Test
 		void 방_생성_시_totalCuts가_설정된다() {
 			// given
-			CreateRoomRequest request = new CreateRoomRequest(null, null, 8);
+			CreateRoomRequest request = new CreateRoomRequest(null, null, null, 8);
 
 			// when
 			RoomResponse response = roomService.createRoom(hostId, request);

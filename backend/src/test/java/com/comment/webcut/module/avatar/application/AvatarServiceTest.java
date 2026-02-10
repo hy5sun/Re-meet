@@ -31,6 +31,7 @@ import com.comment.webcut.common.exception.BusinessException;
 import com.comment.webcut.common.exception.value.ErrorCode;
 import com.comment.webcut.common.storage.application.FileStorageService;
 import com.comment.webcut.common.storage.application.FileValidationService;
+import com.comment.webcut.common.storage.application.ThumbnailService;
 import com.comment.webcut.module.avatar.domain.Avatar;
 import com.comment.webcut.module.avatar.dto.request.AvatarRequest;
 import com.comment.webcut.module.avatar.dto.request.CreateAvatarRequest;
@@ -54,6 +55,9 @@ class AvatarServiceTest {
 
 	@Mock
 	private FileValidationService fileValidationService;
+
+	@Mock
+	private ThumbnailService thumbnailService;
 
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
@@ -230,6 +234,7 @@ class AvatarServiceTest {
 				.willReturn(List.of(new QuestionAndAnswerDto(1, "질문1", "답변1")));
 			given(fileStorageService.getFullUrl("avatars/images/test.jpg"))
 				.willReturn("https://example.com/avatars/images/test.jpg");
+			given(fileStorageService.getFullUrl((String)null)).willReturn(null);
 			given(fileStorageService.getFullUrl("avatars/voices/test.mp3"))
 				.willReturn("https://example.com/avatars/voices/test.mp3");
 

@@ -10,6 +10,7 @@ public record ShootResultResponse(
 	UUID roomId,
 	UUID memberId,
 	String finalImageUrl,
+	String thumbnailImageUrl,
 	String timelapseUrl,
 	LocalDateTime createdAt) {
 	public static ShootResultResponse from(ShootResult result) {
@@ -18,6 +19,7 @@ public record ShootResultResponse(
 			result.getRoomId(),
 			result.getMemberId(),
 			result.getFinalImageUrl(),
+			result.getThumbnailImageUrl(),
 			result.getTimelapseUrl(),
 			result.getCreatedAt());
 	}

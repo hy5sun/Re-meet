@@ -37,10 +37,17 @@ public class ShootResult extends BaseCreatedTimeEntity {
 	private String finalImageUrl;
 
 	@Column(nullable = true)
+	private String thumbnailImageUrl;
+
+	@Column(nullable = true)
 	private String timelapseUrl;
 
 	public void updateFinalImageUrl(String finalImageUrl) {
 		this.finalImageUrl = finalImageUrl;
+	}
+
+	public void updateThumbnailImageUrl(String thumbnailImageUrl) {
+		this.thumbnailImageUrl = thumbnailImageUrl;
 	}
 
 	public void updateTimelapseUrl(String timelapseUrl) {

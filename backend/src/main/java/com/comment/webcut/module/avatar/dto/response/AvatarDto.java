@@ -10,13 +10,15 @@ public record AvatarDto(
 	String name,
 	String description,
 	String imageUrl,
+	String thumbnailImageUrl,
 	LocalDateTime createdAt) {
-	public static AvatarDto from(Avatar avatar, String fullImageUrl) {
+	public static AvatarDto from(Avatar avatar, String fullImageUrl, String fullThumbnailUrl) {
 		return new AvatarDto(
 			avatar.getId(),
 			avatar.getName(),
 			avatar.getDescription(),
 			fullImageUrl,
+			fullThumbnailUrl,
 			avatar.getCreatedAt());
 	}
 }
