@@ -26,16 +26,16 @@ export const DEFAULT_COMPOSITION_CONFIG: CompositionConfig = {
   canvasHeight: 690,
   
   // 사용자 (왼쪽)
-  userWidth: 390,
-  userHeight: 480,
+  userWidth: 500,
+  userHeight: 460,
   userX: 0,
-  userY: 190,
+  userY: 200,
   
   // AI 동반자 (오른쪽)
-  companionWidth: 390,
-  companionHeight: 480,
-  companionX: 300,
-  companionY: 190,
+  companionWidth: 300,
+  companionHeight: 400,
+  companionX: 350,
+  companionY: 200,
   
   targetFps: 30,
 };

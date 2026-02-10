@@ -63,7 +63,7 @@ export const LayerManager: React.FC<LayerManagerProps> = ({ onResetLayer }) => {
 
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <div className="w-full flex flex-col md:flex-row items-center gap-6 overflow-hidden">
+      <div className="w-full flex flex-col md:flex-row items-center gap-4 overflow-hidden">
         {/* 타이틀 영역 */}
         <div className="shrink-0 text-center md:text-left">
           <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2 justify-center md:justify-start">

@@ -13,8 +13,9 @@ export const PhotoPreview: React.FC<PhotoPreviewProps> = ({
   const [hovered, setHovered] = useState(false);
 
   return (
+    <div className="w-full flex justify-center">
     <div
-      className="w-full aspect-[4/3] bg-slate-50 rounded-[2.5rem] overflow-hidden relative border-4 border-white shadow-inner"
+      className="w-full max-w-60 aspect-4/3 bg-slate-50 rounded-[2.5rem] overflow-hidden relative border-4 border-white shadow-inner"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -41,7 +42,7 @@ export const PhotoPreview: React.FC<PhotoPreviewProps> = ({
           )}
         </>
       ) : (
-        <div className="flex flex-col items-center justify-center w-full h-full bg-gradient-to-br from-sky-100 to-indigo-100">
+        <div className="flex flex-col items-center justify-center w-full h-full bg-linear-to-br from-sky-100 to-indigo-100">
           <div className="w-16 h-16 bg-white/50 rounded-3xl flex items-center justify-center mb-4 shadow-sm">
             <Camera size={32} className="text-sky-400" />
           </div>
@@ -51,6 +52,7 @@ export const PhotoPreview: React.FC<PhotoPreviewProps> = ({
           </p>
         </div>
       )}
+    </div>
     </div>
   );
 };

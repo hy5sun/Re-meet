@@ -288,25 +288,25 @@ export const PhotoBoothPage: React.FC = () => {
 
   // --- [디자인 적용 영역 시작] ---
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#f0f9ff] text-slate-900 flex flex-col p-4 lg:p-10">
+    <div className="relative h-screen overflow-x-hidden bg-[#f0f9ff] text-slate-900 flex flex-col p-5">
       {/* 백그라운드 애니메이션 (레퍼런스 효과) */}
       <div className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center">
         <motion.div animate={{ x: [-80, 80, -80], y: [-40, 40, -40], scale: [1, 1.2, 1] }} transition={{ duration: 10, repeat: Infinity }} className="absolute h-[50vw] w-[50vw] rounded-full blur-[100px] opacity-40" style={{ background: "radial-gradient(circle, #0ea5e9 0%, #7dd3fc 70%)" }} />
       </div>
 
-      <main className="relative z-10 flex-1 max-w-[1400px] mx-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12 items-center">
-        <div className="flex flex-col items-center justify-center w-full space-y-8">
+      <main className="relative z-10 flex-1 max-w-350 mx-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12 items-start">
+        <div className="flex flex-col items-center justify-center w-full space-y-3">
           {/* Layer Manager - Glassmorphism */}
-          <div className="w-full max-w-4xl px-4">
-            <div className="bg-white/40 backdrop-blur-2xl border border-white/60 rounded-[2rem] p-4 shadow-xl shadow-sky-200/5">
+          <div className="w-full max-w-3xl px-4">
+            <div className="bg-white/40 backdrop-blur-2xl border border-white/60 rounded-4xl p-4 shadow-xl shadow-sky-200/5">
               <LayerManager onResetLayer={handleResetLayer} />
             </div>
           </div>
 
           {/* Canvas - Modern White Border */}
-          <div className="w-full max-w-5xl">
+          <div className="w-full max-w-3xl">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white p-5 md:p-8 rounded-[3rem] shadow-2xl shadow-sky-200/20 border border-white">
-              <div className="relative aspect-[4/3] bg-slate-50 rounded-[2rem] overflow-hidden shadow-inner ring-1 ring-slate-100">
+              <div className="relative aspect-4/3 bg-slate-50 rounded-4xl overflow-hidden shadow-inner ring-1 ring-slate-100">
                 <CompositionCanvas
                   videoUrls={videoUrls}
                   compositionConfig={compositionConfig}
@@ -324,40 +324,54 @@ export const PhotoBoothPage: React.FC = () => {
 
         {/* Sidebar */}
         <aside className="h-full flex flex-col">
-          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col gap-6 bg-white/30 backdrop-blur-3xl border border-white/60 p-8 rounded-[3rem] shadow-xl shadow-sky-200/10 h-full justify-center">
+          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col gap-3 bg-white/30 backdrop-blur-3xl border border-white/60 p-8 rounded-[3rem] shadow-xl shadow-sky-200/10 h-full justify-start">
             <div className="space-y-1 mb-2">
               <span className="text-xs font-bold uppercase tracking-[0.2em] text-sky-600">PHOTO BOOTH</span>
-              <h2 className="text-2xl font-light text-slate-800">촬영 미리보기</h2>
+              <h2 className="text-xl font-light text-slate-800">촬영 미리보기</h2>
             </div>
 
             <PhotoPreview image={latestPhotoUrl} onRetake={latestPhotoUrl && isHost ? handleRetake : undefined} />
             
-            <div className="space-y-4">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400">NEXT POSE</span>
-              <PosePreview videoUrl={videoUrls.poseVideoUrl} />
-            </div>
+            <PosePreview videoUrl={videoUrls.poseVideoUrl} />
 
-            {/* Alert & Processing Area */}
-            <AnimatePresence>
-              {(errorMsg || isUploading || isCutProcessing) && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="p-4 rounded-2xl bg-white/50 border border-white/60 text-sm space-y-2">
-                  {errorMsg && <div className="text-red-500 font-medium">⚠️ {errorMsg} {isEnhanceFailed && <button onClick={handleGoToDecorate} className="ml-2 underline text-sky-600">다시 시도</button>}</div>}
-                  {isUploading && <div className="text-sky-600 font-medium animate-pulse">☁️ 이미지 저장 중...</div>}
-                  {isCutProcessing && <div className="text-purple-600 font-medium animate-pulse">✨ AI 화질 향상 중...</div>}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* 1. mt-4 컨테이너를 relative로 설정하여 알림창의 기준점이 되게 합니다. */}
+            <div className="mt-4 relative">
+              
+              {/* 알림 & 처리 중 메시지 영역: absolute를 주어 레이아웃을 밀어내지 않게 합니다. */}
+              <AnimatePresence>
+                {(errorMsg || isUploading || isCutProcessing) && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }} 
+                    animate={{ opacity: 1, y: 0 }} 
+                    exit={{ opacity: 0, y: 10 }}
+                    // 핵심: absolute bottom-full을 사용하여 버튼 위에 띄웁니다.
+                    className="absolute bottom-full left-0 right-0 mb-4 p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-sky-100 shadow-2xl z-20 text-sm space-y-2"
+                  >
+                    {/* {errorMsg && <div className="text-red-500 font-medium">⚠️ {errorMsg} {isEnhanceFailed && <button onClick={handleGoToDecorate} className="ml-2 underline text-sky-600">다시 시도</button>}</div>} */}
+                    {isCutProcessing && <div className="text-sky-800 font-medium animate-pulse">✨ 화질 향상 중... 잠시만 기다려 주세요!</div>}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            <div className="mt-4">
+              {/* 메인 버튼: 위치가 고정됩니다. */}
               {latestPhotoUrl ? (
-                <button onClick={handleGoToDecorate} disabled={isDecorateDisabled} className={`w-full py-5 text-lg font-bold text-white rounded-[2rem] transition-all duration-300 shadow-lg ${isDecorateDisabled ? "bg-slate-300 opacity-50" : "bg-gradient-to-r from-emerald-500 to-teal-600 hover:scale-[1.02]"}`}>
+                <button 
+                  onClick={handleGoToDecorate} 
+                  disabled={isDecorateDisabled} 
+                  className={`w-full py-5 text-lg font-bold text-white rounded-2xl transition-all duration-300 shadow-lg bg-slate-800 ${isDecorateDisabled ? "opacity-50" : "hover:scale-[1.02]"}`}
+                >
                   {isCutProcessing ? "처리 중..." : "사진 꾸미러 가기"}
                 </button>
               ) : (
-                <button onClick={captureWithCountdown} disabled={isCaptureDisabled} className={`w-full py-5 text-lg font-bold text-white rounded-[2rem] transition-all duration-300 shadow-xl ${isCaptureDisabled ? "bg-slate-300 opacity-50" : "bg-gradient-to-r from-sky-500 to-blue-600 hover:scale-[1.02]"}`}>
+                <button 
+                  onClick={captureWithCountdown} 
+                  disabled={isCaptureDisabled} 
+                  className={`w-full py-5 text-lg font-bold text-white rounded-2xl transition-all duration-300 shadow-xl bg-sky-500 ${isCaptureDisabled ? "opacity-50" : "hover:scale-[1.02]"}`}
+                >
                   {countdown.isActive ? `READY... ${countdown.count}` : isUploading ? "업로드 중..." : !isHost ? "방장 대기 중" : "사진 촬영 시작"}
                 </button>
               )}
+              
               {!isHost && <p className="text-center text-slate-400 text-xs mt-4 font-medium italic">* 방장이 촬영을 진행합니다</p>}
             </div>
           </motion.div>
