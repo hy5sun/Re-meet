@@ -62,9 +62,6 @@ public class SurveyAnswer extends BaseCreatedTimeEntity {
 				throw new BusinessException(ANSWER_CONTENT_NOT_ALLOWED);
 			}
 		} else if (questionType == QuestionType.SUBJECTIVE) {
-			if (this.subjectiveContent == null || this.subjectiveContent.isBlank()) {
-				throw new BusinessException(ANSWER_CONTENT_REQUIRED);
-			}
 			if (this.optionId != null) {
 				throw new BusinessException(ANSWER_OPTION_NOT_ALLOWED);
 			}
