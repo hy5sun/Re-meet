@@ -55,28 +55,39 @@ const PhotoDownloadPage = () => {
     cleanupSession();
     navigate('/');
   };
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // 페이지 이탈 시 WebRTC 연결 및 Room 상태 초기화
+  useEffect(() => {
+    return () => {
+      console.log("다운로드 페이지 이탈 - WebRTC 연결 종료");
+      leaveRoom();
+    };
+  }, [leaveRoom]);
 
   useEffect(() => {
-    const loadData = async () => {
+    const loadData = async (isFirstLoad: boolean) => {
       if (!roomCode) {
         if (isLeavingRef.current) return;
         alert("방 정보(roomCode)가 없어 데이터를 불러올 수 없습니다.");
         navigate('/')
         return;
       }
-      try {
-        setIsLoading(true);
-        
-        // 1. 내 결과물 가져오기
-        try {
-          const myRes = await fetchMyResult(roomCode);
-          if (myRes.data) {
-            setMyResult(myRes.data);
-          }
-        } catch (e) { 
-          console.error("내 사진을 불러오는데 실패했습니다:", e); 
-        }
 
+      if (isFirstLoad) setIsLoading(true);
+
+      try {
+        // 1. 내 결과물 가져오기 (이미 성공했다면 다시 부르지 않도록)
+        if (!myResult) {
+          try {
+            const myRes = await fetchMyResult(roomCode);
+            if (myRes.data) {
+              setMyResult(myRes.data);
+            }
+          } catch (e) { 
+            console.error("내 사진을 불러오는데 실패했습니다:", e); 
+          }
+        }
         // 2. 전체 결과물 가져오기
         try {
           const roomRes = await fetchRoomResults(roomCode);
@@ -86,13 +97,21 @@ const PhotoDownloadPage = () => {
         } catch (e) { 
           console.error("친구들 사진을 불러오는데 실패했습니다:", e); 
         }
-
       } finally {
+        // 어떤 결과든 한 번이라도 통신이 끝나면 로딩 해제
         setIsLoading(false);
       }
     };
-    loadData();
-  }, [roomCode]);
+    // 최초 1회 즉시 실행 (로딩 스피너 뜸)
+    loadData(true);
+
+    // 3초마다 반복 실행 (로딩 스피너 안 뜸)
+    pollingRef.current = setInterval(() => loadData(false), 3000);
+
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current);
+    };
+  }, [roomCode, navigate]);
 
   const handleDownload = async (url: string, fileName: string) => {
     try {
@@ -110,7 +129,7 @@ const PhotoDownloadPage = () => {
 
   const otherParticipants = participants.filter(p => p.memberId !== myResult?.memberId);
 
-  if (isLoading) {
+  if (isLoading && !myResult) {
     return (
       <div className="h-screen bg-[#f0f9ff] flex items-center justify-center text-slate-500 font-sans">
         <RefreshCw className="animate-spin mr-2 text-sky-400" /> 
@@ -177,7 +196,7 @@ const PhotoDownloadPage = () => {
                       <img src={myResult?.finalImageUrl} className="w-full h-full object-cover" />
                     </div>
                     <div className="absolute bottom-6 left-0 w-full text-center">
-                      <p className="font-serif italic text-slate-400 text-xl tracking-widest opacity-80">My Special Moment</p>
+                      <p className="font-serif italic text-slate-400 text-xl tracking-widest opacity-80">Re: meet</p>
                     </div>
                   </div>
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-32 h-8 bg-white/30 backdrop-blur-sm -rotate-2 border border-white/40" />
