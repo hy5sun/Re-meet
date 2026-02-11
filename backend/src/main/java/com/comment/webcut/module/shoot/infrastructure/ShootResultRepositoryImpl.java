@@ -40,4 +40,9 @@ public class ShootResultRepositoryImpl implements ShootResultRepository {
 	public List<ShootResult> findAllByMemberId(UUID memberId) {
 		return shootResultJpaRepository.findAllByMemberId(memberId);
 	}
+
+	@Override
+	public List<ShootResult> findAllByMemberIdOrderByCreatedAtDesc(UUID memberId) {
+		return shootResultJpaRepository.findAllByMemberIdOrderByCreatedAtDesc(memberId);
+	}
 }

@@ -17,4 +17,6 @@ public interface ShootResultJpaRepository extends JpaRepository<ShootResult, UUI
 	List<ShootResult> findAllByRoomIdIn(List<UUID> roomIds);
 
 	List<ShootResult> findAllByMemberId(UUID memberId);
+
+	List<ShootResult> findAllByMemberIdOrderByCreatedAtDesc(UUID memberId);
 }
