@@ -10,6 +10,7 @@ import PeerAudio from "@/components/common/PeerAudio";
 import { useWebRTCStore } from '@/stores/useWebRTCStore';
 import { usePhotoBoothStore } from '@/stores/photoBoothStore';
 import { usePrePhotoStore } from '@/stores/prePhotoStore';
+import { useRoomStore } from '@/stores/useRoomStore';
 
 interface ParticipantData {
   memberId: string;
@@ -27,6 +28,7 @@ const PhotoDownloadPage = () => {
   const navigate = useNavigate();
   const { roomCode } = useSessionStore();
   const { leaveRoom } = useWebRTCStore();
+  const roomInfo = useRoomStore((state) => state.roomInfo);
 
   const [activeTab, setActiveTab] = useState<'mine' | 'others'>('mine');
   const [isLoading, setIsLoading] = useState(true);
@@ -92,7 +94,19 @@ const PhotoDownloadPage = () => {
         try {
           const roomRes = await fetchRoomResults(roomCode);
           if (roomRes.data?.participants) {
-            setParticipants(roomRes.data.participants);
+            // API 결과(memberId)와 Store 정보(nickname) 매핑
+            const currentRoomMembers = useRoomStore.getState().roomInfo?.participants || [];
+            
+            const participantsWithNickname = roomRes.data.participants.map((p: any) => {
+              // memberId와 일치하는 참여자 찾기
+              const memberInfo = currentRoomMembers.find(m => m.id === p.memberId);
+              return {
+                ...p,
+                // store에 닉네임이 있으면 사용, 없으면 기존 로직(undefined -> 렌더링 시 "참여자 N") 유지
+                nickname: memberInfo?.nickname || p.nickname 
+              };
+            });
+            setParticipants(participantsWithNickname);
           }
         } catch (e) { 
           console.error("친구들 사진을 불러오는데 실패했습니다:", e); 
@@ -111,7 +125,7 @@ const PhotoDownloadPage = () => {
     return () => {
       if (pollingRef.current) clearInterval(pollingRef.current);
     };
-  }, [roomCode, navigate]);
+  }, [roomCode, navigate, myResult]);
 
   const handleDownload = async (url: string, fileName: string) => {
     try {
@@ -196,7 +210,7 @@ const PhotoDownloadPage = () => {
                       <img src={myResult?.finalImageUrl} className="w-full h-full object-cover" />
                     </div>
                     <div className="absolute bottom-6 left-0 w-full text-center">
-                      <p className="font-serif italic text-slate-400 text-xl tracking-widest opacity-80">Re: meet</p>
+                      <p className="font-serif italic text-slate-400 text-xl tracking-widest opacity-80">Re:meet</p>
                     </div>
                   </div>
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-32 h-8 bg-white/30 backdrop-blur-sm -rotate-2 border border-white/40" />

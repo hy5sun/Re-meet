@@ -113,7 +113,7 @@ export default function PrePhotoSelectAIpartner() {
    */
   const handleNext = async () => {
     if (!selectedPartner || !selectedVideoId) {
-      alert("아바타와 포즈를 먼저 선택해주세요.");
+      alert("메이트와 포즈를 먼저 선택해주세요.");
       return;
     }
     if (!user) {
@@ -195,7 +195,7 @@ export default function PrePhotoSelectAIpartner() {
             함께 촬영할 메이트를 선택하거나 새로 만들어보세요.
           </p>
           <p className="text-sm text-slate-400 mt-1">
-            아바타를 클릭하면 포즈 선택 창이 열립니다. 포즈를 선택해야 다음 단계로 진행할 수 있습니다.
+            메이트를 클릭하면 포즈 선택 창이 열립니다. 포즈를 선택해야 다음 단계로 진행할 수 있습니다.
           </p>
         </motion.div>
       </header>

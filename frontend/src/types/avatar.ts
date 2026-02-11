@@ -1,4 +1,4 @@
-﻿﻿﻿﻿// [API] 설문 문항 조회 응답 (GET /avatars/surveys)
+﻿﻿// [API] 설문 문항 조회 응답 (GET /avatars/surveys)
 export interface SurveyOption {
   optionId: string; // UUID
   content: string;
@@ -17,7 +17,7 @@ export interface FixedSurveyData {
   characterDescription: string;
   memberRole: string;   // 내 역할 (예: 손녀)
   avatarRole: string;   // 상대 역할 (예: 할머니)
-  dead: boolean | null;      // 생존 여부
+  dead: boolean;      // 생존 여부
 }
 
 // [Store] 답변 데이터 구조

@@ -12,6 +12,13 @@ const SurveyPage = () => {
   const navigate = useNavigate();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
+  // 인덱스별 주관식 placeholder 설정
+  const SUBJECTIVE_PLACEHOLDERS: Record<number, string> = {
+    8: "메이트가 대화 중에 자주 섞어 쓸 고유의 말투나 어미를 적어주세요. \n(예: '그래~', '아이고야')",
+    9: "직접 듣고 싶은 다정한 한마디를 대사처럼 한 문장으로 적어주세요. \n(예: '오늘 하루도 정말 애썼어', '언제나 네 편인 거 알지?')",
+    10: "메이트가 대화 중 나를 부를 때 사용할 호칭을 적어주세요. \n(예: '여러분', '애들아', '막내야')"
+  };
+
   const { 
     questions, setQuestions, 
     apiAnswers, setApiAnswer, 
@@ -76,8 +83,7 @@ const SurveyPage = () => {
         profile.characterName.trim() !== "" &&
         profile.characterDescription.trim() !== "" &&
         profile.memberRole.trim() !== "" &&
-        profile.avatarRole.trim() !== "" &&
-        profile.dead !== null && profile.dead !== undefined
+        profile.avatarRole.trim() !== ""
       );
     }
     return true;
@@ -162,6 +168,7 @@ const SurveyPage = () => {
                    getCurrentPageQuestions().map((q) => {
                      const myAnswer = apiAnswers[q.questionId];
                      const isSubjective = q.options.length === 0;
+                     const globalIndex = questions.findIndex(item => item.questionId === q.questionId);
                      return (
                        <SurveySection key={q.questionId} title={`${q.title}${q.options.length > 0 ? " *" : " (선택)"}`}>
                          {!isSubjective ? (
@@ -176,15 +183,16 @@ const SurveyPage = () => {
                              ))}
                            </div>
                          ) : (
-                           <textarea
-                             className="w-full p-4 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none text-slate-800 text-[0.875rem] resize-none transition-all"
-                             rows={3}
-                             placeholder="자유롭게 작성해주세요"
-                             value={myAnswer?.customText || ""}
-                             onChange={(e) => handleAnswer(q.questionId, null, e.target.value)}
-                           />
-                         )}
-                       </SurveySection>
+                          <textarea
+                            className="w-full p-4 rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none text-slate-800 text-[0.875rem] resize-none transition-all"
+                            rows={3}
+                            // 매핑된 placeholder가 있으면 사용하고, 없으면 기본값 사용
+                            placeholder={SUBJECTIVE_PLACEHOLDERS[globalIndex] || "자유롭게 작성해주세요"}
+                            value={myAnswer?.customText || ""}
+                            onChange={(e) => handleAnswer(q.questionId, null, e.target.value)}
+                          />
+                        )}
+                      </SurveySection>
                      );
                    })
                  ) : (
@@ -231,31 +239,6 @@ const SurveyPage = () => {
                               onChange={(e) => setProfile({ avatarRole: e.target.value })}
                               className="bg-slate-50 border-slate-200"
                             />
-                          </div>
-                        </div>
-                      </SurveySection>
-
-                      <SurveySection title="돌아가신 분인가요? *">
-                        <div className="flex gap-3">
-                          <div
-                            onClick={() => setProfile({ dead: true })}
-                            className={`flex-1 p-4 rounded-2xl border cursor-pointer transition-all text-center text-[0.875rem] font-bold ${
-                              profile.dead === true 
-                                ? "border-sky-500 bg-sky-50 text-sky-600 shadow-sm" 
-                                : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
-                            }`}
-                          >
-                            네, 그렇습니다
-                          </div>
-                          <div
-                            onClick={() => setProfile({ dead: false })}
-                            className={`flex-1 p-4 rounded-2xl border cursor-pointer transition-all text-center text-[0.875rem] font-bold ${
-                              profile.dead === false 
-                                ? "border-sky-500 bg-sky-50 text-sky-600 shadow-sm" 
-                                : "border-slate-200 bg-white text-slate-400 hover:bg-slate-50"
-                            }`}
-                          >
-                            아니요, 계십니다
                           </div>
                         </div>
                       </SurveySection>

@@ -276,7 +276,7 @@ export default function Landing() {
               className="text-slate-600 transition-colors group-hover:text-sky-600"
             />
             <span className="text-sm font-bold uppercase tracking-widest text-slate-700 group-hover:text-slate-900">
-              새로 만들기
+              사진 찍기
             </span>
           </motion.button>
 
@@ -301,7 +301,7 @@ export default function Landing() {
               className="text-slate-600 transition-colors group-hover:text-sky-600"
             />
             <span className="text-sm font-bold uppercase tracking-widest text-slate-700 group-hover:text-slate-900">
-              참여하기
+              방 코드 입장
             </span>
           </motion.button>
         </div>
