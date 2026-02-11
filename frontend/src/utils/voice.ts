@@ -18,7 +18,7 @@ let activeAudio: HTMLAudioElement | null = null;
 let audioContext: AudioContext | null = null;
 const sourceCache = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
 
-const GAIN_VALUE = 3.0;
+const GAIN_VALUE = 1.5;
 
 const getAudioContext = (): AudioContext => {
   if (!audioContext || audioContext.state === "closed") {
@@ -51,9 +51,19 @@ const playAudioUrl = (url: string) => {
     source = ctx.createMediaElementSource(audio);
     sourceCache.set(audio, source);
   }
+
   const gainNode = ctx.createGain();
   gainNode.gain.value = GAIN_VALUE;
-  source.connect(gainNode).connect(ctx.destination);
+
+  // DynamicsCompressor: 큰 소리 클리핑 방지
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.value = -24; // 이 dB 이상이면 압축 시작
+  compressor.knee.value = 12; // 압축 곡선 부드러움 정도
+  compressor.ratio.value = 8; // 압축 비율 (8:1)
+  compressor.attack.value = 0.003; // 압축 시작 반응 속도 (초)
+  compressor.release.value = 0.15; // 압축 해제 속도 (초)
+
+  source.connect(gainNode).connect(compressor).connect(ctx.destination);
 
   const playPromise = audio.play();
   if (playPromise) {
@@ -71,6 +81,7 @@ const playAudioUrl = (url: string) => {
       activeAudio = null;
     }
     gainNode.disconnect();
+    compressor.disconnect();
     console.log("[voice] ended:", url);
   };
 };
