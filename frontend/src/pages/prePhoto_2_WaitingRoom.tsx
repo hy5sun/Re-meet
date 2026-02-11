@@ -206,6 +206,20 @@ export default function PrePhotoWaitingRoom() {
         // ✅ 3. WebRTC Store
         if (mediaStream) {
           useWebRTCStore.getState().setMyStream(mediaStream);
+
+          // 오디오 트랙 ended 감지 → 비디오 전용 스트림으로 재생성
+          mediaStream.getAudioTracks().forEach((track) => {
+            track.addEventListener("ended", async () => {
+              console.warn("[WaitingRoom] 오디오 트랙 ended, 비디오 전용 스트림 재생성");
+              try {
+                const videoOnlyStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                useWebRTCStore.getState().setMyStream(videoOnlyStream);
+                useWebRTCStore.setState({ isAudioEnabled: false });
+              } catch (err) {
+                console.error("[WaitingRoom] 비디오 전용 스트림 재생성 실패:", err);
+              }
+            });
+          });
         } else {
           console.warn("[WaitingRoom] 미디어 스트림 없이 방 입장 진행");
           // 스트림 없어도 connected 표시 (연결중... 오버레이 방지)
