@@ -80,7 +80,8 @@ public class AvatarService {
 		int safePage = Math.max(page, 1);
 		int safeSize = Math.max(size, 1);
 
-		Page<Avatar> avatarPage = avatarRepository.findAllByMemberId(memberId, PageRequest.of(safePage - 1, safeSize));
+		Page<Avatar> avatarPage = avatarRepository.findAllByMemberIdOrderByCreatedAtAsc(memberId,
+			PageRequest.of(safePage - 1, safeSize));
 
 		List<AvatarDto> avatars = avatarPage.getContent().stream()
 			.map(avatar -> AvatarDto.from(avatar,

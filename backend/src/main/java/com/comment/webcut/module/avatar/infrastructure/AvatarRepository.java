@@ -13,7 +13,7 @@ public interface AvatarRepository {
 
 	Optional<Avatar> findById(UUID avatarId);
 
-	Page<Avatar> findAllByMemberId(UUID memberId, Pageable pageable);
+	Page<Avatar> findAllByMemberIdOrderByCreatedAtAsc(UUID memberId, Pageable pageable);
 
 	void delete(Avatar avatar);
 }
