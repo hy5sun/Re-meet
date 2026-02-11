@@ -13,4 +13,6 @@ public interface ChatSessionRepository {
 	Optional<ChatSession> findById(UUID id);
 
 	Optional<ChatSession> findTopByMemberAndAvatarOrderByCreatedAtDesc(Member member, Avatar avatar);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }

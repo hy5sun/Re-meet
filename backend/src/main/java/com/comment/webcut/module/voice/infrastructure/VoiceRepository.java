@@ -12,4 +12,6 @@ public interface VoiceRepository {
 	Optional<Voice> findByAvatarIdAndVoiceType(UUID avatarId, VoiceType voiceType);
 
 	Optional<String> findVoiceUrlByAvatarIdAndVoiceType(UUID avatarId, VoiceType voiceType);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }

@@ -24,4 +24,9 @@ public class ChatMessageRepositoryImpl implements ChatMessageRepository {
 	public List<ChatMessage> findAllByChatSessionIdOrderByCreatedAtAsc(UUID chatSessionId) {
 		return chatMessageJpaRepository.findAllByChatSessionIdOrderByCreatedAtAsc(chatSessionId);
 	}
+
+	@Override
+	public void deleteAllByAvatarId(UUID avatarId) {
+		chatMessageJpaRepository.deleteAllByAvatarId(avatarId);
+	}
 }

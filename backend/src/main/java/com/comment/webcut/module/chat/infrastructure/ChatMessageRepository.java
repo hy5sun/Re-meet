@@ -9,4 +9,6 @@ public interface ChatMessageRepository {
 	ChatMessage save(ChatMessage chatMessage);
 
 	List<ChatMessage> findAllByChatSessionIdOrderByCreatedAtAsc(UUID chatSessionId);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }
