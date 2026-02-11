@@ -17,4 +17,6 @@ public interface ShootResultRepository {
 	List<ShootResult> findAllByRoomIdIn(List<UUID> roomIds);
 
 	List<ShootResult> findAllByMemberId(UUID memberId);
+
+	List<ShootResult> findAllByMemberIdOrderByCreatedAtDesc(UUID memberId);
 }

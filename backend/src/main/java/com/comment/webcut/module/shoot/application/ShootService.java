@@ -253,7 +253,7 @@ public class ShootService {
 		int safePage = Math.max(page, 1);
 		int safeSize = Math.max(size, 1);
 
-		List<ShootResult> allResults = shootResultRepository.findAllByMemberId(memberId);
+		List<ShootResult> allResults = shootResultRepository.findAllByMemberIdOrderByCreatedAtDesc(memberId);
 		int totalCount = allResults.size();
 
 		int fromIndex = (safePage - 1) * safeSize;
