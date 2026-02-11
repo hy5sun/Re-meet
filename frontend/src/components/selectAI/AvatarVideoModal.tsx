@@ -18,12 +18,13 @@
  * → 부모 컴포넌트에 (avatar, videoId) 전달 → 모달 닫힘
  */
 import { useState, useEffect, useRef, useCallback } from "react";
-import { X, Plus, Check, Loader2 } from "lucide-react";
+import { X, Plus, Check, Loader2, Trash2 } from "lucide-react";
 import Button from "@/components/common/Button";
 import {
   getAvatarVideos,
   generateAvatarVideo,
   getAvatarVideoStatus,
+  deleteAvatarVideo,
 } from "@/api/avatarService";
 import type { AvatarVideoItem, AvatarSummary } from "@/types/avatar";
 
@@ -47,6 +48,30 @@ export default function AvatarVideoModal({
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null); // 사용자가 선택한 영상
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // [추가] 영상 삭제 핸들러 (API 연결 전, UI 상태만 변경)
+  const handleDeleteVideo = async (e: React.MouseEvent, targetVideoId: string) => {
+    e.stopPropagation(); // 부모의 선택(Select) 이벤트가 발생하지 않도록 막음
+    
+    if (window.confirm("정말 이 영상을 삭제하시겠습니까?")) {
+      try {
+        // 1. API 호출 (비동기 대기)
+        await deleteAvatarVideo(targetVideoId);
+
+        // 2. 선택된 영상이 삭제되는 경우 선택 해제
+        if (selectedVideoId === targetVideoId) {
+          setSelectedVideoId(null);
+        }
+        
+        // 3. 목록에서 제거 (UI 업데이트)
+        setVideos((prev) => prev.filter((v) => v.videoId !== targetVideoId));
+        alert("삭제가 완료되었습니다")
+      } catch (error) {
+        console.error("영상 삭제 실패:", error);
+        alert("영상을 삭제하지 못했습니다. 잠시 후 다시 시도해주세요.");
+      }
+    }
+  };
+  
   // PROCESSING 상태 영상들의 폴링 타이머를 관리하는 ref
   // Map<videoId, setInterval ID> 형태로 저장
   // ref를 사용하는 이유: 타이머 ID는 리렌더링과 무관하게 유지되어야 하므로
@@ -264,10 +289,10 @@ export default function AvatarVideoModal({
               {completedVideos.map((video) => {
                 const isSelected = selectedVideoId === video.videoId;
                 return (
-                  <button
+                  <div
                     key={video.videoId}
                     onClick={() => setSelectedVideoId(video.videoId)}
-                    className={`aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all relative ${
+                    className={`aspect-[3/4] rounded-2xl overflow-hidden border-2 transition-all relative group cursor-pointer ${
                       isSelected
                         ? "border-[#3b82f6] ring-2 ring-[#3b82f6]/30 scale-[1.02]"
                         : "border-zinc-200 hover:border-zinc-300"
@@ -288,13 +313,25 @@ export default function AvatarVideoModal({
                         <span className="text-sm text-zinc-400">미리보기 없음</span>
                       </div>
                     )}
-                    {/* 선택된 영상에 체크 표시 */}
+                    {/* [수정] 선택된 영상에 체크 표시 (우측 상단 -> 좌측 상단으로 이동) */}
                     {isSelected && (
-                      <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#3b82f6] flex items-center justify-center">
+                      <div className="absolute top-2 left-2 w-7 h-7 rounded-full bg-[#3b82f6] flex items-center justify-center z-10 shadow-md">
                         <Check className="w-4 h-4 text-white" />
                       </div>
                     )}
-                  </button>
+
+                    {/* [추가] 삭제 버튼 (우측 상단) 
+                        - 꾸미기 페이지 초기화 버튼 스타일(Rose 컬러) 적용
+                        - group-hover:opacity-100 등을 사용하면 마우스 올렸을 때만 보이게 할 수도 있음
+                    */}
+                    <button
+                      onClick={(e) => handleDeleteVideo(e, video.videoId)}
+                      className="absolute top-2 right-2 p-2 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-100 transition-colors shadow-md z-20"
+                      title="삭제하기"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
