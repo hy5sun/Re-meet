@@ -10,7 +10,7 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { createChatSession, sendChatMessage } from "@/api/chatService";
-import { getAvatarVideoStatus } from "@/api/avatarService";
+import { getAvatarVideoStatus, getAvatarDetail } from "@/api/avatarService";
 import { prefetchAvatarVoice, scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
 import type { ChatRole, ChatSession } from "@/types/chat";
@@ -27,7 +27,7 @@ export default function PrePhotoWaitingPage() {
 
   // Auth
   const { user, isAuthenticated } = useAuthStore();
-
+  
   // Room
   const {
     roomInfo,
@@ -35,10 +35,42 @@ export default function PrePhotoWaitingPage() {
     setMyUserId,
     setMyNickname,
   } = useRoomStore();
-
+  
   // Session
   const { roomCode, currentStage } = useSessionStore();
   const selectedAvatarId = useSessionStore((s) => s.selectedAvatarId);
+
+  // Mate name
+  const [avatarName, setAvatarName] = useState<string>("메이트");
+
+  // 1. 메이트 정보 가져오기 로직 추가
+  useEffect(() => {
+    if (!selectedAvatarId) return;
+    
+    const fetchAvatarInfo = async () => {
+      try {
+        const data = await getAvatarDetail(selectedAvatarId);
+        if (data && data.name) {
+          setAvatarName(data.name);
+        }
+      } catch (error) {
+        console.error("메이트 정보를 가져오는데 실패했습니다.", error);
+      }
+    };
+
+    fetchAvatarInfo();
+  }, [selectedAvatarId]);
+
+  // 2. 한글 조사(와/과) 처리 함수
+  const getJosa = (name: string) => {
+    const lastChar = name.charCodeAt(name.length - 1);
+    // 한글 범위를 벗어나는 경우 '와' 반환
+    if (lastChar < 0xAC00 || lastChar > 0xD7A3) return "와";
+    // 받침이 있는지 확인 (0이면 받침 없음)
+    return (lastChar - 0xAC00) % 28 > 0 ? "과" : "와";
+  };
+
+  const headerTitle = `${avatarName}${getJosa(avatarName)} 대화하기`;
 
   // WebRTC
   const {
@@ -450,7 +482,7 @@ export default function PrePhotoWaitingPage() {
           <div className="p-2 bg-sky-100/50 rounded-full"><MessageCircle className="w-5 h-5 text-sky-600" /></div>
           <div>
             <span className="block text-[10px] font-bold text-sky-500 uppercase tracking-widest">Re:meet</span>
-            <h2 className="text-base font-semibold text-slate-800">메이트와 대화하기</h2>
+            <h2 className="text-base font-semibold text-slate-800">{headerTitle}</h2>
           </div>
         </header>
 

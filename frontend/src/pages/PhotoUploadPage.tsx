@@ -20,11 +20,7 @@ import bad3 from "@/assets/imageGuide/image_bad_3.png";
 import bad4 from "@/assets/imageGuide/image_bad_4.png";
 
 const ASPECT_RATIOS = [
-  { label: "1:1", value: 1, icon: Square },
   { label: "3:4", value: 3 / 4, icon: RectangleVertical },
-  { label: "4:3", value: 4 / 3, icon: RectangleHorizontal },
-  { label: "9:16", value: 9 / 16, icon: RectangleVertical },
-  { label: "16:9", value: 16 / 9, icon: RectangleHorizontal },
 ];
 
 const PhotoUploadPage = () => {
@@ -38,7 +34,7 @@ const PhotoUploadPage = () => {
   const [isCropping, setIsCropping] = useState(false); 
   const [crop, setCrop] = useState({ x: 0, y: 0 }); 
   const [zoom, setZoom] = useState(1); 
-  const [aspect, setAspect] = useState(1);
+  const [aspect, setAspect] = useState(3  / 4);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<PixelCrop | null>(null); 
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -61,7 +57,7 @@ const PhotoUploadPage = () => {
     setIsCropping(false);
     setZoom(1);
     setCrop({ x: 0, y: 0 });
-    setAspect(1);
+    setAspect(3 / 4);
   };
   
   const handleDragOver = (e: React.DragEvent) => {
@@ -101,7 +97,7 @@ const PhotoUploadPage = () => {
       setIsCropping(false);
       setZoom(1);
       setCrop({ x: 0, y: 0 });
-      setAspect(1);
+      setAspect(3 / 4);
     }
   };
 
@@ -303,7 +299,8 @@ const PhotoUploadPage = () => {
                       <CheckCircle className="w-4 h-4" /> Good Photos
                     </div>
                     <p className="text-sm text-slate-500 mb-4 leading-relaxed font-light">
-                      정면을 응시하고, 얼굴이 선명하게 나온 독사진을 권장합니다.
+                      정면을 응시하고, 얼굴이 선명하게 나온 독사진을 권장합니다. <br/>
+                      인물의 가슴 위까지 나타나도록 조절해주세요.
                     </p>
                     <div className="grid grid-cols-4 gap-2">
                       {[good1, good2, good3, good4].map((src, i) => (

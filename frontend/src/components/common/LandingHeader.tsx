@@ -163,7 +163,7 @@ export default function LandingHeader() {
                     사진 찍기
                   </button>
                   <button type="button" onClick={openJoinModal} className={menuItemClass}>
-                    방 입장하기
+                    방 코드 입장
                   </button>
                   <button type="button" onClick={() => move("/album")} className={menuItemClass}>
                     앨범
