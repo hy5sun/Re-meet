@@ -259,14 +259,14 @@ export default function AvatarVideoModal({
                 </span>
               </button>
 
-              {/* PROCESSING 영상 - 클릭하여 선택 가능 (대기실에서 완성까지 대기) */}
+              {/* PROCESSING 영상 - 삭제 버튼 추가됨 */}
               {processingVideos.map((video) => {
                 const isSelected = selectedVideoId === video.videoId;
                 return (
-                  <button
+                  <div
                     key={video.videoId}
                     onClick={() => setSelectedVideoId(video.videoId)}
-                    className={`aspect-[3/4] rounded-2xl bg-zinc-100 border-2 flex flex-col items-center justify-center gap-2 transition-all relative ${
+                    className={`aspect-[3/4] rounded-2xl bg-zinc-100 border-2 flex flex-col items-center justify-center gap-2 transition-all relative cursor-pointer ${
                       isSelected
                         ? "border-[#3b82f6] ring-2 ring-[#3b82f6]/30 scale-[1.02]"
                         : "border-zinc-200 hover:border-zinc-300"
@@ -276,12 +276,23 @@ export default function AvatarVideoModal({
                     <span className="text-sm font-medium text-zinc-500">
                       생성 중...
                     </span>
+                    
+                    {/* 선택 체크 표시 (삭제 버튼과 겹치지 않게 좌측 상단으로 이동) */}
                     {isSelected && (
-                      <div className="absolute top-2 right-2 w-7 h-7 rounded-full bg-[#3b82f6] flex items-center justify-center">
+                      <div className="absolute top-2 left-2 w-7 h-7 rounded-full bg-[#3b82f6] flex items-center justify-center shadow-md">
                         <Check className="w-4 h-4 text-white" />
                       </div>
                     )}
-                  </button>
+
+                    {/* 생성 중인 영상 삭제 버튼 */}
+                    <button
+                      onClick={(e) => handleDeleteVideo(e, video.videoId)}
+                      className="absolute top-2 right-2 p-2 rounded-full bg-rose-50 text-rose-500 hover:bg-rose-100 transition-colors shadow-md z-20"
+                      title="생성 취소 및 삭제"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 );
               })}
 

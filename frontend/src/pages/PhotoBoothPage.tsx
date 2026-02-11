@@ -13,7 +13,7 @@ import { usePhotoBoothStore } from "@/stores/photoBoothStore";
 import { getLatestBackground } from "@/api/backgroundService";
 import { uploadCutOriginal, uploadCutEnhanced, getRoomCuts } from "@/api/roomService";
 import { getRoomSession } from "@/api/sessionService";
-import { getAvatarVideo } from "@/api/avatarService";
+import { getAvatarVideo, getAvatarDetail } from "@/api/avatarService";
 import { motion, AnimatePresence } from "framer-motion"; // 부드러운 UI용
 
 export const PhotoBoothPage: React.FC = () => {
@@ -22,6 +22,7 @@ export const PhotoBoothPage: React.FC = () => {
   const { myUserId: storeMyUserId, setMyUserId, setMyNickname, roomInfo } = useRoomStore();
   const { roomCode, nextStage, currentStage } = useSessionStore();
   const { peers, sendToAll, signalingService, sendCountdownStart } = useWebRTCStore();
+  const [avatarName, setAvatarName] = useState<string>("AI 메이트");
   
   const {
     setLayers, compositionConfig, capturedMedia, countdown, videoUrls,
@@ -29,6 +30,16 @@ export const PhotoBoothPage: React.FC = () => {
     clearEnhancedImage, setVideoUrls, latestCutUrl, setLatestCutUrl,
     setBackground, background,
   } = usePhotoBoothStore();
+
+  useEffect(() => {
+    // roomInfo나 session에서 ID를 가져와 상세 정보(이름) 조회
+    const avatarId = (roomInfo as any)?.avatarId || useSessionStore.getState().selectedAvatarId;
+    if (avatarId) {
+      getAvatarDetail(avatarId).then(data => {
+        if (data?.name) setAvatarName(data.name);
+      });
+    }
+  }, [roomInfo]);
 
   useEffect(() => {
     if (!roomCode) return;
@@ -83,7 +94,17 @@ export const PhotoBoothPage: React.FC = () => {
       return;
     }
 
-    const aiLayer = { id: 'ai-companion', name: 'AI 메이트', type: 'background' as const, zIndex: 0, x: compositionConfig.companionX, y: compositionConfig.companionY, width: compositionConfig.companionWidth, height: compositionConfig.companionHeight };
+    // "AI 메이트" 하드코딩된 부분을 avatarName 변수로 교체
+    const aiLayer = { 
+      id: 'ai-companion', 
+      name: avatarName, // [수정] "AI 메이트" -> avatarName
+      type: 'background' as const, 
+      zIndex: 0, 
+      x: compositionConfig.companionX, 
+      y: compositionConfig.companionY, 
+      width: compositionConfig.companionWidth, 
+      height: compositionConfig.companionHeight 
+    };
     const myLayer = { id: myUserId, name: user?.nickname || '나', type: 'user' as const, zIndex: 0, x: compositionConfig.userX, y: compositionConfig.userY, width: compositionConfig.userWidth, height: compositionConfig.userHeight };
     const otherIds = Array.from(currentIds).filter(id => id !== myUserId && id !== 'ai-companion');
     const peerLayers = otherIds.map((id, index) => {
