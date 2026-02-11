@@ -45,11 +45,13 @@ export default function PrePhotoWaitingPage() {
 
   // 1. 메이트 정보 가져오기 로직 추가
   useEffect(() => {
-    if (!selectedAvatarId) return;
+    const effectiveAvatarId = selectedAvatarId || (roomInfo as any)?.avatarId;
+    
+    if (!effectiveAvatarId) return;
     
     const fetchAvatarInfo = async () => {
       try {
-        const data = await getAvatarDetail(selectedAvatarId);
+        const data = await getAvatarDetail(effectiveAvatarId);
         if (data && data.name) {
           setAvatarName(data.name);
         }
@@ -59,14 +61,12 @@ export default function PrePhotoWaitingPage() {
     };
 
     fetchAvatarInfo();
-  }, [selectedAvatarId]);
+  }, [selectedAvatarId, roomInfo]);
 
   // 2. 한글 조사(와/과) 처리 함수
   const getJosa = (name: string) => {
     const lastChar = name.charCodeAt(name.length - 1);
-    // 한글 범위를 벗어나는 경우 '와' 반환
     if (lastChar < 0xAC00 || lastChar > 0xD7A3) return "와";
-    // 받침이 있는지 확인 (0이면 받침 없음)
     return (lastChar - 0xAC00) % 28 > 0 ? "과" : "와";
   };
 
