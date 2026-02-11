@@ -15,6 +15,17 @@ type FetchResult = string | null | typeof NOT_FOUND;
 
 const voiceCache = new Map<string, string>();
 let activeAudio: HTMLAudioElement | null = null;
+let audioContext: AudioContext | null = null;
+const sourceCache = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+
+const GAIN_VALUE = 3.0;
+
+const getAudioContext = (): AudioContext => {
+  if (!audioContext || audioContext.state === "closed") {
+    audioContext = new AudioContext();
+  }
+  return audioContext;
+};
 
 const cacheKey = (avatarId: string, type: AvatarVoiceType) =>
   `${avatarId}:${type}`;
@@ -26,8 +37,23 @@ const playAudioUrl = (url: string) => {
   }
 
   const audio = new Audio(url);
+  audio.crossOrigin = "anonymous";
   activeAudio = audio;
   console.log("[voice] play:", url);
+
+  const ctx = getAudioContext();
+  if (ctx.state === "suspended") {
+    ctx.resume();
+  }
+
+  let source = sourceCache.get(audio);
+  if (!source) {
+    source = ctx.createMediaElementSource(audio);
+    sourceCache.set(audio, source);
+  }
+  const gainNode = ctx.createGain();
+  gainNode.gain.value = GAIN_VALUE;
+  source.connect(gainNode).connect(ctx.destination);
 
   const playPromise = audio.play();
   if (playPromise) {
@@ -44,6 +70,7 @@ const playAudioUrl = (url: string) => {
     if (activeAudio === audio) {
       activeAudio = null;
     }
+    gainNode.disconnect();
     console.log("[voice] ended:", url);
   };
 };
