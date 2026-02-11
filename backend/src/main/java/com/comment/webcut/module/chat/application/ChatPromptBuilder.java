@@ -70,22 +70,28 @@ public class ChatPromptBuilder {
 			? avatar.getAvatarRole()
 			: DEFAULT_RELATIONSHIP;
 
+		String memberRole = (avatar.getMemberRole() != null && !avatar.getMemberRole().isBlank())
+			? avatar.getMemberRole()
+			: "User";
+
 		return assemblePrompt(
 			langPrompt, dialPrompt, persPrompt,
 			verbalHabits, userNickname, catchphrase,
-			speechExamples, sharedMemory, avatar.getName(), relation, languageStyleKey);
+			speechExamples, sharedMemory, avatar.getName(), relation, languageStyleKey, memberRole);
 	}
 
 	private String assemblePrompt(
 		String langPrompt, String dialPrompt, String persPrompt,
 		String verbalHabits, String userNickname, String catchphrase,
-		String speechExamples, String sharedMemory, String avatarName, String relation, String languageStyleKey) {
+		String speechExamples, String sharedMemory, String avatarName, String relation, String languageStyleKey,
+		String memberRole) {
 
 		StringBuilder sb = new StringBuilder();
 
 		// [0] USER PROFILE
 		sb.append("### USER PROFILE\n");
 		sb.append("User Name: ").append(userNickname).append("\n");
+		sb.append("User Role: ").append(memberRole).append(" (This is how the user is related to you)\n");
 		if ("honorific".equalsIgnoreCase(languageStyleKey)) {
 			sb.append(
 				"(WARNING: Even if the name sounds casual (e.g., 'Friend'), you MUST use Honorifics. Do not mix speech levels.)\n");
@@ -128,6 +134,8 @@ public class ChatPromptBuilder {
 		// [3] RELATIONSHIP CONTEXT
 		sb.append("### RELATIONSHIP CONTEXT\n");
 		sb.append("- Call the user: ").append(userNickname).append("\n");
+		sb.append("- User's Identity: ").append(memberRole)
+			.append(" (You must treat the user according to this identity.)\n");
 		sb.append("- Shared Memory: ")
 			.append(sharedMemory.isEmpty() ? "No specific shared memory provided." : sharedMemory).append("\n");
 		sb.append("(If the user mentions this memory, react vividly as if you remember it clearly.)\n\n");
@@ -157,7 +165,7 @@ public class ChatPromptBuilder {
 		if (!verbalHabits.isEmpty()) {
 			sb.append("- Verbal Habits: Occasionally use phrases like '").append(verbalHabits)
 				.append(
-					"' naturally. **(Use MODERATELY, approx. 30% of responses. Use it when appropriate, but not in every message.)**\n");
+					"' naturally. **(Use FREQUENTLY, approx. 65% of responses. Use it in about 2 out of 3 sentences. Ensure it flows naturally.)**\n");
 		}
 		if (!catchphrase.isEmpty()) { // Python에는 없지만 기존 유지
 			sb.append("- Favorite Quote/Motto: \"").append(catchphrase)
