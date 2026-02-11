@@ -9,5 +9,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import com.comment.webcut.module.avatar.domain.Avatar;
 
 public interface AvatarJpaRepository extends JpaRepository<Avatar, UUID> {
-	Page<Avatar> findAllByMemberId(UUID memberId, Pageable pageable);
+	Page<Avatar> findAllByMemberIdOrderByCreatedAtAsc(UUID memberId, Pageable pageable);
 }

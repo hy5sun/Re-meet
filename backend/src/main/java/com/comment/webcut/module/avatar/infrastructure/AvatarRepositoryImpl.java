@@ -28,8 +28,8 @@ public class AvatarRepositoryImpl implements AvatarRepository {
 	}
 
 	@Override
-	public Page<Avatar> findAllByMemberId(UUID memberId, Pageable pageable) {
-		return avatarJpaRepository.findAllByMemberId(memberId, pageable);
+	public Page<Avatar> findAllByMemberIdOrderByCreatedAtAsc(UUID memberId, Pageable pageable) {
+		return avatarJpaRepository.findAllByMemberIdOrderByCreatedAtAsc(memberId, pageable);
 	}
 
 	@Override
