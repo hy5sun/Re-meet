@@ -125,6 +125,16 @@ export default function PrePhotoSelectAIpartner() {
       setIsCreating(true);
       setErrorMsg(null);
 
+      // 카메라 권한 확인 (비디오 스트림은 필수)
+      try {
+        const testStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        testStream.getTracks().forEach((t) => t.stop());
+      } catch {
+        alert("카메라 권한이 필요합니다. 브라우저 설정에서 카메라 권한을 허용해주세요.");
+        setIsCreating(false);
+        return;
+      }
+
       // 전역 상태에 아바타 정보 저장 (기존 로직 그대로)
       selectAI({
         id: selectedPartner.avatarId,

@@ -195,12 +195,22 @@ export default function PrePhotoWaitingRoom() {
         const roomStore = useRoomStore.getState();
         roomStore.setMyNickname(user.nickname);
 
-        // ✅ 2. 미디어 스트림
-        const mediaStream = await startStream();
+        // ✅ 2. 미디어 스트림 (비디오+오디오 시도 → 실패 시 비디오만 시도)
+        let mediaStream = await startStream({ video: true, audio: true });
+        if (!mediaStream) {
+          console.warn("[WaitingRoom] 비디오+오디오 실패, 비디오만 재시도");
+          mediaStream = await startStream({ video: true, audio: false });
+        }
         if (cancelled) return;
 
         // ✅ 3. WebRTC Store
-        useWebRTCStore.getState().setMyStream(mediaStream);
+        if (mediaStream) {
+          useWebRTCStore.getState().setMyStream(mediaStream);
+        } else {
+          console.warn("[WaitingRoom] 미디어 스트림 없이 방 입장 진행");
+          // 스트림 없어도 connected 표시 (연결중... 오버레이 방지)
+          useRoomStore.getState().updateParticipant(user.id, { connected: true });
+        }
 
         // ✅ 4. WebSocket 방 입장
         await joinRoom(roomCode, user.id, user.nickname);
@@ -224,7 +234,8 @@ export default function PrePhotoWaitingRoom() {
         setHasJoined(true);
       } catch (error) {
         if (cancelled) return;
-        alert("방 입장에 실패했습니다.");
+        console.error("[WaitingRoom] initialize 에러:", error);
+        // joinRoom 내부에서 이미 alert을 띄우므로 중복 alert 방지
       }
     };
 

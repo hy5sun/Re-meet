@@ -4,7 +4,7 @@ interface UseMediaStreamReturn {
   stream: MediaStream | null;
   error: string | null;
   isLoading: boolean;
-  startStream: (constraints?: MediaStreamConstraints) => Promise<MediaStream>;
+  startStream: (constraints?: MediaStreamConstraints) => Promise<MediaStream | null>;
   stopStream: () => void;
 }
 
@@ -17,7 +17,7 @@ export const useMediaStream = (): UseMediaStreamReturn => {
   const [isLoading, setIsLoading] = useState(false);
 
   const startStream = useCallback(
-    async (constraints?: MediaStreamConstraints): Promise<MediaStream> => {
+    async (constraints?: MediaStreamConstraints): Promise<MediaStream | null> => {
       setIsLoading(true);
       setError(null);
 
@@ -35,9 +35,10 @@ export const useMediaStream = (): UseMediaStreamReturn => {
       } catch (err) {
         const errorMessage =
           err instanceof Error ? err.message : "미디어 장치 접근 실패";
+        console.warn("[useMediaStream] 미디어 스트림 획득 실패:", errorMessage);
         setError(errorMessage);
         setIsLoading(false);
-        throw err;
+        return null;
       }
     },
     [],
