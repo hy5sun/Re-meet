@@ -57,10 +57,10 @@ app:
     bucket: remeet-storage
     provider: gcp
 
-# Gemini API (GMS Proxy) 설정
+# Gemini API 설정
 gemini:
-  base-url: https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com
-  api-key: ${GMS_API_KEY}
+  base-url: https://generativelanguage.googleapis.com
+  api-key: ${GEMINI_API_KEY}
 
 # Gpt API
 openai:
