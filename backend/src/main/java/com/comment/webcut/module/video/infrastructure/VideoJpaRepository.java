@@ -12,4 +12,6 @@ import com.comment.webcut.module.video.domain.Video;
 @Repository
 public interface VideoJpaRepository extends JpaRepository<Video, UUID> {
 	Page<Video> findAllByAvatarId(UUID avatarId, Pageable pageable);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }

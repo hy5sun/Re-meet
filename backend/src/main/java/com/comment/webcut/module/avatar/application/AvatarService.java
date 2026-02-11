@@ -27,6 +27,10 @@ import com.comment.webcut.module.avatar.dto.response.AvatarListResponse;
 import com.comment.webcut.module.avatar.dto.response.QuestionAndAnswerDto;
 import com.comment.webcut.module.avatar.event.AvatarCreatedEvent;
 import com.comment.webcut.module.avatar.infrastructure.AvatarRepository;
+import com.comment.webcut.module.chat.infrastructure.ChatMessageRepository;
+import com.comment.webcut.module.chat.infrastructure.ChatSessionRepository;
+import com.comment.webcut.module.video.infrastructure.VideoRepository;
+import com.comment.webcut.module.voice.infrastructure.VoiceRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +52,10 @@ public class AvatarService {
 	private final FileValidationService fileValidationService;
 	private final ThumbnailService thumbnailService;
 	private final ApplicationEventPublisher eventPublisher;
+	private final ChatMessageRepository chatMessageRepository;
+	private final ChatSessionRepository chatSessionRepository;
+	private final VideoRepository videoRepository;
+	private final VoiceRepository voiceRepository;
 
 	@Transactional
 	public AvatarDto createAvatar(UUID memberId, MultipartFile image, MultipartFile voice,
@@ -108,6 +116,10 @@ public class AvatarService {
 	public void deleteAvatarById(UUID memberId, UUID avatarId) {
 		Avatar avatar = getValidatedAvatar(memberId, avatarId);
 
+		chatMessageRepository.deleteAllByAvatarId(avatarId);
+		chatSessionRepository.deleteAllByAvatarId(avatarId);
+		videoRepository.deleteAllByAvatarId(avatarId);
+		voiceRepository.deleteAllByAvatarId(avatarId);
 		surveyService.deleteSurveyAnswer(memberId, avatarId);
 
 		deleteAvatarFiles(avatar);

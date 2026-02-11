@@ -18,4 +18,6 @@ public interface VideoRepository {
 	Page<Video> findAllByAvatarId(UUID avatarId, Pageable pageable);
 
 	Page<Video> findAllByAvatarIdExcludingFailed(UUID avatarId, Pageable pageable);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }

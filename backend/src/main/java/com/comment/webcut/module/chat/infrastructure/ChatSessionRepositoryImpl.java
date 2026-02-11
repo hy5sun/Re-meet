@@ -31,4 +31,9 @@ public class ChatSessionRepositoryImpl implements ChatSessionRepository {
 	public Optional<ChatSession> findTopByMemberAndAvatarOrderByCreatedAtDesc(Member member, Avatar avatar) {
 		return chatSessionJpaRepository.findTopByMemberAndAvatarOrderByCreatedAtDesc(member, avatar);
 	}
+
+	@Override
+	public void deleteAllByAvatarId(UUID avatarId) {
+		chatSessionJpaRepository.deleteAllByAvatarId(avatarId);
+	}
 }

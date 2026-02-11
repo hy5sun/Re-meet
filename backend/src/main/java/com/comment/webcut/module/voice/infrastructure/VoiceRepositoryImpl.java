@@ -31,4 +31,9 @@ public class VoiceRepositoryImpl implements VoiceRepository {
 	public Optional<String> findVoiceUrlByAvatarIdAndVoiceType(UUID avatarId, VoiceType voiceType) {
 		return voiceDslRepository.findVoiceUrlByAvatarIdAndVoiceType(avatarId, voiceType);
 	}
+
+	@Override
+	public void deleteAllByAvatarId(UUID avatarId) {
+		voiceJpaRepository.deleteAllByAvatarId(avatarId);
+	}
 }

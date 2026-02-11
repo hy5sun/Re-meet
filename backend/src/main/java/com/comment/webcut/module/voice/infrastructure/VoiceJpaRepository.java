@@ -12,4 +12,6 @@ import com.comment.webcut.module.voice.domain.value.VoiceType;
 @Repository
 public interface VoiceJpaRepository extends JpaRepository<Voice, UUID> {
 	Optional<Voice> findByAvatarIdAndVoiceType(UUID avatarId, VoiceType voiceType);
+
+	void deleteAllByAvatarId(UUID avatarId);
 }

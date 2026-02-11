@@ -42,4 +42,9 @@ public class VideoRepositoryImpl implements VideoRepository {
 	public Page<Video> findAllByAvatarIdExcludingFailed(UUID avatarId, Pageable pageable) {
 		return dslRepository.findAllByAvatarIdExcludingFailed(avatarId, pageable);
 	}
+
+	@Override
+	public void deleteAllByAvatarId(UUID avatarId) {
+		jpaRepository.deleteAllByAvatarId(avatarId);
+	}
 }
