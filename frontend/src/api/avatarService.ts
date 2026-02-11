@@ -109,3 +109,12 @@ export const generateAvatarVideo = async (
   const response = await apiClient.post(`/avatars/${avatarId}/videos`);
   return response.data.data;
 };
+
+/**
+ * [추가] 아바타 영상 삭제
+ * DELETE /videos/{videoId}
+ */
+export const deleteAvatarVideo = async (videoId: string): Promise<void> => {
+  // apiClient의 baseURL이 이미 '/api/v1'을 포함하고 있으므로 '/videos/${videoId}'만 작성
+  await apiClient.delete(`/videos/${videoId}`);
+};
