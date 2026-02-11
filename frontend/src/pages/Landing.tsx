@@ -174,7 +174,7 @@ export default function Landing() {
             transition={{ duration: 1, delay: 0.8 }}
             className="text-base font-medium tracking-[0.1em] text-slate-500 md:text-lg"
           >
-            거리를 넘어, 가장 나다운 모습으로 만나는 AI 포토부스
+            한계를 넘어 마음속의 그리운 존재를 만나는 시간
           </motion.p>
         </motion.div>
 
