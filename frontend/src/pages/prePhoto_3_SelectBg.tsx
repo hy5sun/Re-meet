@@ -10,6 +10,8 @@ import { useSessionStore } from "@/stores/useSessionStore";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import StepIndicator from "@/components/common/StepIndicator";
+import IconButton from "@/components/common/IconButton";
 import {
   setRoomBackgroundColor,
   uploadRoomBackgroundImage,
@@ -373,13 +375,33 @@ export default function PrePhotoSelectBg() {
 
       <PeerAudio />
 
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <StepIndicator type="prePhoto" steps={[]} currentStep={2} />
+        <button
+          type="button"
+          onClick={async () => {
+            if (window.confirm("정말 홈으로 이동하시겠습니까? 현재 방에서 나가게 됩니다.")) {
+              if (roomCode && typeof useWebRTCStore.getState().leaveRoom === "function") {
+                await useWebRTCStore.getState().leaveRoom(roomCode);
+              }
+              if (typeof useRoomStore.getState().reset === "function") {
+                useRoomStore.getState().reset();
+              }
+              navigate("/");
+            }
+          }}
+          className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
+        >
+        </button>
+      </nav>
+
       {/* Header */}
-      <header className="relative w-full pt-12 px-12 flex justify-between items-center shrink-0 z-50">
+      <header className="relative w-full pt-24 px-12 flex justify-between items-center shrink-0 z-50">
         <div className="flex items-center gap-4">
         </div>
 
         <div className="flex flex-col items-center mb-10">
-            <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-sky-600 mb-1">Step 02</span>
             <h1 className="text-3xl font-light tracking-tight text-slate-600 mb-2">
                 배경 선택
             </h1>
@@ -402,9 +424,7 @@ export default function PrePhotoSelectBg() {
               navigate("/");
             }
           }}
-          className="p-4 bg-white/60 backdrop-blur-xl border border-white/60 rounded-full shadow-lg shadow-sky-100"
         >
-          <Home className="w-6 h-6 text-sky-500" />
         </motion.button>
       </header>
 

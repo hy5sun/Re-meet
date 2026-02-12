@@ -242,7 +242,7 @@ export default function AvatarVideoModal({
               <Loader2 className="w-8 h-8 text-[#3b82f6] animate-spin" />
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 px-4 py-4">
               {/* 포즈 추가하기 카드 - 항상 첫 번째에 표시 */}
               <button
                 onClick={handleGenerateVideo}

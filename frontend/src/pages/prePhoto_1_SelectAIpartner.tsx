@@ -194,7 +194,7 @@ export default function PrePhotoSelectAIpartner() {
         </button>
       </nav>
 
-      <header className="w-full flex flex-col items-center pt-[12vh] gap-4 relative z-20">
+      <header className="w-full shrink-0 flex flex-col items-center pt-[12vh] gap-4 relative z-20">
         <motion.div 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -212,8 +212,8 @@ export default function PrePhotoSelectAIpartner() {
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center w-full mx-auto h-full min-h-0">
 
-        <div className="w-full flex-1 flex flex-col justify-center min-h-120 max-h-[75vh]">
-          <div className="flex gap-6 items-stretch overflow-x-auto w-full pt-5 pb-6 px-4 justify-start md:justify-center custom-scrollbar">
+        <div className="w-full flex-1 flex flex-col justify-center min-h-0">
+          <div className="flex gap-6 items-stretch overflow-x-auto w-full py-10 px-4 justify-start md:justify-center custom-scrollbar">
             <AnimatePresence mode="popLayout">
               {partners.map((partner, idx) => (
                 <motion.div
@@ -232,7 +232,7 @@ export default function PrePhotoSelectAIpartner() {
                     stiffness: 260,
                     damping: 20
                   }}
-                  className={`group relative flex flex-col w-72 h-120 shrink-0 rounded-[3rem] overflow-hidden border transition-colors duration-300 cursor-pointer 
+                  className={`group relative flex flex-col w-72 h-[58vh] shrink-0 rounded-[3rem] overflow-hidden border transition-colors duration-300 cursor-pointer 
                     ${selectedPartner?.avatarId === partner.avatarId
                       ? "ring-4 ring-sky-400 shadow-2xl shadow-sky-200/40"
                       : "bg-white/60 backdrop-blur-xl border-white hover:bg-white/80 shadow-xl shadow-sky-900/5"
@@ -264,14 +264,14 @@ export default function PrePhotoSelectAIpartner() {
                 </motion.div>
               ))}
 
-              <motion.div
+              {partners.length < 3 && <motion.div
                 key="create-new"
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 whileHover={{ y: -10, backgroundColor: "rgba(255, 255, 255, 0.7)" }}
                 whileTap={{ scale: 0.98 }}
                 transition={{ delay: partners.length * 0.05, type: "spring", stiffness: 260, damping: 20 }}
-                className="w-72 h-120 shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
+                className="w-72 h-[58vh] shrink-0 rounded-[3rem] border-2 border-dashed border-sky-200 flex flex-col items-center justify-center bg-white/40 transition-all cursor-pointer group backdrop-blur-3xl"
                 onClick={() => {
                   setReturnPath('/pre-photo/select-ai');
                   navigate("/AIgenerate/upload/image");
@@ -286,7 +286,7 @@ export default function PrePhotoSelectAIpartner() {
                 <span className="text-sm font-bold text-slate-500 group-hover:text-sky-600 uppercase tracking-widest">
                   새 메이트 추가하기
                 </span>
-              </motion.div>
+              </motion.div>}
             </AnimatePresence>
           </div>
         </div>

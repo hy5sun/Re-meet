@@ -98,7 +98,7 @@ export default function AICompanionDetail() {
           >
             <div>
               <span className="block text-xs font-bold uppercase tracking-[0.3em] text-sky-600 mb-3">
-                AI Companion Detail
+                My Mate Detail
               </span>
             </div>
 
