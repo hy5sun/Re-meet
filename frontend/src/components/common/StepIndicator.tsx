@@ -58,6 +58,17 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
             >
               {/* 원형 포인트 */}
               <div className={clsx(
+                "w-6 h-6 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                isCurrent 
+                  ? "bg-sky-400 border-sky-400 text-white shadow-lg scale-110 ring-4 ring-sky-100/50" 
+                  : isActive 
+                    ? "bg-white border-sky-400 text-sky-500" 
+                    : "bg-white/40 border-white/60 text-slate-400 backdrop-blur-md"
+              )}>
+                <span className="text-xs font-bold">{index + 1}</span>
+              </div>
+              
+              {/* <div className={clsx(
                 "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border-2",
                 isCurrent 
                   ? "bg-white border-sky-400 text-sky-500 shadow-lg scale-110 ring-4 ring-sky-100/50" 
@@ -66,8 +77,8 @@ const StepIndicator = ({ type, className }: StepIndicatorProps) => {
                     : "bg-white/40 border-white/60 text-slate-400 backdrop-blur-md"
               )}>
                 <span className="text-xs font-bold">{index + 1}</span>
-              </div>
-              
+              </div> */}
+
               <span className={clsx(
                 "text-[10px] font-medium transition-colors duration-300",
                 isActive ? "text-sky-600 font-bold" : "text-slate-400"

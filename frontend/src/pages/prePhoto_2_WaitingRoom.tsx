@@ -13,6 +13,7 @@ import { useRoomStore } from "@/stores/useRoomStore";
 import { MAX_PARTICIPANTS } from "@/stores/useRoomStore";
 import { useSessionStore } from "@/stores/useSessionStore";
 import { useWebRTCStore } from "@/stores/useWebRTCStore";
+import { usePrePhotoStore } from "@/stores/prePhotoStore";
 import { useMediaStream } from "@/hooks/useMediaStream";
 import { useRoomInfo } from "@/hooks/useRoomInfo";
 import { getRoomInfo } from "@/api/roomService";
@@ -42,6 +43,9 @@ export default function PrePhotoWaitingRoom() {
   const { roomCode } = useSessionStore();
   const currentStage = useSessionStore((s) => s.currentStage);
   const selectedAvatarId = useSessionStore((s) => s.selectedAvatarId);
+
+  // PrePhoto (아바타 이름)
+  const selectedAI = usePrePhotoStore((s) => s.selectedAI);
 
   // WebRTC
   const {
@@ -410,7 +414,7 @@ export default function PrePhotoWaitingRoom() {
   ];
 
   return (
-    <div className="min-h-screen w-full bg-[#f0f9ff] text-slate-900 flex flex-col font-sans relative overflow-hidden">
+    <div className="h-screen w-full bg-[#f0f9ff] text-slate-900 flex flex-col font-sans relative overflow-hidden">
 
       <div className="pointer-events-none fixed inset-0 z-0 opacity-[0.03] mix-blend-overlay"
         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}
@@ -434,10 +438,15 @@ export default function PrePhotoWaitingRoom() {
         <button
           type="button"
           onClick={async () => {
-            if (roomCode && typeof leaveRoom === "function") {
-              await leaveRoom(roomCode);
+            if (window.confirm("정말 홈으로 이동하시겠습니까? 현재 방에서 나가게 됩니다.")) {
+              if (roomCode && typeof useWebRTCStore.getState().leaveRoom === "function") {
+                await useWebRTCStore.getState().leaveRoom(roomCode);
+              }
+              if (typeof useRoomStore.getState().reset === "function") {
+                useRoomStore.getState().reset();
+              }
+              navigate("/");
             }
-            navigate("/");
           }}
           className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
         >
@@ -445,7 +454,7 @@ export default function PrePhotoWaitingRoom() {
         </button>
       </nav>
 
-      <header className="w-full flex flex-col items-center pt-[12vh] pb-[2vh] gap-4 relative z-20">
+      <header className="w-full shrink-0 flex flex-col items-center pt-[12vh] pb-[2vh] gap-4 relative z-20">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -457,10 +466,10 @@ export default function PrePhotoWaitingRoom() {
           </p>
         </motion.div>
 
-        {/* --- Section 1: Header 하단 배지 영역 --- */}
-        <div className="flex items-center gap-[0.8rem] mt-4">
-          {/* 내 정보 배지 (통일된 스타일) */}
-          <div className="flex items-center gap-2 px-5 py-2 bg-white/60 backdrop-blur-xl border border-white rounded-full shadow-sm shadow-sky-900/5">
+        {/* --- 배지 영역 --- */}
+        <div className="flex items-center gap-[0.8rem] mt-2">
+          {/* 내 정보 배지 */}
+          <div className="flex items-center gap-2 px-5 py-1 bg-white/60 backdrop-blur-xl border border-white rounded-full shadow-sm shadow-sky-900/5">
             {isHostMemo && (
               <span className="text-sky-500 text-[0.65rem] font-black tracking-widest border border-sky-200 px-1.5 py-0.5 rounded-md bg-sky-50/50 mr-1">
                 HOST
@@ -470,10 +479,10 @@ export default function PrePhotoWaitingRoom() {
             <span className="text-[0.75rem] text-slate-500 font-medium">(나)</span>
           </div>
 
-          {/* 방 정보 및 클릭 복사 영역 (통일된 스타일) */}
+          {/* 방 정보 및 클릭 복사 영역 */}
           <div
             onClick={handleCopyCode}
-            className="group flex items-center gap-3 text-slate-500 text-[0.85rem] font-medium bg-white/60 backdrop-blur-xl px-5 py-2 rounded-full border border-white cursor-pointer hover:bg-white/90 transition-all shadow-sm shadow-sky-900/5"
+            className="group flex items-center gap-3 text-slate-500 text-[0.85rem] font-medium bg-white/60 backdrop-blur-xl px-5 py-1 rounded-full border border-white cursor-pointer hover:bg-white/90 transition-all shadow-sm shadow-sky-900/5"
           >
             <div className="flex items-center gap-2">
               <span className="text-[0.75rem] opacity-50 font-bold uppercase tracking-tight">Room ID</span>
@@ -482,21 +491,20 @@ export default function PrePhotoWaitingRoom() {
             <div className="text-sky-500 transition-transform group-hover:scale-110">
               {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
             </div>
-            
+
             <div className="w-px h-3 bg-slate-200" />
-            
+
             <div className="flex items-center gap-2">
               <span className="text-[0.75rem] opacity-50 font-bold uppercase tracking-tight">참가자</span>
               <span className="font-bold text-slate-800">{participants.length}/{MAX_PARTICIPANTS}</span>
             </div>
           </div>
         </div>
-
       </header>
 
       {/* --- Section 2: Main Video Grid --- */}
-      <main className="flex-1 w-full flex items-center justify-center px-[5vw] pb-[12vh] relative z-10">
-        <div className="grid grid-cols-2 gap-8 w-full max-w-240">
+      <main className="flex-1 min-h-0 w-full flex items-center justify-center px-[5vw] py-2 relative z-10">
+        <div className="grid grid-cols-2 gap-2 w-full max-w-220">
           {slots.map((slot, idx) => {
             const isAI = slot.type === "ai";
             const participant = !isAI ? slot.participant : null;
@@ -524,7 +532,9 @@ export default function PrePhotoWaitingRoom() {
                         <span className="font-bold text-[0.8rem] text-slate-400 tracking-widest uppercase">Mate Loading</span>
                       </div>
                     )}
-                    <div className="absolute bottom-5 left-8 bg-sky-500 text-white px-4 py-1.5 rounded-full text-[0.7rem] font-black tracking-widest shadow-lg uppercase">나의 메이트</div>
+                    <div className="absolute top-4 left-5 bg-sky-500 text-white px-4 py-1.5 rounded-full text-[0.7rem] font-black tracking-widest shadow-lg uppercase">
+                      {selectedAI?.name ?? "AI"} <span className="ml-1 text-sky-100 text-[0.7rem] font-medium tracking-wider">메이트</span>
+                    </div>
                   </div>
                 ) : participant ? (
                   <>
@@ -534,19 +544,19 @@ export default function PrePhotoWaitingRoom() {
                       className="w-full h-full object-cover"
                       style={{ transform: "scaleX(-1)" }}
                     />
-                    <div className="absolute bottom-5 left-8 bg-white/80 backdrop-blur-md px-4 py-1.5 rounded-full text-[0.85rem] font-bold text-slate-800 shadow-sm border border-white">
+                    <div className="absolute top-4 left-5 bg-white/80 backdrop-blur-md px-4 py-1.5 rounded-full text-[0.85rem] font-bold text-slate-800 shadow-sm border border-white">
                       {participant.nickname} {isMe && <span className="text-sky-500 ml-1">나</span>}
                     </div>
 
                     {/* Ready Overlay */}
                     {isReady && (
-                      <div className="absolute inset-0 bg-sky-500/10 backdrop-blur-[2px] flex items-center justify-center">
+                      <div className="absolute inset-0 bg-white/30 backdrop-blur-[1px] flex items-center justify-center">
                         <motion.div
-                          initial={{ scale: 0.8, opacity: 0 }}
+                          initial={{ scale: 0.9, opacity: 0 }}
                           animate={{ scale: 1, opacity: 1 }}
-                          className="bg-sky-500 text-white font-black text-[1.8rem] tracking-tighter italic px-8 py-2 rounded-2xl shadow-2xl shadow-sky-500/30 border-4 border-white animate-pulse"
+                          className="bg-white/80 backdrop-blur-md text-sky-600 font-bold text-[0.9rem] tracking-[0.2em] uppercase px-6 py-2.5 rounded-full shadow-lg border border-sky-200"
                         >
-                          READY
+                          Ready
                         </motion.div>
                       </div>
                     )}
@@ -616,13 +626,13 @@ export default function PrePhotoWaitingRoom() {
                   ? "bg-white text-sky-500 border-2 border-sky-500 shadow-sky-200"
                   : "bg-sky-500 text-white shadow-sky-200 hover:bg-sky-600"}`}
             >
-              {myReady ? "준비완료 ✅" : "준비하기"}
+              {myReady ? "준비완료" : "준비하기"}
             </motion.button>
           </div>
 
           {/* 우측 하단: 다음 단계 버튼 */}
-          <div className="ml-auto">
-            {isHostMemo && (
+          {isHostMemo && (
+            <div className="ml-auto">
               <button
                 className={`px-10 py-4 rounded-2xl text-[0.9rem] font-black tracking-widest transition-all duration-300 shadow-xl uppercase
                   ${!isStarting && roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready)
@@ -631,10 +641,10 @@ export default function PrePhotoWaitingRoom() {
                 onClick={handleStart}
                 disabled={isStarting || !(roomInfo.participants.length > 0 && roomInfo.participants.every((p) => p.ready))}
               >
-                {isStarting ? "이동 중..." : "다음 단계로 넘어가기"}
+                {isStarting ? "이동 중..." : "배경 선택하러 가기"}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </footer>
 

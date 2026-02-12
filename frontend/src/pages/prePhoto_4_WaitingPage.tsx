@@ -14,6 +14,7 @@ import { getAvatarVideoStatus, getAvatarDetail } from "@/api/avatarService";
 import { prefetchAvatarVoice, scheduleAvatarVoice } from "@/utils/voice";
 import type { AvatarVideoStatusResponse } from "@/types/avatar";
 import type { ChatRole, ChatSession } from "@/types/chat";
+import StepIndicator from "@/components/common/StepIndicator";
 
 type ChatBubble = {
   id: string;
@@ -443,6 +444,28 @@ export default function PrePhotoWaitingPage() {
   return (
     <div className="relative min-h-screen bg-[#f0f9ff] text-slate-900 overflow-hidden font-sans">
       <PeerAudio />
+      
+      <nav className="fixed -top-1 z-90 flex w-full items-center justify-between px-4 py-5 md:px-10 md:py-8">
+        <div className="w-8" />
+        <StepIndicator type="prePhoto" steps={[]} currentStep={3} />
+        <button
+          type="button"
+          onClick={async () => {
+            if (window.confirm("정말 홈으로 이동하시겠습니까? 현재 방에서 나가게 됩니다.")) {
+              if (roomCode && typeof useWebRTCStore.getState().leaveRoom === "function") {
+                await useWebRTCStore.getState().leaveRoom(roomCode);
+              }
+              if (typeof useRoomStore.getState().reset === "function") {
+                useRoomStore.getState().reset();
+              }
+              navigate("/");
+            }
+          }}
+          className="text-xl font-medium tracking-tighter text-slate-900/80 hover:text-sky-600 transition-colors"
+        >
+        </button>
+      </nav>
+
       <div
         className="pointer-events-none fixed inset-0 z-0 opacity-[0.015] mix-blend-overlay"
         style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E\")" }}

@@ -239,7 +239,7 @@ const MyPage = () => {
         <section className="w-full">
             <div className="flex items-end justify-between mb-8 px-2">
                 <h2 className="text-2xl md:text-3xl font-light text-slate-900 flex items-center gap-3">
-                    나의 AI 메이트
+                    나의 메이트
                     <span className="text-sm font-bold bg-sky-100 text-sky-600 px-3 py-1 rounded-full">{companions.length}</span>
                 </h2>
             </div>
