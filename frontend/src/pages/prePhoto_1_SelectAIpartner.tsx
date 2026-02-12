@@ -264,7 +264,7 @@ export default function PrePhotoSelectAIpartner() {
                 </motion.div>
               ))}
 
-              {partners.length < 3 && <motion.div
+              <motion.div
                 key="create-new"
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -286,7 +286,7 @@ export default function PrePhotoSelectAIpartner() {
                 <span className="text-sm font-bold text-slate-500 group-hover:text-sky-600 uppercase tracking-widest">
                   새 메이트 추가하기
                 </span>
-              </motion.div>}
+              </motion.div>
             </AnimatePresence>
           </div>
         </div>

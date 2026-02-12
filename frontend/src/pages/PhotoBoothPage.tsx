@@ -22,7 +22,7 @@ export const PhotoBoothPage: React.FC = () => {
   const { myUserId: storeMyUserId, setMyUserId, setMyNickname, roomInfo } = useRoomStore();
   const { roomCode, nextStage, currentStage } = useSessionStore();
   const { peers, sendToAll, signalingService, sendCountdownStart } = useWebRTCStore();
-  const [avatarName, setAvatarName] = useState<string>("AI 메이트");
+  const [avatarName, setAvatarName] = useState<string>("메이트");
   
   const {
     setLayers, compositionConfig, capturedMedia, countdown, videoUrls,
@@ -315,17 +315,17 @@ export const PhotoBoothPage: React.FC = () => {
         <motion.div animate={{ x: [-80, 80, -80], y: [-40, 40, -40], scale: [1, 1.2, 1] }} transition={{ duration: 10, repeat: Infinity }} className="absolute h-[50vw] w-[50vw] rounded-full blur-[100px] opacity-40" style={{ background: "radial-gradient(circle, #0ea5e9 0%, #7dd3fc 70%)" }} />
       </div>
 
-      <main className="relative z-10 flex-1 max-w-350 mx-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12 items-start">
+      <main className="relative z-10 flex-1 max-w-350 mx-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12 items-center">
         <div className="flex flex-col items-center justify-center w-full space-y-3">
           {/* Layer Manager - Glassmorphism */}
-          <div className="w-full max-w-3xl px-4">
+          <div className="w-full max-w-4xl px-4">
             <div className="bg-white/40 backdrop-blur-2xl border border-white/60 rounded-4xl p-4 shadow-xl shadow-sky-200/5">
               <LayerManager onResetLayer={handleResetLayer} />
             </div>
           </div>
 
           {/* Canvas - Modern White Border */}
-          <div className="w-full max-w-3xl">
+          <div className="w-full max-w-4xl">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="bg-white p-5 md:p-8 rounded-[3rem] shadow-2xl shadow-sky-200/20 border border-white">
               <div className="relative aspect-4/3 bg-slate-50 rounded-4xl overflow-hidden shadow-inner ring-1 ring-slate-100">
                 <CompositionCanvas
@@ -345,7 +345,7 @@ export const PhotoBoothPage: React.FC = () => {
 
         {/* Sidebar */}
         <aside className="h-full flex flex-col">
-          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col gap-3 bg-white/30 backdrop-blur-3xl border border-white/60 p-8 rounded-[3rem] shadow-xl shadow-sky-200/10 h-full justify-start">
+          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} className="flex flex-col gap-3 bg-white/30 backdrop-blur-3xl border border-white/60 p-8 rounded-[3rem] shadow-xl shadow-sky-200/10 h-full justify-center">
             <div className="space-y-1 mb-2">
               <span className="text-xs font-bold uppercase tracking-[0.2em] text-sky-600">PHOTO BOOTH</span>
               <h2 className="text-xl font-light text-slate-800">촬영 미리보기</h2>
