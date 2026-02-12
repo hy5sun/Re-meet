@@ -178,14 +178,19 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
       }
     }
 
-    set({ myStream: stream });
+    // ✅ 비디오 트랙이 있으면 isVideoEnabled을 true로 복원
+    if (stream.getVideoTracks().length > 0) {
+      set({ myStream: stream, isVideoEnabled: true });
+    } else {
+      set({ myStream: stream });
+    }
 
     // RoomStore에도 반영 (connected: true로 명시)
     const myUserId = get().myUserId;
     if (myUserId) {
       console.log('[WebRTCStore][setMyStream] setParticipantStream & updateParticipant', myUserId);
       useRoomStore.getState().setParticipantStream(myUserId, stream);
-      useRoomStore.getState().updateParticipant(myUserId, { connected: true });
+      useRoomStore.getState().updateParticipant(myUserId, { connected: true, videoEnabled: stream.getVideoTracks().length > 0 });
     }
 
     // ✅ Pending offers 처리 (myStream이 없어서 대기 중이던 offer들)
@@ -209,6 +214,17 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
 
       candidatesToProcess.forEach(({ senderId, candidate }) => {
         get().handleIceCandidate(senderId, candidate);
+      });
+    }
+
+    // ✅ 스트림 없이 입장 후 나중에 스트림이 생긴 경우, 기존 peers 중 connection 없는 peer에 대해 PeerConnection 생성
+    if (!previousStream && stream) {
+      const currentPeers = get().peers;
+      Object.entries(currentPeers).forEach(([peerId, peer]) => {
+        if (!peer.connection) {
+          console.log(`[setMyStream] 스트림 없이 입장 후 스트림 획득 → peer connection 생성: ${peerId}`);
+          get().createPeerConnection(peerId);
+        }
       });
     }
   },
@@ -597,17 +613,23 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
    * 방 퇴장
    */
   leaveRoom: () => {
-    const { peers } = get();
+    const { peers, myStream } = get();
 
     // 모든 Peer Connection 종료
     Object.values(peers).forEach((peer) => {
       peer.connection?.close();
     });
 
+    // ✅ 내 스트림 트랙 정리 (cleanup에서 제거했으므로 여기서 처리)
+    if (myStream) {
+      myStream.getTracks().forEach((track) => track.stop());
+    }
+
     // 시그널링 서비스 초기화 (Factory 싱글톤 리셋)
     SignalingFactory.reset();
 
     set({
+      myStream: null,
       peers: {},
       isConnected: false,
       signalingService: null,
@@ -727,8 +749,13 @@ export const useWebRTCStore = create<WebRTCState>((set, get) => ({
   createPeerConnection: async (peerId: string) => {
     const { myStream, signalingService } = get();
 
-    if (!myStream || !signalingService) {
-      console.error("❌ Stream 또는 Signaling Service가 없습니다.");
+    if (!signalingService) {
+      console.error("❌ Signaling Service가 없습니다.");
+      return;
+    }
+
+    if (!myStream) {
+      console.warn(`⏳ [createPeerConnection] myStream 없음 - 스트림 획득 후 자동 생성됨 (peer: ${peerId})`);
       return;
     }
 

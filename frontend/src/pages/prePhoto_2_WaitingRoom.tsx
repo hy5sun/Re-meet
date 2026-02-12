@@ -202,18 +202,26 @@ export default function PrePhotoWaitingRoom() {
         // ✅ 2. 미디어 스트림 (비디오/오디오 개별 획득 후 합성)
         //    video+audio를 한번에 요청하면 audio 거부 시 전체 실패 → 브라우저에 카메라 거부로 표시되는 문제 방지
         let mediaStream: MediaStream | null = null;
-        const videoStream = await startStream({ video: true, audio: false });
-        if (videoStream) {
-          mediaStream = videoStream;
-          // 오디오를 별도로 획득 시도
-          try {
-            const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            audioStream.getAudioTracks().forEach((track) => {
-              mediaStream!.addTrack(track);
-            });
-          } catch {
-            console.warn("[WaitingRoom] 오디오 권한 거부, 비디오만으로 진행");
-            useWebRTCStore.setState({ isAudioEnabled: false });
+
+        // 기존 스트림이 active하면 재사용 (권한 깜빡임 방지)
+        const existingStream = useWebRTCStore.getState().myStream;
+        if (existingStream && existingStream.active && existingStream.getVideoTracks().some(t => t.readyState === 'live')) {
+          console.log("[WaitingRoom] 기존 활성 스트림 재사용");
+          mediaStream = existingStream;
+        } else {
+          const videoStream = await startStream({ video: true, audio: false });
+          if (videoStream) {
+            mediaStream = videoStream;
+            // 오디오를 별도로 획득 시도
+            try {
+              const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              audioStream.getAudioTracks().forEach((track) => {
+                mediaStream!.addTrack(track);
+              });
+            } catch {
+              console.warn("[WaitingRoom] 오디오 권한 거부, 비디오만으로 진행");
+              useWebRTCStore.setState({ isAudioEnabled: false });
+            }
           }
         }
         if (cancelled) return;
@@ -237,8 +245,10 @@ export default function PrePhotoWaitingRoom() {
           });
         } else {
           console.warn("[WaitingRoom] 미디어 스트림 없이 방 입장 진행");
+          // 스트림 없으면 비디오/오디오 비활성 상태로 설정
+          useWebRTCStore.setState({ isVideoEnabled: false, isAudioEnabled: false });
           // 스트림 없어도 connected 표시 (연결중... 오버레이 방지)
-          useRoomStore.getState().updateParticipant(user.id, { connected: true });
+          useRoomStore.getState().updateParticipant(user.id, { connected: true, videoEnabled: false, audioEnabled: false });
         }
 
         // ✅ 4. WebSocket 방 입장
@@ -272,10 +282,10 @@ export default function PrePhotoWaitingRoom() {
 
     return () => {
       cancelled = true;
-      stopStream();
+      // stopStream()을 cleanup에서 제거 — 스트림 중단은 leaveRoom에서 처리
+      // cleanup에서 스트림을 중단하면 재마운트 시 getUserMedia 재호출로 권한 깜빡임 발생
       // leaveRoom은 방을 완전히 떠날 때만 호출 (예: 홈 이동, 로그아웃, 방 코드 변경 등)
       // 단순 스테이지 이동(배경선택 등)에서는 leaveRoom 호출하지 않음
-      // 예시: if (window.location.pathname === '/' || !roomCode) leaveRoom();
       resetHasJoined();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
