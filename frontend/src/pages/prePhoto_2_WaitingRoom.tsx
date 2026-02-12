@@ -195,11 +195,22 @@ export default function PrePhotoWaitingRoom() {
         const roomStore = useRoomStore.getState();
         roomStore.setMyNickname(user.nickname);
 
-        // ✅ 2. 미디어 스트림 (비디오+오디오 시도 → 실패 시 비디오만 시도)
-        let mediaStream = await startStream({ video: true, audio: true });
-        if (!mediaStream) {
-          console.warn("[WaitingRoom] 비디오+오디오 실패, 비디오만 재시도");
-          mediaStream = await startStream({ video: true, audio: false });
+        // ✅ 2. 미디어 스트림 (비디오/오디오 개별 획득 후 합성)
+        //    video+audio를 한번에 요청하면 audio 거부 시 전체 실패 → 브라우저에 카메라 거부로 표시되는 문제 방지
+        let mediaStream: MediaStream | null = null;
+        const videoStream = await startStream({ video: true, audio: false });
+        if (videoStream) {
+          mediaStream = videoStream;
+          // 오디오를 별도로 획득 시도
+          try {
+            const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioStream.getAudioTracks().forEach((track) => {
+              mediaStream!.addTrack(track);
+            });
+          } catch {
+            console.warn("[WaitingRoom] 오디오 권한 거부, 비디오만으로 진행");
+            useWebRTCStore.setState({ isAudioEnabled: false });
+          }
         }
         if (cancelled) return;
 
