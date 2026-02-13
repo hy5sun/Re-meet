@@ -1,0 +1,25 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Spring Boot Backend
+  - job_name: "webcut-backend"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["webcut-backend:8080"]
+        labels:
+          service: "backend"
+
+  # FastAPI AI Service
+  - job_name: "webcut-ai"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["webcut-ai:8000"]
+        labels:
+          service: "ai"
+
+  # Prometheus self-monitoring
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]

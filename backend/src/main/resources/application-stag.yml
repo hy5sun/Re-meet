@@ -73,3 +73,13 @@ openai:
 minimax:
   base-url: https://api.minimaxi.chat
   api-key: ${MINIMAX_API_KEY}
+
+# Monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: webcut
