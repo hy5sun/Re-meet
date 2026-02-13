@@ -26,3 +26,6 @@ torchvision==0.16.0
 #job Queue(Redis + RQ)
 redis>=5.0.0,<6
 rq>=1.15,<2
+
+# Monitoring
+prometheus-fastapi-instrumentator==7.0.2

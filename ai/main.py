@@ -2,11 +2,15 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from remove_bg import start_worker
 from app.video_router import router as video_router
 
 app = FastAPI()
+
+# Prometheus 메트릭 엔드포인트 (/metrics)
+Instrumentator().instrument(app).expose(app)
 
 # 라우터 등록
 app.include_router(video_router)

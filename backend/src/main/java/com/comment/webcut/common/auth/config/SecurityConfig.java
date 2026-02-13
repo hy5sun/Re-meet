@@ -73,6 +73,7 @@ public class SecurityConfig {
 					"/test-client.html", // WebRTC 테스트 클라이언트
 					"/api/v1/videos/*/complete", // FastAPI 콜백 (영상 생성 완료)
 					"/api/v1/videos/*/fail", // FastAPI 콜백 (영상 생성 실패)
+					"/actuator/**", // Monitoring
 					"/error")
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/v1/rooms/*") // 방 조회는 비인증 허용

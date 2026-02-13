@@ -81,6 +81,10 @@ dependencies {
 
 	// Image thumbnail
 	implementation 'net.coobird:thumbnailator:0.4.20'
+
+	// Monitoring
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'io.micrometer:micrometer-registry-prometheus'
 }
 
 tasks.named('test') {
