@@ -9,13 +9,12 @@
 
 ## 원인 후보 (현재 구현 기준)
 
-### 1) RVM 워커의 응답 라우팅(job correlation) 부재
+### 1) RVM 워커의 응답 라우팅(job correlation) 부재 — **해결됨**
 
 - `ai/remove_bg.py`는 단일 워커 프로세스와 단일 `_response_queue`를 사용한다.
-- `run_rvm_cutout_in_worker()`가 동시에 여러 요청에서 호출되면, 각각이 `_response_queue.get()`을 대기한다.
-- 워커가 넣는 응답은 `("success", output_path)` 형태로 **job_id가 없기 때문에**, 먼저 `get()`을 호출한 쪽이 “다른 요청의 응답”을 가져갈 수 있다.
-
-즉, 워커는 순차 처리해도 “응답을 누가 가져가야 하는지”를 구분하지 못한다.
+- **기존 문제**: 워커 응답이 `("success", output_path)` 형태로 job_id가 없어 응답 라우팅이 불가능했다.
+- **현재 상태**: 응답 형태가 `("success", job_id, output_path)`로 변경되어 job_id 매칭이 동작한다.
+- 추가로 `_worker_io_lock` (threading.Lock)으로 `run_rvm_cutout_in_worker()` 접근을 직렬화하여 동시 큐 소비를 차단한다.
 
 ### 1-1) (로그로 관찰됨) RVM 출력이 다른 video_id와 섞여 보임
 
@@ -25,11 +24,12 @@
   - **비치명적 케이스**: 작업은 정상인데, 여러 요청의 stdout/stderr 로그가 한 스트림으로 합쳐지면서 interleave되어 “섞여 보임”
 - 따라서 “실제 결과가 섞였는지”는 output 파일명/콜백 payload까지 포함해 검증해야 한다.
 
-### 2) 전역 APIKeyManager 상태를 요청 간에 공유 + reset 동작
+### 2) 전역 APIKeyManager 상태를 요청 간에 공유 — **완화됨**
 
 - 키 cooldown은 전역(프로세스 전역) `APIKeyManager` 상태로 관리된다.
-- 모델 폴백 과정에서 `reset_cooldowns()`가 호출되면, **다른 요청이 방금 rate-limit 처리한 키 cooldown까지 같이 풀릴 수 있다.**
-- 결과적으로 동시 요청이 있을 때 429가 더 자주/연쇄적으로 발생할 수 있다.
+- **현재 상태**: cooldown이 **scope(모델명) 별로 분리**되어 관리되므로, 모델 폴백 시 다른 모델의 cooldown에 영향을 주지 않는다.
+- `reset_cooldowns()`는 scope 단위 또는 전체 초기화를 지원하지만, 모델 폴백 과정에서 자동 호출되지 않아 연쇄 영향이 제거되었다.
+- 단, 동일 scope 내에서 동시 요청이 같은 키를 사용할 가능성은 여전히 존재한다 (threading.Lock으로 상태 접근은 보호됨).
 
 ### 3) 서버 프로세스/워커 수에 따른 상태 분리
 
@@ -38,10 +38,11 @@
   - 프로세스마다 RVM 워커 프로세스도 별도로 뜰 수 있다(GPU/CPU 부하 증가)
 - “키 풀”을 전역으로 제어해야 하는 경우, 멀티 워커는 오히려 불리할 수 있다.
 
-### 4) BackgroundTasks에 긴 동기 작업이 섞임
+### 4) BackgroundTasks에 긴 동기 작업이 섞임 — **RQ로 해결**
 
-- `BackgroundTasks`는 “HTTP 응답 후에 실행”되지만, 결국 같은 서비스 프로세스 리소스를 사용한다.
-- 생성/ffmpeg/RVM 같은 무거운 작업이 누적되면 이벤트 루프/스레드풀/프로세스 리소스가 포화되어 실패율이 증가할 수 있다.
+- `BackgroundTasks`는 "HTTP 응답 후에 실행"되지만, 결국 같은 서비스 프로세스 리소스를 사용한다.
+- **현재 상태**: RQ 활성화 시 무거운 작업이 별도 Worker 프로세스에서 실행되므로 API 서버의 이벤트 루프/스레드풀에 영향을 주지 않는다.
+- `BackgroundTasks`는 RQ enqueue 실패 시의 fallback으로만 동작한다.
 
 ## 빠른 진단 체크리스트
 
@@ -79,66 +80,107 @@
    - `RVM Worker response mismatch` 에러가 발생하지 않음
 3. Spring 콜백 실패가 있다면, 실패 로그에 `status=... body=...`가 찍히는지 확인한다.
 
-## 근본 해결: 작업 큐(Job Queue)로 분리 (권장)
+## 근본 해결: 작업 큐(Job Queue) — RQ 구현 완료
 
-### 목표
+### 구현 상태
 
-- HTTP 서버는 “요청 수신 + 큐 등록 + 상태 조회”만 담당한다.
-- 무거운 작업은 별도 **Worker 프로세스**가 수행한다.
-- 동시성 제어(최대 동시 작업 수), 재시도, 장애 격리를 쉽게 한다.
+RQ(Redis Queue) 기반 작업 큐가 **구현 완료**되어 운영 중이다.
 
-### 권장 구성(간단 버전)
+### 아키텍처
 
-- **Redis**: 큐/상태 저장소
-- **Queue 라이브러리**: RQ(간단) 또는 Celery(기능 풍부)
-- **Worker**: `process_video(video_id, ...)`를 실행하고 성공/실패 콜백을 Spring으로 전송
+```
+Spring Boot                          AI Server (FastAPI)
+    │                                     │
+    │ POST /ai/videos/generate            │
+    ├────────────────────────────────────▶ │
+    │                                     │ ── RQ_ENABLED=true ──▶ Redis Queue enqueue
+    │ ◀── { status: accepted, jobId }     │                        (job_id: video:{id})
+    │                                     │
+    │                                     │ ── RQ_ENABLED=false ──▶ BackgroundTasks (fallback)
+    │                                     │
+    │                              ┌──────┴──────┐
+    │                              │  RQ Worker   │
+    │                              │  process_    │
+    │                              │  video_job() │
+    │                              └──────┬──────┘
+    │                                     │
+    │ ◀── POST /api/v1/videos/{id}/complete (or /fail)
+```
 
-### 처리 흐름(권장)
+### 처리 흐름
 
 1. Spring → AI 서버 `POST /ai/videos/generate`
-2. AI 서버는 즉시 `job_id`를 발급하고 Redis 큐에 job enqueue
-3. AI 서버는 `202 Accepted`로 즉시 반환(또는 현재처럼 `{"status":"accepted"}`)
-4. Worker가 job을 가져와 파이프라인 수행
-5. 성공/실패 시 Spring 콜백 호출 + 상태 저장
+2. AI 서버는 `job_id=video:{video_id}` 로 Redis 큐에 enqueue
+   - 동일 job_id가 이미 존재하면 기존 job 정보 반환 (중복 방지)
+3. 즉시 `{"status":"accepted", "videoId": "...", "jobId": "video:..."}` 반환
+4. RQ Worker가 job을 가져와 `process_video_job()` → `process_video()` 실행
+5. 성공/실패 시 Spring 콜백 호출
 
-### 구현 옵션 A: RQ(추천: 처음이면 이걸로)
+### RQ 관련 파일
 
-- 장점: 설정/개념이 단순함, “파이썬 함수”를 그대로 job으로 만들기 쉬움
-- 단점: 고급 라우팅/크론/복잡한 워크플로는 Celery가 더 유리
+| 파일 | 역할 |
+|------|------|
+| `ai/app/video_router.py` | enqueue 로직 + RQ fallback to BackgroundTasks |
+| `ai/app/video_jobs.py` | RQ 워커 진입점 (`process_video_job()`) |
+| `ai/app/rq_config.py` | Redis 연결, Queue, Retry, 타임아웃 설정 |
 
-필요 요소:
+### RQ 워커 시작
 
-- Redis 실행(도커/서버)
-- `rq worker` 실행(배포에 워커 프로세스 추가)
-- API 서버에서 “enqueue만” 수행
+```bash
+# 워커 실행 (반드시 API 서버와 별도로 실행)
+cd ai
+rq worker video_generation
 
-운영 팁:
+# 또는 모듈 경로 지정
+rq worker video_generation --path /path/to/ai
+```
 
-- 워커 동시성: GPU/키 한도에 맞게 `--with-scheduler`나 워커 프로세스 수를 제한
-- 재시도: “429(일시)”만 재시도, “콘텐츠 필터”는 즉시 실패 처리 등 정책 분리
+> **주의**: API 서버만 띄우면 job이 실행되지 않는다. 반드시 **RQ worker 프로세스/컨테이너**를 함께 실행해야 한다.
 
-#### RQ 사용 시 필수 체크(운영)
+### 환경 변수
 
-- API 서버만 띄우면 job이 실행되지 않는다. 반드시 **RQ worker 프로세스/컨테이너**를 함께 실행해야 한다.
-- 권장 환경변수(예시):
-  - `RQ_ENABLED=true`
-  - `REDIS_URL=redis://<host>:6379/0` (또는 `REDIS_HOST/REDIS_PORT/REDIS_DB`)
-  - `RQ_QUEUE_NAME=video_generation`
-  - `RQ_JOB_TIMEOUT_SECONDS=3600` (영상 생성 시간이 길면 증가)
-  - `RQ_RETRY_MAX=3`
-  - `RQ_RETRY_INTERVALS_SECONDS=60,300,600`
+| 변수 | 설명 | 기본값 |
+|------|------|--------|
+| `RQ_ENABLED` | RQ 활성화 (`true`/`false`) | `false` |
+| `REDIS_URL` | Redis 연결 URL | - |
+| `REDIS_HOST` | Redis 호스트 (URL 미사용 시) | `localhost` |
+| `REDIS_PORT` | Redis 포트 | `6379` |
+| `REDIS_DB` | Redis DB 번호 | `0` |
+| `REDIS_PASSWORD` | Redis 비밀번호 | - |
+| `RQ_QUEUE_NAME` | 큐 이름 | `video_generation` |
+| `RQ_JOB_TIMEOUT_SECONDS` | Job 타임아웃 (최소 60초) | `3600` |
+| `RQ_RETRY_MAX` | 최대 재시도 횟수 | `3` |
+| `RQ_RETRY_INTERVALS_SECONDS` | 재시도 간격 (쉼표 구분) | `60,300,600` |
 
-> 참고: 현재 워커는 `VeoQuotaExceededError`(모든 키 429) 같은 “재시도 가능한 실패”만 예외를 다시 raise하여 RQ retry가 동작하게 설계되어 있다.
+### RQ Job 설정
 
-#### 디버깅 엔드포인트(선택)
+| 항목 | 값 |
+|------|------|
+| Job ID 형식 | `video:{video_id}` |
+| result_ttl | 3600초 (성공 결과 보관 1시간) |
+| failure_ttl | 86400초 (실패 결과 보관 24시간) |
+| 재시도 대상 | `VeoQuotaExceededError`만 (raise_retryable_errors=True) |
 
-- `GET /ai/videos/{videoId}/job-status`: 특정 video_id job 상태 조회
-- `GET /ai/queue/stats`: 큐 길이/실패/워커 수 간단 조회
+### RQ fallback
 
-### 구현 옵션 B: Celery(+Redis)
+RQ enqueue 실패 시 자동으로 `BackgroundTasks`로 fallback하여 영상 생성을 시도한다.
 
-- 장점: 재시도/라우팅/모니터링/스케줄링이 풍부
-- 단점: 러닝 커브가 큼(초기 설정이 더 복잡)
+### 디버깅 엔드포인트
+
+| 엔드포인트 | 설명 |
+|-----------|------|
+| `GET /ai/videos/{videoId}/job-status` | 특정 job 상태 조회 (status, created_at, started_at, ended_at, exc_info) |
+| `GET /ai/queue/stats` | 큐 통계 (queued, started, finished, failed, deferred, workers) |
+
+### 워커 시작 시 Redis 확인
+
+`video_jobs.py`는 import 시점에 Redis 연결을 확인하여 워커 상태를 즉시 알 수 있다:
+```
+⚙️⚙️⚙️...
+🔍 [RQ WORKER] Redis 연결 상태 확인 중...
+✅ [RQ WORKER] Redis 연결 성공! 작업을 기다립니다...
+⚙️⚙️⚙️...
+```
 
 ## “문제 정리” 프롬프트 템플릿(이슈/티켓/AI 질의용)
 
